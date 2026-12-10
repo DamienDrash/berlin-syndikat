@@ -23,7 +23,7 @@ function makePixelTexture(width, height, drawFn, repeatX = 1, repeatY = 1) {
   return tex;
 }
 
-// 64-Bit High-Detail SimCity Berliner Altbau / Plattenbau facade (64x96)
+// 64-Bit High-Detail Berliner Altbau / Plattenbau facade (64x96)
 export function getAltbauTexture(baseColor, trimColor, windowGlow = '#ffe999', seed = 1) {
   const key = `sc64_altbau_${baseColor}_${trimColor}_${windowGlow}_${seed}`;
   if (textureCache.has(key)) return textureCache.get(key);
@@ -160,7 +160,7 @@ export function getRoofTexture(roofColor = '#9b4436') {
       ctx.fillRect(4, y, w - 8, 2);
     }
 
-    // Crisp SimCity rooftop parapet walls with bevel
+    // Crisp rooftop parapet walls with bevel
     ctx.strokeStyle = 'rgba(0,0,0,0.35)';
     ctx.lineWidth = 4;
     ctx.strokeRect(2, 2, w - 4, h - 4);
@@ -236,7 +236,7 @@ export function getBusinessTexture(type, accentColor) {
   return tex;
 }
 
-export function getSimCityGroundTexture(districtTint = '#64748b', isGreenDistrict = false) {
+export function getCityGroundTexture(districtTint = '#64748b', isGreenDistrict = false) {
   const key = `sc64_ground_${districtTint}_${isGreenDistrict}`;
   if (textureCache.has(key)) return textureCache.get(key);
 
@@ -244,7 +244,7 @@ export function getSimCityGroundTexture(districtTint = '#64748b', isGreenDistric
     ctx.fillStyle = isGreenDistrict ? '#4d7c4b' : '#7b8794';
     ctx.fillRect(0, 0, w, h);
 
-    // 4 crisp SimCity city-block sidewalk quadrants
+    // 4 crisp city-block sidewalk quadrants
     ctx.fillStyle = isGreenDistrict ? '#5a8f57' : '#94a0ad';
     ctx.fillRect(3, 3, 25, 25);
     ctx.fillRect(36, 3, 25, 25);

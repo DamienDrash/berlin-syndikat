@@ -312,7 +312,7 @@ export class MissionRunner {
 
   // Leertaste: zielt automatisch; Maus: zielt auf den Bodenpunkt
   attack(aim = null) {
-    if (this.world.mode !== 'gta' || this.player.inVehicle || this.attackCd > 0 || this.reloadT > 0) return;
+    if (this.world.mode !== 'street' || this.player.inVehicle || this.attackCd > 0 || this.reloadT > 0) return;
     const { def, ammo } = this.currentWeapon();
     if (def.type === 'gun') this._shoot(def, ammo, aim);
     else this._melee(def, aim);
@@ -502,7 +502,7 @@ export class MissionRunner {
   // -------------------------------------------------------------------------
   vehicleAction() {
     const pl = this.player;
-    if (this.world.mode !== 'gta') return null;
+    if (this.world.mode !== 'street') return null;
     if (this.crack) { this._cancelCrack('Knacken abgebrochen'); return null; }
     if (pl.inVehicle) {
       const type = pl.exitVehicle();
@@ -575,7 +575,7 @@ export class MissionRunner {
   update(dt, t) {
     this.time = t;
     this.attackCd = Math.max(0, this.attackCd - dt);
-    const gta = this.world.mode === 'gta';
+    const street = this.world.mode === 'street';
     const p = this.player.pos;
     const stats = this.cb.getPlayerStats ? this.cb.getPlayerStats() : { maxHp: 100, ausdauer: 3 };
     this.maxHp = stats.maxHp;
@@ -598,15 +598,15 @@ export class MissionRunner {
     this.tracers.forEach((tr) => { if (tr.t > 0) { tr.t -= dt; if (tr.t <= 0) tr.line.visible = false; } });
 
     this._updateCrack(dt);
-    this._updatePolice(dt, gta);
+    this._updatePolice(dt, street);
 
     const a = this.active;
-    if (!a) { if (gta && this.health <= 0) this._knockout(); return; }
-    this.marker.visible = gta && (a.step.type === 'goto' || a.step.type === 'drive' || a.step.type === 'hold');
+    if (!a) { if (street && this.health <= 0) this._knockout(); return; }
+    this.marker.visible = street && (a.step.type === 'goto' || a.step.type === 'drive' || a.step.type === 'hold');
     this.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
     this.markerMat.opacity = 0.25 + Math.sin(t * 3) * 0.08;
 
-    if (!gta) return;
+    if (!street) return;
 
     if (a.timeLeft > 0) {
       a.timeLeft -= dt;
@@ -815,7 +815,7 @@ export class MissionRunner {
   // -------------------------------------------------------------------------
   // Polizei: Verfolgung, Schusswechsel (je nach Stufe), Festnahme
   // -------------------------------------------------------------------------
-  _updatePolice(dt, gta) {
+  _updatePolice(dt, street) {
     const wanted = this.cb.getWanted ? this.cb.getWanted() : 0;
     const traffic = this.world.traffic;
     const p = this.player.pos;
@@ -834,7 +834,7 @@ export class MissionRunner {
       if (d < nearest) nearest = d;
       c.life = Math.max(c.life, 6);
       // Ab einer gewissen Fahndungsstufe wird geschossen
-      if (gta && stars >= pl.gunStars && d < 30) {
+      if (street && stars >= pl.gunStars && d < 30) {
         c.cd = (c.cd || 1.5) - dt;
         if (c.cd <= 0) {
           c.cd = (c.sek ? 0.9 : 1.6) + Math.random() * 0.8;
@@ -848,7 +848,7 @@ export class MissionRunner {
       }
     });
 
-    if (gta) {
+    if (street) {
       // Streifen nachführen, je Stern eine; ab SEK-Stufe gepanzerte Einheiten
       this.spawnT -= dt;
       const want = Math.min(6, stars + (lvl >= 4 ? 1 : 0));

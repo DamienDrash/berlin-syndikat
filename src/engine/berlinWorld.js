@@ -21,11 +21,11 @@ import { initModels, setVehicleLightLevel } from './models.js';
 import { BerlinTrafficSystem } from './berlinTraffic.js';
 import { MissionRunner } from './missions.js';
 import { StreetLife } from './streetLife.js';
-import { GTAPlayer } from './gtaPlayer.js';
+import { StreetPlayer } from './streetPlayer.js';
 
 // Maßstab: 1 Einheit = 1 Meter. Karte: echte OpenStreetMap-Daten (Straßen, Gebäude, Gewässer, Bezirke).
 const FRUSTUM = 110;            // sichtbare Höhe in Metern bei zoom = 1
-const GTA_ZOOM = 0.85;          // ~130 m Bildhöhe im Straßenmodus
+const STREET_ZOOM = 0.85;          // ~130 m Bildhöhe im Straßenmodus
 const MIN_ZOOM = FRUSTUM / 60000;
 const MAX_ZOOM = FRUSTUM / 30;
 const TILE_STREAM_EXTENT = 2600; // ab dieser Bildhöhe (m) werden Detailkacheln gestreamt
@@ -102,7 +102,7 @@ export class BerlinWorld {
     this.districts = districts;
     this.cb = callbacks;
 
-    this.mode = 'gta'; // 'gta' (Straßenebene) | 'simcity' (Übersicht aller 12 Bezirke)
+    this.mode = 'street'; // 'street' (Straßenebene) | 'city' (Übersicht aller 12 Bezirke)
     this.pixelScale = 1.0;
     this.selectedDistrictId = 'neukoelln';
     this.hoveredDistrictId = null;
@@ -125,8 +125,8 @@ export class BerlinWorld {
     this.camYaw = Math.PI * 0.25;
     this.camDesiredYaw = Math.PI * 0.25;
     this.camPitch = 0.615;
-    this.zoom = GTA_ZOOM;
-    this.desiredZoom = GTA_ZOOM;
+    this.zoom = STREET_ZOOM;
+    this.desiredZoom = STREET_ZOOM;
     this.frustumSize = FRUSTUM;
 
     this.isDragging = false;
@@ -170,7 +170,7 @@ export class BerlinWorld {
 
     // Spielfigur startet auf der Sonnenallee (Neukölln)
     const startPt = geoToWorld(...DISTRICT_SPAWNS.neukoelln);
-    this.player = new GTAPlayer(this.scene, startPt.x, startPt.z);
+    this.player = new StreetPlayer(this.scene, startPt.x, startPt.z);
     this.pendingSnap = true;
     this.camTarget.set(startPt.x, 0, startPt.z);
     this.camDesiredTarget.set(startPt.x, 0, startPt.z);
@@ -327,7 +327,7 @@ export class BerlinWorld {
           vec3 mapped = acesToneMap(hdr);
           vec3 srgb = pow(mapped, vec3(1.0 / 2.2));
 
-          // Crisp SimCity/GTA saturation & gentle edge framing
+          // Crisp saturation & gentle edge framing
           float luma = dot(srgb, vec3(0.299, 0.587, 0.114));
           srgb = mix(vec3(luma), srgb, 1.12);
           float dist = distance(vUv, vec2(0.5));
@@ -575,9 +575,9 @@ export class BerlinWorld {
   }
 
   setMode(newMode) {
-    this.mode = newMode === 'simcity' ? 'simcity' : 'gta';
-    if (this.mode === 'gta') {
-      this.desiredZoom = GTA_ZOOM;
+    this.mode = newMode === 'city' ? 'city' : 'street';
+    if (this.mode === 'street') {
+      this.desiredZoom = STREET_ZOOM;
       this.camDesiredTarget.set(this.player.pos.x, 0, this.player.pos.z);
     } else {
       this.desiredZoom = this._fitBerlinZoom();
@@ -631,7 +631,7 @@ export class BerlinWorld {
   }
 
   spawnPolicePatrol(districtId) {
-    if (this.mode === 'gta') {
+    if (this.mode === 'street') {
       this.traffic.spawnPoliceNear(this.player.pos.x, this.player.pos.z);
     } else {
       const c = this.getDistrictSpawn(districtId);
@@ -684,7 +684,7 @@ export class BerlinWorld {
     this.selectedDistrictId = districtId;
     this._refreshDistrictHighlights();
     if (focusCamera) {
-      if (this.mode === 'simcity') {
+      if (this.mode === 'city') {
         const c = this.districtCentroids.get(districtId);
         if (c) this.camDesiredTarget.set(c.x, 0, c.z);
       } else {
@@ -759,7 +759,7 @@ export class BerlinWorld {
 
     dom.addEventListener('mousedown', (e) => {
       // Spielmodus: Linksklick = angreifen / schießen auf den Mauspunkt
-      if (this.mode === 'gta' && e.button === 0 && !e.shiftKey) {
+      if (this.mode === 'street' && e.button === 0 && !e.shiftKey) {
         this._updateAim(e);
         this.fireHeld = true;
         this.missions.attack(this.aimPoint);
@@ -778,7 +778,7 @@ export class BerlinWorld {
 
         if (e.buttons === 2 || e.shiftKey) {
           this.camDesiredYaw -= dx * 0.008;
-        } else if (this.mode === 'simcity') {
+        } else if (this.mode === 'city') {
           // Meter pro Bildschirmpixel
           const panScale = this.viewExtent / (this.container.clientHeight || window.innerHeight);
           const cos = Math.cos(this.camYaw);
@@ -799,7 +799,7 @@ export class BerlinWorld {
 
     window.addEventListener('mouseup', (e) => {
       this.fireHeld = false;
-      if (this.isDragging && !this.dragMoved && e.target === dom && (this.mode !== 'gta' || this.placementBizDef)) {
+      if (this.isDragging && !this.dragMoved && e.target === dom && (this.mode !== 'street' || this.placementBizDef)) {
         const hit = this._raycastHit(e);
         if (hit && hit.object.userData.districtId) {
           const id = hit.object.userData.districtId;
@@ -820,7 +820,7 @@ export class BerlinWorld {
     dom.addEventListener('wheel', (e) => {
       e.preventDefault();
       const factor = e.deltaY > 0 ? 0.85 : 1.18;
-      const minZ = this.mode === 'gta' ? FRUSTUM / 900 : MIN_ZOOM;
+      const minZ = this.mode === 'street' ? FRUSTUM / 900 : MIN_ZOOM;
       this.desiredZoom = Math.max(minZ, Math.min(MAX_ZOOM, this.desiredZoom * factor));
     }, { passive: false });
 
@@ -830,18 +830,18 @@ export class BerlinWorld {
       if (k === 'q') this.rotateCamera(-1);
       else if (k === 'e') {
         if (!this.streetLife.interact()) this.rotateCamera(1);
-      } else if (k === 'f' && this.mode === 'gta') {
+      } else if (k === 'f' && this.mode === 'street') {
         const msg = this.missions.vehicleAction();
         if (msg && this.cb.onPlayerToast) this.cb.onPlayerToast(msg);
-      } else if (k === 'r' && this.mode === 'gta') {
+      } else if (k === 'r' && this.mode === 'street') {
         this.missions.reload();
-      } else if (/^[1-9]$/.test(k) && this.mode === 'gta') {
+      } else if (/^[1-9]$/.test(k) && this.mode === 'street') {
         if (this.cb.onWeaponSlot) this.cb.onWeaponSlot(Number(k));
       } else if (k === ' ') {
         e.preventDefault();
         if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
         this.missions.attack();
-      } else if (k === 'x' && this.mode === 'gta') {
+      } else if (k === 'x' && this.mode === 'street') {
         this.missions.cancel();
       } else if (k === 'tab') {
         e.preventDefault();
@@ -913,7 +913,7 @@ export class BerlinWorld {
       if (this.cb.onPlayerMove) this.cb.onPlayerMove(this.getPlayerLocationInfo());
     }
 
-    if (this.mode === 'gta') {
+    if (this.mode === 'street') {
       const moved = this.player.update(dt, t, this.keys, this.camYaw, (x, z) => this._canStandAt(x, z), BERLIN_BOUNDS);
       this.camDesiredTarget.set(this.player.pos.x, 0, this.player.pos.z);
       if (moved && this.cb.onPlayerMove) {
@@ -945,16 +945,16 @@ export class BerlinWorld {
       }
     }
 
-    if (this.fireHeld && this.mode === 'gta') this.missions.holdFire(this.aimPoint);
+    if (this.fireHeld && this.mode === 'street') this.missions.holdFire(this.aimPoint);
     this.missions.update(dt, t);
     this.streetLife.update(dt, t);
-    this.renderer.domElement.style.cursor = this.mode === 'gta' ? 'crosshair' : '';
+    this.renderer.domElement.style.cursor = this.mode === 'street' ? 'crosshair' : '';
 
     const B = BERLIN_BOUNDS;
     this.camDesiredTarget.x = Math.max(B.minX - 2000, Math.min(B.maxX + 2000, this.camDesiredTarget.x));
     this.camDesiredTarget.z = Math.max(B.minZ - 2000, Math.min(B.maxZ + 2000, this.camDesiredTarget.z));
 
-    this.camTarget.lerp(this.camDesiredTarget, this.mode === 'gta' ? 0.2 : 0.14);
+    this.camTarget.lerp(this.camDesiredTarget, this.mode === 'street' ? 0.2 : 0.14);
     this.camYaw += (this.camDesiredYaw - this.camYaw) * 0.14;
     // Zoom logarithmisch interpolieren (große Spanne von Straße bis Stadt)
     this.zoom = Math.exp(Math.log(this.zoom) + (Math.log(this.desiredZoom) - Math.log(this.zoom)) * 0.14);
@@ -979,7 +979,7 @@ export class BerlinWorld {
 
     if (this.tvBeacon) this.tvBeacon.visible = Math.floor(t * 2) % 2 === 0;
 
-    this.traffic.update(dt, t, this.player.pos, wantedStars, this.mode === 'gta' || E < 1500);
+    this.traffic.update(dt, t, this.player.pos, wantedStars, this.mode === 'street' || E < 1500);
 
     this.businessMeshes.forEach((item) => {
       if (item.mesh.scale.x < 1) {
@@ -990,7 +990,7 @@ export class BerlinWorld {
     });
 
     const cu = this.cutUniforms;
-    cu.uCutOn.value = this.mode === 'gta' && E < 600 ? 1 : 0;
+    cu.uCutOn.value = this.mode === 'street' && E < 600 ? 1 : 0;
     cu.uCutPos.value.set(this.player.pos.x, 1.0, this.player.pos.z);
     this.camera.getWorldDirection(cu.uCutDir.value).negate();
 

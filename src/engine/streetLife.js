@@ -83,7 +83,7 @@ export class StreetLife {
 
   // Taste E: Person ansprechen oder Fahrzeug beim Hehler verkaufen
   interact() {
-    if (this.world.mode !== 'gta') return false;
+    if (this.world.mode !== 'street') return false;
     const p = this.player.pos;
     const chop = this.nearChop();
     if (chop && this.player.inVehicle && this.player.stolen) {
@@ -127,7 +127,7 @@ export class StreetLife {
 
   // Hinweistext für das HUD
   hint() {
-    if (this.world.mode !== 'gta') return null;
+    if (this.world.mode !== 'street') return null;
     if (this.player.inVehicle && this.player.stolen && this.nearChop()) return 'E: Fahrzeug beim Hehler verkaufen';
     const n = this.nearNpc();
     if (n && !this.player.inVehicle) return `E: ${n.def.name} ansprechen`;
@@ -141,9 +141,9 @@ export class StreetLife {
   }
 
   update(dt, t) {
-    const gta = this.world.mode === 'gta';
-    this.root.visible = gta;
-    if (!gta) return;
+    const street = this.world.mode === 'street';
+    this.root.visible = street;
+    if (!street) return;
     const p = this.player.pos;
     this.spawnT -= dt;
     if (this.spawnT <= 0) {

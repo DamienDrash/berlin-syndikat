@@ -5,7 +5,7 @@ import { VEHICLE_STATS } from '../data/streetCatalog.js';
 const TWO_WHEELS = new Set(['bike', 'scooter']);
 
 // Spielfigur: zu Fuß oder in jedem Fahrzeug, das sie geklaut hat
-export class GTAPlayer {
+export class StreetPlayer {
   constructor(scene, startX, startZ) {
     this.scene = scene;
     this.pos = new THREE.Vector3(startX, 0.28, startZ);

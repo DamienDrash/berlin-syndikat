@@ -47,7 +47,7 @@ world = new BerlinWorld(container, DISTRICTS, {
     if (ui) ui.toast(msg, 'info');
   },
   onToggleMode: () => {
-    if (ui) ui.setViewMode(world.mode === 'gta' ? 'simcity' : 'gta');
+    if (ui) ui.setViewMode(world.mode === 'street' ? 'city' : 'street');
   }
 });
 
@@ -129,7 +129,7 @@ if (new URLSearchParams(window.location.search).has('debug')) {
   window.__ui = ui;
 }
 
-// Optionale Vorschau-Presets (?shot=gta|simcity|mitte_car|night|syndikat)
+// Optionale Vorschau-Presets (?shot=street|city|mitte_car|night|syndikat)
 const shotPreset = new URLSearchParams(window.location.search).get('shot');
 if (shotPreset) {
   window.__world = world;
@@ -137,7 +137,7 @@ if (shotPreset) {
   window.__ui = ui;
   engine.startNewGame({ orgName: 'Kiez-Kommando', bossName: 'Tarek', homeKiezId: 'sonnenallee', background: 'ex_soldat' });
   ui._afterLoad();
-  if (shotPreset !== 'gta') {
+  if (shotPreset !== 'street') {
     // Fortgeschrittener Spielstand zum Ansehen
     const s = engine.state;
     s.tier = 3;
@@ -154,8 +154,8 @@ if (shotPreset) {
     engine._recalcControl(s);
     world.syncBusinesses(s.fronts);
   }
-  if (shotPreset === 'simcity') {
-    ui.setViewMode('simcity', true);
+  if (shotPreset === 'city') {
+    ui.setViewMode('city', true);
     world.zoom = world.desiredZoom;
     world.camTarget.copy(world.camDesiredTarget);
   } else if (shotPreset === 'mitte_car') {
@@ -189,7 +189,7 @@ function animate(now) {
   ambushT -= dt;
   if (ambushT <= 0) {
     ambushT = 25;
-    if (world.mode === 'gta' && !startOpen && !world.missions.active && !engine.activeEvent && !engine.isJailed()) {
+    if (world.mode === 'street' && !startOpen && !world.missions.active && !engine.activeEvent && !engine.isJailed()) {
       const p = world.player.pos;
       const kid = engine.kiezAt(p.x, p.z, 900);
       const k = kid ? engine.kiez(kid) : null;

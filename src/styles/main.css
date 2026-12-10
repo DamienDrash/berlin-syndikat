@@ -747,7 +747,7 @@ html, body {
   .camera-hints { display: none; }
 }
 
-/* GTA / SIMCITY DUAL-MODE HUD & CIRCULAR MINIMAP RADAR */
+/* STREET / CITY DUAL-MODE HUD & CIRCULAR MINIMAP RADAR */
 .mode-switch {
   display: flex;
   gap: 3px;
@@ -763,7 +763,7 @@ html, body {
   text-shadow: 0 0 6px rgba(250, 204, 21, 0.55);
 }
 
-#gta-radar-wrap {
+#street-radar-wrap {
   position: absolute;
   left: 266px;
   bottom: 48px;

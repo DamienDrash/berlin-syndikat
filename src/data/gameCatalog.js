@@ -102,7 +102,7 @@ export const RIVAL_START_KIEZE = {
 };
 
 // ---------------------------------------------------------------------------
-// Straßenjobs: selbst gespielt in der 3D-Stadt (GTA-Ebene)
+// Straßenjobs: selbst gespielt in der 3D-Stadt (Straßenebene)
 // Schritte: goto (Ziel erreichen), hold (im Kreis bleiben), fight (Gegner ausschalten),
 //           evade (Fahndung abschütteln), drive (im Fahrzeug zum Ziel)
 // ---------------------------------------------------------------------------

@@ -165,8 +165,8 @@ export class UIController {
     this.elStreetBanner = $('street-banner');
     this.elMinimap = $('minimap-canvas');
     this.minimapCtx = this.elMinimap ? this.elMinimap.getContext('2d') : null;
-    this.btnModeGta = $('btn-mode-gta');
-    this.btnModeSim = $('btn-mode-simcity');
+    this.btnModeStreet = $('btn-mode-street');
+    this.btnModeSim = $('btn-mode-city');
     this.elDistrictList = $('district-list');
     this.elDistrictCard = $('selected-district-card');
     this.elTabContent = $('tab-content');
@@ -229,8 +229,8 @@ export class UIController {
     if (btnRotL) btnRotL.addEventListener('click', () => { sfx.click(); this.world.rotateCamera(-1); });
     if (btnRotR) btnRotR.addEventListener('click', () => { sfx.click(); this.world.rotateCamera(1); });
 
-    if (this.btnModeGta) this.btnModeGta.addEventListener('click', () => { sfx.click(); this.setViewMode('gta'); });
-    if (this.btnModeSim) this.btnModeSim.addEventListener('click', () => { sfx.click(); this.setViewMode('simcity'); });
+    if (this.btnModeStreet) this.btnModeStreet.addEventListener('click', () => { sfx.click(); this.setViewMode('street'); });
+    if (this.btnModeSim) this.btnModeSim.addEventListener('click', () => { sfx.click(); this.setViewMode('city'); });
 
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -307,7 +307,7 @@ export class UIController {
       this.world.player.stolen = false;
     }
     this.elStartModal.classList.add('hidden');
-    this.setViewMode('gta', true);
+    this.setViewMode('street', true);
     this.renderAll();
   }
 
@@ -339,9 +339,9 @@ export class UIController {
 
   setViewMode(mode, silent = false) {
     this.world.setMode(mode);
-    if (this.btnModeGta) this.btnModeGta.classList.toggle('active', mode === 'gta');
-    if (this.btnModeSim) this.btnModeSim.classList.toggle('active', mode === 'simcity');
-    if (!silent) this.toast(mode === 'gta' ? 'Straße: WASD laufen, F Fahrzeug knacken, E ansprechen, Klick angreifen' : 'Stadtübersicht: Kieze anklicken, Reviere verwalten', 'info');
+    if (this.btnModeStreet) this.btnModeStreet.classList.toggle('active', mode === 'street');
+    if (this.btnModeSim) this.btnModeSim.classList.toggle('active', mode === 'city');
+    if (!silent) this.toast(mode === 'street' ? 'Straße: WASD laufen, F Fahrzeug knacken, E ansprechen, Klick angreifen' : 'Stadtübersicht: Kieze anklicken, Reviere verwalten', 'info');
   }
 
   selectKiez(id, openTab = false) {
@@ -434,7 +434,7 @@ export class UIController {
       ctx.rivalColor = e.rival(k.owner)?.color;
       if (job.steps.some((st) => st.toKiez === 'rival')) ctx.rivalKiez = e.kiezPos(k.id);
     }
-    if (this.world.mode !== 'gta') this.setViewMode('gta', true);
+    if (this.world.mode !== 'street') this.setViewMode('street', true);
     this.world.missions.start(job, ctx);
     sfx.alert();
     this.toast(`AUFTRAG: ${job.name}${ctx.escorts.length ? ` – ${ctx.escorts.length} Leute begleiten dich` : ''}`, 'info');
@@ -529,7 +529,7 @@ export class UIController {
         this.world.player.teleport(p.x, p.z);
         this.world.pendingSnap = true;
         this.world.camTarget.set(p.x, 0, p.z);
-        this.setViewMode('gta', true);
+        this.setViewMode('street', true);
         this._result({ ok: true, msg: `Taxi nach ${KDEF.get(s.selectedKiezId).name}.` }, 'click');
         return;
       }
@@ -589,7 +589,7 @@ export class UIController {
     // Aktionshinweis: Knacken, Ansprechen, Hehler
     const crack = ms.getCrackHud();
     const hint = crack ? `${crack.name} knacken… (F = abbrechen)` : this.world.streetLife.hint();
-    this.elActionHud.classList.toggle('hidden', !hint || this.world.mode !== 'gta');
+    this.elActionHud.classList.toggle('hidden', !hint || this.world.mode !== 'street');
     if (hint) {
       if (this.elActionText.textContent !== hint) this.elActionText.textContent = hint;
       this.elActionHud.classList.toggle('noprog', !crack);
@@ -627,7 +627,7 @@ export class UIController {
       item.addEventListener('click', () => {
         sfx.click();
         e.selectDistrict(d.id);
-        this.world.setSelectedDistrict(d.id, this.world.mode === 'simcity');
+        this.world.setSelectedDistrict(d.id, this.world.mode === 'city');
         this.renderAll();
       });
       this.elDistrictList.appendChild(item);
@@ -1192,7 +1192,7 @@ export class UIController {
     };
     ctx.fillStyle = '#1e4f7a';
     OSM_OVERVIEW.water.forEach((rings) => { drawFlat(rings[0]); ctx.closePath(); ctx.fill(); });
-    if (mode === 'gta') {
+    if (mode === 'street') {
       const radius = (c.width / 2) / scale + 50;
       const roads = this.world.tiles.roadsNear(refX, refZ, radius);
       roads.sort((a, b) => b.c - a.c);
@@ -1229,14 +1229,14 @@ export class UIController {
     const cx = w / 2;
     const cy = h / 2;
     const mode = this.world.mode;
-    const scale = mode === 'gta' ? w / 450 : w / 46000;
-    const refX = mode === 'gta' ? this.world.player.pos.x : 0;
-    const refZ = mode === 'gta' ? this.world.player.pos.z : 0;
+    const scale = mode === 'street' ? w / 450 : w / 46000;
+    const refX = mode === 'street' ? this.world.player.pos.x : 0;
+    const refZ = mode === 'street' ? this.world.player.pos.z : 0;
 
     const base = this._mmBaseInfo;
     const stale = !base || base.mode !== mode || base.version !== this.world.tiles.version ||
       Math.hypot(base.refX - refX, base.refZ - refZ) * scale > w * 0.35 ||
-      (mode !== 'gta' && base.selected !== this.engine.state.selectedDistrictId);
+      (mode !== 'street' && base.selected !== this.engine.state.selectedDistrictId);
     if (stale) {
       this._renderMinimapBase(w, h, refX, refZ, scale, mode);
       this._mmBaseInfo = { mode, version: this.world.tiles.version, refX, refZ, selected: this.engine.state.selectedDistrictId };
@@ -1246,7 +1246,7 @@ export class UIController {
     ctx.drawImage(this._mmBase, -w / 2 - (refX - info.refX) * scale, -h / 2 - (refZ - info.refZ) * scale);
     const toMap = (wx, wz) => [cx + (wx - refX) * scale, cy + (wz - refZ) * scale];
 
-    if (mode !== 'gta') {
+    if (mode !== 'street') {
       this.engine.state.kieze.forEach((k) => {
         const p = this.engine.kiezPos(k.id);
         const [mx, my] = toMap(p.x, p.z);
@@ -1269,7 +1269,7 @@ export class UIController {
     });
 
     // Leute mit Angeboten (!) und Hehler-Werkstätten
-    if (mode === 'gta') {
+    if (mode === 'street') {
       this.world.streetLife.markers().forEach((m) => {
         const [mx, my] = toMap(m.x, m.z);
         if (mx < -10 || my < -10 || mx > w + 10 || my > h + 10) return;
@@ -1299,7 +1299,7 @@ export class UIController {
 
     // Auftragsziel (am Rand, wenn außerhalb) und Gegner
     const ms = this.world.missions;
-    if (ms.active && mode === 'gta') {
+    if (ms.active && mode === 'street') {
       ms.enemies.forEach((en) => {
         if (en.hp <= 0) return;
         const [mx, my] = toMap(en.x, en.z);
@@ -1332,7 +1332,7 @@ export class UIController {
   }
 
   updateFloatingLabels() {
-    const kiezView = this.world.mode === 'simcity' && this.world.viewExtent < 26000;
+    const kiezView = this.world.mode === 'city' && this.world.viewExtent < 26000;
     const projected = kiezView ? [] : this.world.getProjectedDistrictLabels();
     const visibleIds = new Set(projected.map((p) => p.id));
     this.labelEls.forEach((el, id) => { el.style.display = visibleIds.has(id) ? 'block' : 'none'; });
@@ -1350,7 +1350,7 @@ export class UIController {
     });
 
     // Kiez-Marker nur in der Stadtübersicht, wenn nah genug herangezoomt
-    const showKieze = this.world.mode === 'simcity' && this.world.viewExtent < 26000;
+    const showKieze = this.world.mode === 'city' && this.world.viewExtent < 26000;
     state.kieze.forEach((k) => {
       const el = this.kiezEls.get(k.id);
       if (!showKieze) { if (el.style.display !== 'none') el.style.display = 'none'; return; }
