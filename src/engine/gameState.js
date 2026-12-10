@@ -39,7 +39,7 @@ export class GameEngine {
 
     const rivals = RIVALS.map((r) => ({
       id: r.id, name: r.name, type: r.type, leader: r.leader, district: r.district, color: r.color, bio: r.bio,
-      strength: r.strength, relation: r.relation, war: false, alive: true, tributeAt: 0
+      strength: r.strength, relation: Math.max(r.relation, -15), war: false, alive: true, tributeAt: 0
     }));
     const kieze = KIEZE.map((k) => {
       const owner = owners[k.id] || null;
@@ -986,25 +986,26 @@ export class GameEngine {
     });
   }
 
-  _rivalAI() {
+  // daily: Wachstum & Ausbreitung (Mitternacht), sonst Angriffe (Mittag)
+  _rivalAI(daily = false) {
     const s = this.state;
     s.rivals.forEach((r) => {
       if (!r.alive) return;
       const owned = s.kieze.filter((k) => k.owner === r.id);
-      r.strength = Math.min(160, r.strength + 0.6 + owned.length * 0.4);
+      if (daily) r.strength = Math.min(130, r.strength + 0.3 + owned.length * 0.15);
       owned.forEach((k) => {
         const base = r.strength * 0.45 + 12 * KIEZ_DEF.get(k.id).wealth;
-        k.defense = Math.min(base, k.defense + 3);
+        if (daily) k.defense = Math.min(base, k.defense + 3);
       });
-      if (!r.war && r.relation > -10) r.relation -= 1;
+      if (daily && !r.war && r.relation > -10) r.relation -= 1;
 
       // Angriff auf ein Revier des Spielers
       const hostile = r.war || r.relation <= -25;
       const mine = this.ownedKieze();
-      if (hostile && mine.length && Math.random() < (r.war ? 0.45 : 0.22)) {
+      if (!daily && hostile && mine.length && Math.random() < (r.war ? 0.4 : 0.18)) {
         const homeDistricts = new Set(owned.map((k) => KIEZ_DEF.get(k.id).districtId).concat([r.district]));
         const near = mine.filter((k) => homeDistricts.has(KIEZ_DEF.get(k.id).districtId));
-        const target = near.length ? pick(near) : (Math.random() < 0.3 ? pick(mine) : null);
+        const target = near.length ? pick(near) : (r.war && Math.random() < 0.3 ? pick(mine) : null);
         if (target) {
           const atk = r.strength * rnd(0.45, 1.05);
           const def = this.kiezDefense(target);
@@ -1029,12 +1030,12 @@ export class GameEngine {
       }
 
       // Ausbreitung in unorganisierte Kieze
-      if (Math.random() < 0.18) {
+      if (daily && Math.random() < 0.07) {
         const dists = new Set(owned.map((k) => KIEZ_DEF.get(k.id).districtId).concat([r.district]));
-        const free = s.kieze.filter((k) => !k.owner && dists.has(KIEZ_DEF.get(k.id).districtId));
+        const free = s.kieze.filter((k) => !k.owner && k.inf < 50 && dists.has(KIEZ_DEF.get(k.id).districtId));
         if (free.length) {
           const k = pick(free);
-          if (k.inf < 60 || Math.random() < 0.3) {
+          {
             k.owner = r.id;
             k.defense = Math.round(r.strength * 0.35 + 8 * KIEZ_DEF.get(k.id).wealth);
             k.inf = Math.min(k.inf, 40);
@@ -1221,7 +1222,7 @@ export class GameEngine {
     });
     s.respect += daily.respectDaily;
     if (s.recruitRefreshAt <= this.now) this.refreshRecruits(true);
-    if (s.tier >= 2) this._rivalAI();
+    this._rivalAI(true);
     this._policeDaily();
     this._checkVictory();
     this.save();
