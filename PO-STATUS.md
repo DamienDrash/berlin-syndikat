@@ -48,6 +48,7 @@
 - Spieldauer verlängert: Aufstiegshürden deutlich höher (Stufe 5: 14.000 Respekt, 40 Leute, 22 Kieze), Sieg mit 33 Kiezen; Balance-Bot braucht 5–12 h.
 - Englische Sprachfassung (automatisch nach Browsersprache, Umschalter in den Einstellungen), README.en.md; Gamepad- und Touch-Steuerung mit Handy-Layout; Recherche Verbreitungskanäle (Ergebnis in der Antwort an Damien).
 - 2026-12-11: Öffentliches Repo + GitHub Pages live; Commit-Adressen vorher auf GitHub-noreply umgestellt. Community-Teil (README, CONTRIBUTING, Issue-Vorlagen, Labels, Discussions). PRs: bobeff/open-source-games#173, osmlab/awesome-openstreetmap#248, Trilarion/opensourcegames#528. itch.io live (damiendrash.itch.io/berlin-syndikat, bettet die Pages-Version ein). three.js-Forum Showcase eingereicht (wartet auf Moderator). weeklyOSM: OSMBC-Artikel 49730 für WN856. OSM-Wiki: Vorschlag auf Talk:Games. Gamedev.js-Mail gesendet. Offen: Antworten abwarten, dann README-Abzeichen ergänzen.
+- 2026-12-11: Anonyme Zählung von Spielstarts über GoatCounter (Konto berlin-syndikat, öffentlicher Zähler an), Abzeichen in den READMEs, Datenschutzerklärung ergänzt. Zugang: Damiens eigenes GoatCounter-Konto (nicht im Tresor).
 
 ## WORKER-ENDE
 
