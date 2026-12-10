@@ -7,6 +7,7 @@ import { settings } from './engine/settings.js';
 import { ErrorReporter } from './engine/errorReport.js';
 import { Shell } from './ui/shell.js';
 import { Tutorial } from './ui/tutorial.js';
+import { t } from './i18n/index.js';
 
 
 // Startet das Spiel – erst aufrufen, wenn die Kartenübersicht geladen ist
@@ -36,18 +37,18 @@ export function startGame() {
 
   function startupFailure(err) {
     const lbl = document.getElementById('boot-label');
-    if (lbl) lbl.textContent = 'Start fehlgeschlagen';
+    if (lbl) lbl.textContent = t('Start fehlgeschlagen');
     throw err;
   }
 
   engine = new GameEngine({
-    onSaveError: (msg) => { if (ui) ui.toast(msg || 'Speichern fehlgeschlagen', 'error'); },
+    onSaveError: (msg) => { if (ui) ui.toast(msg || t('Speichern fehlgeschlagen'), 'error'); },
     onBossReleased: () => {
       if (!world) return;
       world.missions.health = Math.round(engine.maxHp() * 0.35);
       world.player.teleport(world.missions.precinct.x + 12, world.missions.precinct.z + 6);
       world.pendingSnap = true;
-      if (ui) ui.toast('Wieder draußen – ausgezehrt und unter Beobachtung. Halt dich ein paar Tage zurück.', 'error');
+      if (ui) ui.toast(t('Wieder draußen – ausgezehrt und unter Beobachtung. Halt dich ein paar Tage zurück.'), 'error');
     },
     onStateChange: () => {
       if (ui) ui.renderTopHud();
@@ -96,7 +97,7 @@ export function startGame() {
   }
 
   // Straße <-> Spiellogik
-  const W_FIST = { def: { id: 'faust', name: 'Fäuste', type: 'melee', dmg: 14, range: 1.6, rate: 0.35 }, ammo: 0 };
+  const W_FIST = { def: { id: 'faust', name: t('Fäuste'), type: 'melee', dmg: 14, range: 1.6, rate: 0.35 }, ammo: 0 };
   world.missions.cb = {
     getWanted: () => engine.state.wanted,
     addWanted: (n) => { engine.addWanted(n); if (ui) ui.renderTopHud(); },
@@ -150,7 +151,7 @@ export function startGame() {
     onTalk: (npc, x, z) => {
       sfx.click();
       const o = engine.streetOffer(npc.id, engine.kiezAt(x, z) || engine.state.homeKiezId);
-      if (!o && ui) ui.toast(`${npc.name}: „Hab grad nichts für dich.“`, 'info');
+      if (!o && ui) ui.toast(t('{name}: „Hab grad nichts für dich.“', { name: npc.name }), 'info');
     },
     onSellVehicle: (type) => {
       const res = engine.sellVehicle(type);
@@ -159,6 +160,7 @@ export function startGame() {
     }
   };
 
+  world.cb.getWeaponCount = () => engine.ownedWeapons().length;
   world.cb.onWeaponSlot = (n) => {
     const target = engine.ownedWeapons()[n - 1];
     if (!target) return;

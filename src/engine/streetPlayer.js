@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import * as THREE from 'three';
 import { Crowd, makeVehicleGroup } from './models.js';
 import { VEHICLE_STATS } from '../data/streetCatalog.js';
@@ -101,7 +102,7 @@ export class StreetPlayer {
     // Animation: Figur geht von der Fahrertür hinein, das Auto federt ein
     this.charModel.visible = true;
     this.anim = { kind: 'enter', t: 0, dur: ENTER_T, bike: this.inVehicle === 'bike' };
-    return `${VEHICLE_STATS[type]?.name || 'Fahrzeug'}: los geht's!`;
+    return t('{vehicle}: los geht\'s!', { vehicle: VEHICLE_STATS[type]?.name || t('Fahrzeug') });
   }
 
   // Lack dunkelt mit dem Schaden nach
@@ -254,8 +255,8 @@ export class StreetPlayer {
 
   // Kompatibilität: Aussteigen
   toggleVehicle() {
-    if (this.inVehicle) { this.exitVehicle(); return 'Ausgestiegen'; }
-    return this.enterParked() ? 'Eingestiegen' : 'Kein Fahrzeug in der Nähe';
+    if (this.inVehicle) { this.exitVehicle(); return t('Ausgestiegen'); }
+    return this.enterParked() ? t('Eingestiegen') : t('Kein Fahrzeug in der Nähe');
   }
 
   faceTowards(x, z) {
@@ -307,6 +308,14 @@ export class StreetPlayer {
     if (keys.has('down')) moveForward -= 1;
     if (keys.has('right')) moveRight += 1;
     if (keys.has('left')) moveRight -= 1;
+    // Analog (Gamepad-Stick, Touch-Joystick): Richtung und Stärke
+    let mag = 1;
+    const an = keys.analog;
+    if (!moveForward && !moveRight && an && (an.x || an.y)) {
+      moveRight = an.x;
+      moveForward = -an.y;
+      mag = Math.min(1, Math.max(0.35, Math.hypot(an.x, an.y)));
+    }
     if (!moveForward && !moveRight) { this.speed = 0; this.sprinting = false; return false; }
     const len = Math.hypot(moveForward, moveRight);
     const nf = moveForward / len;
@@ -316,7 +325,7 @@ export class StreetPlayer {
     const wx = (-sin * nf + cos * nr);
     const wz = (-cos * nf - sin * nr);
     const sprint = keys.has('sprint') ? 1.6 : 1.0;
-    const speed = 4.4 * this.footMult * sprint;
+    const speed = 4.4 * this.footMult * sprint * mag;
     this.speed = speed;
     let nx = this.pos.x + wx * speed * dt;
     let nz = this.pos.z + wz * speed * dt;
@@ -348,10 +357,13 @@ export class StreetPlayer {
     let f = this.fwdSpeed;
     const accel = max * 0.5 * H.accel * boost;
     const brake = max * 1.6;
-    if (keys.has('up')) {
-      f += (f < -0.5 ? brake : accel) * dt;
-    } else if (keys.has('down')) {
-      f -= (f > 0.5 ? brake : accel * 0.6) * dt;
+    const an = keys.analog || {};
+    const gas = keys.has('up') ? 1 : an.gas || 0;
+    const brk = keys.has('down') ? 1 : an.brake || 0;
+    if (gas > 0.05 && gas >= brk) {
+      f += (f < -0.5 ? brake : accel) * gas * dt;
+    } else if (brk > 0.05) {
+      f -= (f > 0.5 ? brake : accel * 0.6) * brk * dt;
       f = Math.max(f, -max * 0.35);
     } else {
       // Ausrollen
@@ -365,7 +377,8 @@ export class StreetPlayer {
     f = Math.min(f, max);
 
     // Lenkung: weich einlenken, bei hohem Tempo weniger Ausschlag
-    const steerIn = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0);
+    let steerIn = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0);
+    if (!steerIn && an.x) steerIn = Math.max(-1, Math.min(1, an.x));
     this.steer += (steerIn - this.steer) * Math.min(1, dt * (steerIn ? 7 : 10));
     const speedFrac = Math.min(1, Math.abs(f) / Math.max(1, this.vehicleSpeed()));
     const grip = Math.min(1, Math.abs(f) / 4);

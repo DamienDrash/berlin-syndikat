@@ -814,3 +814,89 @@ body.drive-cockpit #street-radar-wrap, body.drive-cockpit #hotbar-wrap { display
 #cockpit.v-bike .dash-radio, #cockpit.v-scooter .dash-radio, #cockpit.v-bike .dash-gauge canvas, #cockpit.v-scooter .dash-gauge canvas { display: none; }
 .police-light { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #3f8fe0; margin-right: 4px; }
 .police-light.on { background: #9fd4ff; box-shadow: 0 0 8px #9fd4ff; }
+
+/* ================================================================== TOUCH UND HANDY */
+/* Telefone im Querformat: Oberfläche kleiner, damit das Spielfeld sichtbar bleibt */
+@media (max-height: 520px) {
+  :root { --ui-auto: 0.6; }
+}
+@media (max-height: 400px) {
+  :root { --ui-auto: 0.52; }
+}
+#touch-controls { display: none; }
+body.touch #touch-controls { display: block; position: fixed; inset: 0; z-index: 14; pointer-events: none; }
+body.touch #touch-controls:not(.street) { display: none; }
+body.touch kbd, body.touch .dh-keys, body.touch .icon-btn kbd { display: none; }
+body.touch canvas { touch-action: none; }
+
+/* Stick links unten; die Minikarte rückt darüber */
+.tc-stick {
+  position: absolute; left: calc(18px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom));
+  width: 132px; height: 132px; border-radius: 50%; pointer-events: auto; touch-action: none;
+  background: radial-gradient(circle, rgba(74, 43, 22, 0.25) 0 55%, rgba(74, 43, 22, 0.45) 56% 100%);
+  border: 3px solid rgba(43, 24, 9, 0.7); box-shadow: inset 0 0 0 2px rgba(246, 201, 69, 0.55);
+}
+.tc-stick.active { background: radial-gradient(circle, rgba(74, 43, 22, 0.35) 0 55%, rgba(74, 43, 22, 0.6) 56% 100%); }
+.tc-knob {
+  position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
+  background: linear-gradient(180deg, var(--wood-4), var(--wood-2)); border: 3px solid var(--wood-0);
+  box-shadow: inset 0 0 0 2px var(--gold), 0 3px 0 rgba(43, 24, 9, 0.5);
+}
+body.touch #street-radar-wrap { bottom: calc(170px + env(safe-area-inset-bottom)); }
+@media (max-height: 520px) {
+  body.touch #street-radar-wrap { left: auto; right: calc(250px + env(safe-area-inset-right)); bottom: auto; top: 8px; }
+  body.touch #minimap-canvas { width: 110px; height: 110px; }
+  body.touch .street-sign { display: none; }
+}
+
+/* Knöpfe rechts unten im Holzstil */
+.tc-buttons {
+  position: absolute; right: calc(14px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: repeat(3, auto); gap: 8px; justify-items: center; align-items: center;
+  grid-template-areas: "s1 s2 s3" "veh int main" "spr brk main"; pointer-events: none;
+}
+.tc-btn[data-id="fire"], .tc-btn[data-id="gas"] { grid-area: main; }
+.tc-btn[data-id="vehicle"] { grid-area: veh; }
+.tc-btn[data-id="interact"] { grid-area: int; }
+.tc-btn[data-id="sprint"] { grid-area: spr; }
+.tc-btn[data-id="brake"] { grid-area: brk; }
+.tc-btn[data-id="reload"], .tc-btn[data-id="view"] { grid-area: s1; }
+.tc-btn[data-id="weapon"], .tc-btn[data-id="radio"] { grid-area: s2; }
+.tc-btn[data-id="cancel"] { grid-area: s3; }
+.tc-btn {
+  pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none;
+  min-width: 64px; height: 64px; padding: 0 8px; border-radius: 50%;
+  font-family: var(--font-ui); font-size: 13px; font-weight: 700; color: var(--wood-text);
+  background: linear-gradient(180deg, var(--wood-4), var(--wood-2)); border: 3px solid var(--wood-0);
+  box-shadow: inset 0 0 0 2px var(--gold), 0 4px 0 rgba(43, 24, 9, 0.55); opacity: 0.92;
+}
+.tc-btn.big { width: 84px; height: 84px; font-size: 15px; background: linear-gradient(180deg, #ff8a6e, var(--brick-2)); color: #fff; }
+.tc-btn[data-id="gas"].big { background: linear-gradient(180deg, #9be27a, var(--leaf-2)); color: #13300c; }
+.tc-btn.small { min-width: 0; height: 42px; border-radius: 10px; font-size: 11px; }
+.tc-btn.down { transform: translateY(3px); box-shadow: inset 0 0 0 2px var(--gold), 0 1px 0 rgba(43, 24, 9, 0.55); filter: brightness(1.15); }
+.tc-btn[hidden] { display: none; }
+/* Waffenleiste und Fahranzeige über die Knöpfe heben */
+body.touch #hotbar-wrap { bottom: calc(10px + env(safe-area-inset-bottom)); left: 46%; }
+
+/* Hochformat: Hinweis zum Drehen */
+#rotate-hint { display: none; }
+@media (orientation: portrait) and (max-width: 700px) {
+  body.touch #rotate-hint {
+    display: flex; position: fixed; inset: 0; z-index: 9999; align-items: center; justify-content: center; flex-direction: column; gap: 16px;
+    background: var(--wood-1, #3a2212); color: var(--wood-text, #f7e6c4); font-family: var(--font-ui); text-align: center; padding: 24px; font-size: 18px;
+  }
+  body.touch #rotate-hint .ph { width: 54px; height: 90px; border: 4px solid currentColor; border-radius: 10px; animation: rotHint 2s steps(4) infinite; }
+}
+@keyframes rotHint { 50%, 100% { transform: rotate(-90deg); } }
+@media (max-height: 520px) {
+  .tc-stick { width: 108px; height: 108px; }
+  .tc-knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
+  .tc-buttons { gap: 6px; }
+  .tc-btn { min-width: 50px; height: 50px; font-size: 11px; }
+  .tc-btn.big { width: 66px; height: 66px; font-size: 13px; }
+  .tc-btn.small { height: 32px; font-size: 10px; }
+  body.touch #quest-offers { display: none; }
+}
+@media (max-height: 520px) {
+  body.touch #quest-tracker:has(#mission-hud.hidden) { display: none; }
+}

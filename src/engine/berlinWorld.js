@@ -25,6 +25,9 @@ import { StreetLife } from './streetLife.js';
 import { StreetPlayer } from './streetPlayer.js';
 import { settings } from './settings.js';
 import { DriveCams, DRIVE_VIEWS, VIEW_NAMES } from './driveViews.js';
+import { GamepadInput } from './gamepad.js';
+import { TouchControls, isTouchDevice } from '../ui/touchControls.js';
+import { t } from '../i18n/index.js';
 
 // Maßstab: 1 Einheit = 1 Meter. Karte: echte OpenStreetMap-Daten (Straßen, Gebäude, Gewässer, Bezirke).
 const FRUSTUM = 110;            // sichtbare Höhe in Metern bei zoom = 1
@@ -141,6 +144,12 @@ export class BerlinWorld {
     this.dragMoved = false;
     this.lastMouse = { x: 0, y: 0 };
     this.keys = new Set();
+    this.analog = { x: 0, y: 0, gas: 0, brake: 0 };
+    this.keys.analog = this.analog;
+    this._padKeys = new Set();
+    this.pad = new GamepadInput();
+    this.pad.onConnect = (id, on) => { if (this.cb.onPlayerToast) this.cb.onPlayerToast(t(on ? 'Gamepad verbunden' : 'Gamepad getrennt')); };
+    this.touch = null; // TouchControls setzt sich hier ein
 
     this.raycaster = new THREE.Raycaster();
     this.mouseNdc = new THREE.Vector2();
@@ -194,6 +203,7 @@ export class BerlinWorld {
     this._aimV = new THREE.Vector3();
 
     this._bindControls();
+    if (isTouchDevice()) new TouchControls(this); // setzt sich selbst als this.touch
   }
 
   // Fragmente im Zylinder zwischen Spieler und Kamera verwerfen (Blick auf die Figur frei halten)
@@ -829,7 +839,7 @@ export class BerlinWorld {
     const i = DRIVE_VIEWS.indexOf(this.driveView);
     this.driveView = DRIVE_VIEWS[(i + 1) % DRIVE_VIEWS.length];
     settings.set('driveView', this.driveView);
-    return VIEW_NAMES[this.driveView];
+    return t(VIEW_NAMES[this.driveView]);
   }
 
   get cockpitActive() {
@@ -990,9 +1000,7 @@ export class BerlinWorld {
 
     dom.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const factor = e.deltaY > 0 ? 0.85 : 1.18;
-      const minZ = this.mode === 'street' ? FRUSTUM / 900 : MIN_ZOOM;
-      this.desiredZoom = Math.max(minZ, Math.min(MAX_ZOOM, this.desiredZoom * factor));
+      this.zoomBy(e.deltaY > 0 ? 0.85 : 1.18);
     }, { passive: false });
 
     window.addEventListener('keydown', (e) => {
@@ -1018,6 +1026,23 @@ export class BerlinWorld {
       if (!acts.length) return;
       if (k === ' ' || k === 'tab' || k.startsWith('arrow')) e.preventDefault();
       if (e.repeat && !['up', 'down', 'left', 'right', 'sprint', 'handbrake'].some((a) => acts.includes(a))) return;
+      this.doActions(acts);
+      ['up', 'down', 'left', 'right', 'sprint', 'handbrake'].forEach((a) => { if (acts.includes(a)) this.keys.add(a); });
+    });
+    window.addEventListener('keyup', (e) => {
+      settings.actionsFor(e.key.toLowerCase()).forEach((a) => this.keys.delete(a));
+      if (e.key === 'Shift') this.keys.delete('sprint');
+    });
+    // Fenster verliert Fokus: keine hängenden Tasten
+    window.addEventListener('blur', () => this.keys.clear());
+  }
+
+  // Spielaktionen (Tastatur, Gamepad, Touch). Gibt true zurück, wenn etwas passiert ist.
+  doActions(acts) {
+    if (typeof acts === 'string') acts = [acts];
+    if (acts.includes('pause')) { if (this.cb.onPause) this.cb.onPause(); return true; }
+    if (acts.includes('journal')) { if (this.cb.onJournal) this.cb.onJournal(); return true; }
+    {
       let handled = false;
       if (acts.includes('interact') && this.mode === 'street' && this.streetLife.interact()) handled = true;
       if (!handled && acts.includes('vehicle') && this.mode === 'street') {
@@ -1027,7 +1052,7 @@ export class BerlinWorld {
       }
       if (!handled && acts.includes('view') && this.mode === 'street' && this.player.inVehicle) {
         const name = this.cycleDriveView();
-        if (this.cb.onPlayerToast) this.cb.onPlayerToast(`Ansicht: ${name}`);
+        if (this.cb.onPlayerToast) this.cb.onPlayerToast(t('Ansicht: {name}', { name }));
         handled = true;
       }
       if (!handled && acts.includes('radio') && this.mode === 'street' && this.player.inVehicle) {
@@ -1044,14 +1069,84 @@ export class BerlinWorld {
       if (!handled && acts.includes('mode')) { if (this.cb.onToggleMode) this.cb.onToggleMode(); handled = true; }
       if (!handled && acts.includes('rotLeft')) { this.rotateCamera(-1); handled = true; }
       if (!handled && acts.includes('rotRight')) { this.rotateCamera(1); handled = true; }
-      ['up', 'down', 'left', 'right', 'sprint', 'handbrake'].forEach((a) => { if (acts.includes(a)) this.keys.add(a); });
+      if (!handled && acts.includes('weaponNext') && this.mode === 'street') { this.cycleWeapon(1); handled = true; }
+      if (!handled && acts.includes('weaponPrev') && this.mode === 'street') { this.cycleWeapon(-1); handled = true; }
+      return handled;
+    }
+  }
+
+  zoomBy(factor) {
+    const minZ = this.mode === 'street' ? FRUSTUM / 900 : MIN_ZOOM;
+    this.desiredZoom = Math.max(minZ, Math.min(MAX_ZOOM, this.desiredZoom * factor));
+  }
+
+  cycleWeapon(dir) {
+    const n = this.cb.getWeaponCount ? this.cb.getWeaponCount() : 0;
+    if (!n || !this.cb.onWeaponSlot) return;
+    this._wSlot = ((((this._wSlot || 1) - 1 + dir) % n) + n) % n + 1;
+    this.cb.onWeaponSlot(this._wSlot);
+  }
+
+  // Gamepad und Touch: analoge Werte zusammenführen, Knöpfe in Aktionen übersetzen
+  _pollPad(dt) {
+    const pad = this.pad;
+    const pressed = pad.poll();
+    if (this.touch) this.touch.update();
+    if (this.paused) {
+      // Pausiert: nur Start (Pause beenden) zählt
+      if (pressed.includes(9)) this.doActions('pause');
+      return;
+    }
+    const a = this.analog;
+    const tc = this.touch;
+    const street = this.mode === 'street';
+    const inCar = street && this.player.inVehicle;
+    const tx = tc ? tc.stick.x : 0;
+    const ty = tc ? tc.stick.y : 0;
+    a.x = pad.axes.lx || tx;
+    a.y = pad.axes.ly || ty;
+    if (inCar) {
+      // Gamepad: Trigger; Touch: Joystick hoch = Gas, runter = Bremse
+      a.gas = Math.max(pad.axes.rt, ty < -0.2 ? -ty : 0, tc && tc.held.gas ? 1 : 0);
+      a.brake = Math.max(pad.axes.lt, ty > 0.2 ? ty : 0, tc && tc.held.brake ? 1 : 0);
+    } else { a.gas = 0; a.brake = 0; }
+
+    // Gehaltene Funktionen: nur die selbst gesetzten Tasten wieder lösen
+    const H = (i) => pad.connected && pad.isHeld(i);
+    const want = new Set();
+    if (!inCar && (H(1) || H(10) || pad.axes.lt > 0.4 || (tc && tc.held.sprint))) want.add('sprint');
+    if (inCar && (H(1) || (tc && tc.held.sprint))) want.add('handbrake');
+    this._padKeys.forEach((k) => { if (!want.has(k)) { this.keys.delete(k); this._padKeys.delete(k); } });
+    want.forEach((k) => { if (!this.keys.has(k)) { this.keys.add(k); this._padKeys.add(k); } });
+
+    // Angreifen: Gamepad RT/X, Touch-Knopf
+    if (street && !inCar) {
+      const fire = (pad.connected && (pad.axes.rt > 0.5 || H(2))) || (tc && tc.held.fire);
+      if (fire && !this._padFire) this.missions.attack(null);
+      else if (fire) this.missions.holdFire(null);
+      this._padFire = fire;
+      if (pad.axes.rx) this.camDesiredYaw -= pad.axes.rx * 2.4 * dt;
+    } else this._padFire = false;
+
+    if (!street) {
+      // Stadtkarte: Stick verschiebt, rechter Stick zoomt
+      const panStep = this.viewExtent * 0.9 * dt;
+      const cos = Math.cos(this.camYaw);
+      const sin = Math.sin(this.camYaw);
+      this.camDesiredTarget.x += (cos * a.x - sin * a.y) * panStep;
+      this.camDesiredTarget.z += (-sin * a.x - cos * a.y) * panStep;
+      if (pad.axes.ry) this.desiredZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, this.desiredZoom * (1 - pad.axes.ry * dt * 1.5)));
+    }
+
+    const MAP = inCar
+      ? { 0: 'interact', 3: 'vehicle', 4: 'view', 5: 'radio', 12: 'mode', 14: 'rotLeft', 15: 'rotRight', 8: 'journal', 9: 'pause' }
+      : { 0: 'interact', 3: 'vehicle', 4: 'weaponPrev', 5: 'weaponNext', 12: 'mode', 13: 'reload', 14: 'rotLeft', 15: 'rotRight', 8: 'journal', 9: 'pause' };
+    pressed.forEach((i) => {
+      const act = MAP[i];
+      if (!act) return;
+      if (act !== 'pause' && act !== 'journal' && this.inputBlocked && this.inputBlocked({ key: '' })) return;
+      this.doActions(act);
     });
-    window.addEventListener('keyup', (e) => {
-      settings.actionsFor(e.key.toLowerCase()).forEach((a) => this.keys.delete(a));
-      if (e.key === 'Shift') this.keys.delete('sprint');
-    });
-    // Fenster verliert Fokus: keine hängenden Tasten
-    window.addEventListener('blur', () => this.keys.clear());
   }
 
   _updateAim(e) {
@@ -1113,6 +1208,7 @@ export class BerlinWorld {
       if (this.cb.onPlayerMove) this.cb.onPlayerMove(this.getPlayerLocationInfo());
     }
 
+    this._pollPad(rawDt);
     if (this.mode !== 'street' && this._view !== 'fuss') this._view = 'fuss';
     if (this.mode === 'street') {
       const moved = this.player.update(dt, t, this.keys, this.camYaw, (x, z) => this._canStandAt(x, z), BERLIN_BOUNDS);
