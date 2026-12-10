@@ -136,10 +136,10 @@ export class StreetPlayer {
   update(dt, elapsedTime, keys, camYaw, canStandAt = null, bounds = null) {
     let moveForward = 0;
     let moveRight = 0;
-    if (keys.has('w') || keys.has('arrowup')) moveForward += 1;
-    if (keys.has('s') || keys.has('arrowdown')) moveForward -= 1;
-    if (keys.has('d') || keys.has('arrowright')) moveRight += 1;
-    if (keys.has('a') || keys.has('arrowleft')) moveRight -= 1;
+    if (keys.has('up')) moveForward += 1;
+    if (keys.has('down')) moveForward -= 1;
+    if (keys.has('right')) moveRight += 1;
+    if (keys.has('left')) moveRight -= 1;
     const pose = this.vehicleType === 'scooter' ? 2 : (this.vehicleType === 'bike' ? 1 : 0);
     const riderY = this.vehicleType === 'scooter' ? 0.15 : 0;
 
@@ -153,7 +153,7 @@ export class StreetPlayer {
       const wx = (-sin * nf + cos * nr);
       const wz = (-cos * nf - sin * nr);
 
-      const sprint = keys.has('shift') ? (this.inVehicle ? 1.3 : 1.6) : 1.0;
+      const sprint = keys.has('sprint') ? (this.inVehicle ? 1.3 : 1.6) : 1.0;
       const speed = (this.inVehicle ? this.vehicleSpeed() : 4.4 * this.footMult) * sprint;
       this.speed = speed;
 

@@ -5,6 +5,8 @@ import { VehicleFleet, Crowd, makeVehicleGroup, makeSBahnGroup, makeUBahnGroup, 
 // Fahrzeuge folgen den Straßenpolylinien, biegen an echten Kreuzungen ab und
 // werden hinter dem Spieler neu verteilt, wenn sie zu weit weg sind. Maßstab: Meter.
 
+import { settings } from './settings.js';
+
 const KEEP_RADIUS = 750;
 const NET_RADIUS = 750;
 const GROUND_Y = 0.28;
@@ -79,7 +81,7 @@ export class BerlinTrafficSystem {
     this._netCenter = { x: Infinity, z: Infinity };
     this._netTimer = 0;
 
-    this.vehicles = [];    // Autos, Taxis, Transporter, BVG-Busse, Trams, Räder, E-Scooter
+    this.vehicles = [];    // Autos, Taxis, Transporter, Busse, Trams, Räder, E-Scooter
     this.trains = [];      // S-Bahn & U-Bahn
     this.planes = [];      // Flugzeuge (BER-Anflug)
     this.pedestrians = []; // Passanten auf Gehwegen
@@ -129,7 +131,10 @@ export class BerlinTrafficSystem {
     const carLateral = (line) => (line.w >= 12 ? line.w * 0.32 : Math.max(1.4, line.w * 0.25));
     const mix = [['sedan', 14], ['hatch', 12], ['suv', 9], ['van', 5], ['taxi', 5], ['sports', 2]];
     this.fleets = {};
-    mix.forEach(([type, n]) => {
+    const q = settings.resolvedQuality();
+    const dens = (n) => Math.max(1, Math.round(n * q.traffic));
+    mix.forEach(([type, n0]) => {
+      const n = dens(n0);
       const fleet = new VehicleFleet(this.group, type, n);
       this.fleets[type] = fleet;
       for (let i = 0; i < n; i++) {
@@ -143,10 +148,11 @@ export class BerlinTrafficSystem {
       }
     });
 
-    // BVG-Doppeldecker (13,7 m) auf Hauptstraßen
-    const buses = new VehicleFleet(this.group, 'bus', 5);
+    // Doppeldecker (13,7 m) auf Hauptstraßen
+    const nBus = dens(5);
+    const buses = new VehicleFleet(this.group, 'bus', nBus);
     this.fleets.bus = buses;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < nBus; i++) {
       buses.setColor(i, '#f0c419');
       const ag = this._addAgent('bus', { fleet: buses, fi: i }, 'bus', { speed: 7, lateral: (line) => Math.max(1.8, line.w * 0.3), turnChance: 0.15 });
       ag.model = 'bus';
@@ -163,13 +169,15 @@ export class BerlinTrafficSystem {
     }
 
     // Radfahrer & E-Scooter (Fahrer aus der Figuren-Crowd)
-    this.riders = new Crowd(this.group, 20);
-    const bikes = new VehicleFleet(this.group, 'bike', 12);
-    const scooters = new VehicleFleet(this.group, 'scooter', 8);
+    const nBike = dens(12);
+    const nScoot = dens(8);
+    this.riders = new Crowd(this.group, nBike + nScoot);
+    const bikes = new VehicleFleet(this.group, 'bike', nBike);
+    const scooters = new VehicleFleet(this.group, 'scooter', nScoot);
     this.fleets.bike = bikes;
     this.fleets.scooter = scooters;
     const bikeCols = ['#1d4ed8', '#111827', '#b91c1c', '#e5e7eb', '#065f46', '#9ca3af'];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < nBike; i++) {
       bikes.setColor(i, bikeCols[i % bikeCols.length]);
       this.riders.setAnim(i, Math.random() * 6, 0, 1);
       const ag = this._addAgent('bike', { fleet: bikes, fi: i, crowd: this.riders, ci: i, riderY: 0.0 }, 'bike',
@@ -179,10 +187,10 @@ export class BerlinTrafficSystem {
       this.vehicles.push(ag);
     }
     const brands = ['#2dd4bf', '#84cc16', '#ef4444', '#38bdf8'];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < nScoot; i++) {
       scooters.setColor(i, brands[i % brands.length]);
-      this.riders.setAnim(12 + i, 0, 0, 2);
-      const ag = this._addAgent('scooter', { fleet: scooters, fi: i, crowd: this.riders, ci: 12 + i, riderY: 0.15 }, 'bike',
+      this.riders.setAnim(nBike + i, 0, 0, 2);
+      const ag = this._addAgent('scooter', { fleet: scooters, fi: i, crowd: this.riders, ci: nBike + i, riderY: 0.15 }, 'bike',
         { speed: 5 + Math.random(), lateral: (line) => (line.c >= 7 ? -0.5 : line.w / 2 - 1.2) });
       ag.model = 'scooter';
       ag.color = brands[i % brands.length];
@@ -214,8 +222,9 @@ export class BerlinTrafficSystem {
   }
 
   _buildPedestrians() {
-    this.crowd = new Crowd(this.group, 90);
-    for (let i = 0; i < 90; i++) {
+    const nPed = Math.max(20, Math.round(90 * settings.resolvedQuality().crowd));
+    this.crowd = new Crowd(this.group, nPed);
+    for (let i = 0; i < nPed; i++) {
       const side = i % 2 === 0 ? 1 : -1;
       const jitter = Math.random() * 1.2;
       const speed = 1.15 + Math.random() * 0.5;

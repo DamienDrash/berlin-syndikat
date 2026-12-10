@@ -22,6 +22,7 @@ import { BerlinTrafficSystem } from './berlinTraffic.js';
 import { MissionRunner } from './missions.js';
 import { StreetLife } from './streetLife.js';
 import { StreetPlayer } from './streetPlayer.js';
+import { settings } from './settings.js';
 
 // Maßstab: 1 Einheit = 1 Meter. Karte: echte OpenStreetMap-Daten (Straßen, Gebäude, Gewässer, Bezirke).
 const FRUSTUM = 110;            // sichtbare Höhe in Metern bei zoom = 1
@@ -341,11 +342,46 @@ export class BerlinWorld {
     this.postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.postMaterial));
   }
 
+  // Grafikstufe anwenden (Einstellungen)
+  applyQuality() {
+    const q = settings.resolvedQuality();
+    this.quality = q;
+    this.renderScale = q.pixelRatio;
+    this.dynScale = 1;
+    this.tileRadiusFactor = q.tileRadius >= 2 ? 1 : 0.75;
+    this.renderer.shadowMap.enabled = q.shadows;
+    if (this.sunLight) {
+      this.sunLight.castShadow = q.shadows;
+      if (this.sunLight.shadow.mapSize.x !== q.shadowSize) {
+        this.sunLight.shadow.mapSize.set(q.shadowSize, q.shadowSize);
+        if (this.sunLight.shadow.map) { this.sunLight.shadow.map.dispose(); this.sunLight.shadow.map = null; }
+      }
+    }
+    this.scene && this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+    this._resize();
+  }
+
+  // Dynamische Auflösung: hält die Bildrate, ohne die Grafikstufe zu ändern
+  _adaptResolution(dt) {
+    if (!this.quality || !this.quality.auto || dt <= 0) return;
+    this._fpsAcc = (this._fpsAcc || 0) + dt;
+    this._fpsN = (this._fpsN || 0) + 1;
+    if (this._fpsAcc < 2) return;
+    const fps = this._fpsN / this._fpsAcc;
+    this._fpsAcc = 0; this._fpsN = 0;
+    this.fps = fps;
+    const before = this.dynScale || 1;
+    if (fps < 42) this.dynScale = Math.max(0.6, before - 0.1);
+    else if (fps > 57) this.dynScale = Math.min(1, before + 0.05);
+    if (Math.abs(this.dynScale - before) > 0.001) this._resize();
+  }
+
   _resize() {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
-    const rw = Math.max(480, Math.floor(w / this.pixelScale));
-    const rh = Math.max(300, Math.floor(h / this.pixelScale));
+    const scale = (this.renderScale || 1) * (this.dynScale || 1);
+    const rw = Math.max(480, Math.floor(w * scale / this.pixelScale));
+    const rh = Math.max(300, Math.floor(h * scale / this.pixelScale));
     this.renderer.setSize(rw, rh, false);
 
     if (this.hdrTarget) {
@@ -825,34 +861,48 @@ export class BerlinWorld {
     }, { passive: false });
 
     window.addEventListener('keydown', (e) => {
-      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       const k = e.key.toLowerCase();
-      if (k === 'q') this.rotateCamera(-1);
-      else if (k === 'e') {
-        if (!this.streetLife.interact()) this.rotateCamera(1);
-      } else if (k === 'f' && this.mode === 'street') {
+      if (settings.actionsFor(k).includes('pause')) {
+        e.preventDefault();
+        if (this.cb.onPause) this.cb.onPause();
+        return;
+      }
+      if (this.inputBlocked && this.inputBlocked(e)) return;
+      if (/^[1-9]$/.test(k) && this.mode === 'street') {
+        if (this.cb.onWeaponSlot) this.cb.onWeaponSlot(Number(k));
+        return;
+      }
+      const acts = settings.actionsFor(k);
+      if (!acts.length) return;
+      if (k === ' ' || k === 'tab' || k.startsWith('arrow')) e.preventDefault();
+      if (e.repeat && !['up', 'down', 'left', 'right', 'sprint'].some((a) => acts.includes(a))) return;
+      let handled = false;
+      if (acts.includes('interact') && this.mode === 'street' && this.streetLife.interact()) handled = true;
+      if (!handled && acts.includes('vehicle') && this.mode === 'street') {
         const msg = this.missions.vehicleAction();
         if (msg && this.cb.onPlayerToast) this.cb.onPlayerToast(msg);
-      } else if (k === 'r' && this.mode === 'street') {
-        this.missions.reload();
-      } else if (/^[1-9]$/.test(k) && this.mode === 'street') {
-        if (this.cb.onWeaponSlot) this.cb.onWeaponSlot(Number(k));
-      } else if (k === ' ') {
-        e.preventDefault();
+        handled = true;
+      }
+      if (!handled && acts.includes('reload') && this.mode === 'street') { this.missions.reload(); handled = true; }
+      if (!handled && acts.includes('attack')) {
         if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
         this.missions.attack();
-      } else if (k === 'x' && this.mode === 'street') {
-        this.missions.cancel();
-      } else if (k === 'tab') {
-        e.preventDefault();
-        if (this.cb.onToggleMode) this.cb.onToggleMode();
-      } else {
-        this.keys.add(k);
+        handled = true;
       }
+      if (!handled && acts.includes('cancel') && this.mode === 'street') { this.missions.cancel(); handled = true; }
+      if (!handled && acts.includes('mode')) { if (this.cb.onToggleMode) this.cb.onToggleMode(); handled = true; }
+      if (!handled && acts.includes('rotLeft')) { this.rotateCamera(-1); handled = true; }
+      if (!handled && acts.includes('rotRight')) { this.rotateCamera(1); handled = true; }
+      ['up', 'down', 'left', 'right', 'sprint'].forEach((a) => { if (acts.includes(a)) this.keys.add(a); });
     });
     window.addEventListener('keyup', (e) => {
-      this.keys.delete(e.key.toLowerCase());
+      settings.actionsFor(e.key.toLowerCase()).forEach((a) => this.keys.delete(a));
+      if (e.key === 'Shift') this.keys.delete('sprint');
     });
+    // Fenster verliert Fokus: keine hängenden Tasten
+    window.addEventListener('blur', () => this.keys.clear());
   }
 
   _updateAim(e) {
@@ -902,7 +952,8 @@ export class BerlinWorld {
   }
 
   render(wantedStars = 0) {
-    const dt = Math.min(0.05, this.clock.getDelta());
+    const rawDt = Math.min(0.05, this.clock.getDelta());
+    const dt = this.paused ? 0 : rawDt;
     const t = this.clock.elapsedTime;
 
     // Spieler nach Teleport/Start auf die nächste echte Fahrbahn setzen, sobald die Kachel da ist
@@ -927,19 +978,19 @@ export class BerlinWorld {
       const panStep = this.viewExtent * 0.7 * dt;
       const cos = Math.cos(this.camYaw);
       const sin = Math.sin(this.camYaw);
-      if (this.keys.has('w') || this.keys.has('arrowup')) {
+      if (this.keys.has('up')) {
         this.camDesiredTarget.x -= sin * panStep;
         this.camDesiredTarget.z -= cos * panStep;
       }
-      if (this.keys.has('s') || this.keys.has('arrowdown')) {
+      if (this.keys.has('down')) {
         this.camDesiredTarget.x += sin * panStep;
         this.camDesiredTarget.z += cos * panStep;
       }
-      if (this.keys.has('a') || this.keys.has('arrowleft')) {
+      if (this.keys.has('left')) {
         this.camDesiredTarget.x -= cos * panStep;
         this.camDesiredTarget.z += sin * panStep;
       }
-      if (this.keys.has('d') || this.keys.has('arrowright')) {
+      if (this.keys.has('right')) {
         this.camDesiredTarget.x += cos * panStep;
         this.camDesiredTarget.z -= sin * panStep;
       }
@@ -968,7 +1019,8 @@ export class BerlinWorld {
     this._streamTimer -= dt;
     if (this._streamTimer <= 0) {
       this._streamTimer = 0.25;
-      const radius = E < TILE_STREAM_EXTENT ? Math.min(2400, E * 0.95 + 200) : 0;
+      const rf = this.tileRadiusFactor || 1;
+      const radius = E < TILE_STREAM_EXTENT ? Math.min(2400 * rf, (E * 0.95 + 200) * rf) : 0;
       this.tiles.update(this.camTarget.x, this.camTarget.z, radius);
       this.tiles.setVisible(E < TILE_STREAM_EXTENT * 1.2);
     }
@@ -994,6 +1046,7 @@ export class BerlinWorld {
     cu.uCutPos.value.set(this.player.pos.x, 1.0, this.player.pos.z);
     this.camera.getWorldDirection(cu.uCutDir.value).negate();
 
+    this._adaptResolution(rawDt);
     this.renderer.setRenderTarget(this.hdrTarget);
     this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
