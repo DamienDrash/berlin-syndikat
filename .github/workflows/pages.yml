@@ -29,7 +29,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - name: Größe prüfen (GitHub Pages: max. 1 GB, Einzeldatei max. 100 MB)
+      - name: "Größe prüfen (GitHub Pages: max. 1 GB, Einzeldatei max. 100 MB)"
         run: |
           du -sh dist
           find dist -type f -size +95M -print -exec false {} +
