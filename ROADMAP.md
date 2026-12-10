@@ -1,6 +1,6 @@
 # ROADMAP · Berlin Syndikat
 
-**Stand:** 2026-12-10 · **Fortschritt: 89 %** (gewichtet, belegt)
+**Stand:** 2026-12-10 · **Fortschritt: 90 %** (gewichtet, belegt)
 
 Browserspiel ab 18: selbst auf der echten Karte Berlins spielen und gleichzeitig ein Syndikat vom Einzelgänger zur Großfamilie führen. „Fertig“ heißt: öffentlich auf GitHub Pages spielbar, rechtlich sauber gekennzeichnet, ausbalanciert und getestet.
 
@@ -48,13 +48,13 @@ Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 - [ ] 👤 **M5.5 GitHub-Repository und Pages aktivieren** — Freigabe Damien (GO-1)
 - [x] **M5.6 Logo, App-Icon, Favicon, Teaser** — Beleg: `public/brand/`, Manifest, Open-Graph-Bild, Titel und Ladebildschirm im Browser geprüft (2026-12-10)
 
-## M6 · Barrierefreiheit und Gestaltung · Gewicht 10 · erfüllt: 8
+## M6 · Barrierefreiheit und Gestaltung · Gewicht 10 · erfüllt: 9
 
 - [x] **M6.1 Textgröße, Farbsehschwäche, weniger Bewegung, Tastenbelegung** — Beleg: Menü → Einstellungen
 - [x] **M6.2 Ton mit Kanälen und Musik** — Beleg: `src/engine/sound.js`, Commit `cda51ae`
 - [x] **M6.3 Einführung** — Beleg: `src/ui/tutorial.js`, Fenstertest Schritte 1–4 abgehakt
 - [x] **M6.6 Einheitliche Retro-Gestaltung (Holz/Papier-Oberfläche, Pixelwelt mit Konturen, warme Tageszeiten, Akte statt Seitenleisten)** — Beleg: Commits `d0b123c`, `e85e756`, `docs/screenshots/*`
-- [ ] **M6.4 Animationen** — Treffer, Sterben, Ein-/Aussteigen fehlen
+- [x] **M6.4 Animationen und Schaden** — Treffer-Aufblitzen, Umfallen, Ein-/Aussteigen, Panik; Fahrzeuge mit Rauch, Feuer, Explosion — Beleg: `src/engine/effects.js`, Browsertest 2026-12-10
 - [ ] **M6.5 Bedienung per Gamepad und Touch** — nicht unterstützt
 
 ## M7 · Dokumentation · Gewicht 5 · erfüllt: 5

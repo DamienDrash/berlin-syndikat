@@ -1,7 +1,7 @@
 # PO-STATUS · Berlin Syndikat
 
 **Phase:** 3 (Release-Vorbereitung)
-**Fortschritt:** 89 % (belegt, siehe ROADMAP.md)
+**Fortschritt:** 90 % (belegt, siehe ROADMAP.md)
 **Roadmap-Status:** Entwurf (2026-12-10) — Übernahme durch Damien steht aus
 **Version:** 1.0.0 (Build siehe `git rev-parse --short HEAD`)
 **Vertrieb:** in Entwicklung
@@ -43,6 +43,7 @@
 - Fenstertest bis zum Sieg; Fix: Aufstieg konnte festfahren, wenn Rivalen alle freien Kieze besetzten.
 - Karte genordet. Impressum (Name, Kontakt über GitHub) und MIT-Lizenz eingetragen.
 - Neugestaltung im Retro-Stil: Holz-/Papier-Oberfläche, Pixel-Icons und Porträts, Akte (J) statt Seitenleisten, Pixelwelt mit Konturen, warme Tageszeiten, nähere Kamera, größere Figuren. Screenshots erneuert.
+- Eigene Figuren im Retro-Stil (großer Kopf, Augen, Wipp-Gang), doppelt so viele Passanten in Sichtweite, Panik bei Schüssen. Passanten und Fahrzeuge nehmen Schaden; Autos rauchen, brennen und explodieren; Unfälle mit dem eigenen Wagen. Ein-/Aussteige-Animationen, ruhigeres Abendlicht.
 
 ## WORKER-ENDE
 
