@@ -269,6 +269,8 @@ export function makeVehicleGroup(type, paintColor) {
     m.castShadow = true;
     g.add(m);
   });
+  g.userData.paint = paintMat;
+  g.userData.baseColor = new THREE.Color(paintColor);
   return g;
 }
 
@@ -326,9 +328,12 @@ export class VehicleFleet {
 // ---------------------------------------------------------------------------
 // Figuren (instanziert, animiert im Vertex-Shader)
 // ---------------------------------------------------------------------------
-// Teile: 0 Haut, 1 Haar, 2 Oberteil, 3 Hose, 4 Schuhe, 5 Accessoire (Rucksack/Tasche)
-// Glieder: 0 Körper, 1 Bein L, 2 Bein R, 3 Arm L, 4 Arm R
+// Teile: 0 Haut, 1 Haar, 2 Oberteil, 3 Hose, 4 Schuhe, 5 Accessoire (Rucksack/Tasche), 6 Augen
+// Glieder: 0 Körper, 1 Bein L, 2 Bein R, 3 Arm L, 4 Arm R, 5 Kopf
+// Proportionen im Retro-Stil: großer Kopf, kurzer Körper, stämmige Glieder – lesbar aus der Vogelperspektive
 let personGeo = null;
+export const HIP_Y = 0.46;
+export const SHOULDER_Y = 0.86;
 
 function tag(geo, part, limb) {
   const g = geo.index ? geo.toNonIndexed() : geo;
@@ -340,60 +345,56 @@ function tag(geo, part, limb) {
 }
 
 function capsule(r, len, x, yCenter, z, sx = 1, sz = 1) {
-  const g = new THREE.CapsuleGeometry(r, len, 3, 8);
+  const g = new THREE.CapsuleGeometry(r, len, 2, 6);
   g.scale(sx, 1, sz);
   g.translate(x, yCenter, z);
   return g;
 }
 
+function bx(w, h, d, x, y, z) {
+  const g = new THREE.BoxGeometry(w, h, d);
+  g.translate(x, y, z);
+  return g;
+}
+
 function buildPersonGeometry() {
   const parts = [];
-  // Beine (Hüfte bei y=0.92)
-  [[-0.095, 1], [0.095, 2]].forEach(([x, limb]) => {
-    parts.push(tag(capsule(0.072, 0.7, x, 0.52, 0), 3, limb));
-    const shoe = new THREE.BoxGeometry(0.11, 0.08, 0.27);
-    shoe.translate(x, 0.04, 0.04);
-    parts.push(tag(shoe, 4, limb));
+  // Beine und Schuhe
+  [[-0.085, 1], [0.085, 2]].forEach(([x, limb]) => {
+    parts.push(tag(capsule(0.078, 0.22, x, 0.26, 0), 3, limb));
+    parts.push(tag(bx(0.14, 0.09, 0.22, x, 0.045, 0.035), 4, limb));
   });
-  // Becken
-  const pelvis = new THREE.BoxGeometry(0.32, 0.17, 0.19);
-  pelvis.translate(0, 0.93, 0);
-  parts.push(tag(pelvis, 3, 0));
-  // Oberkörper (leicht verjüngt)
-  const torso = new THREE.CylinderGeometry(0.2, 0.165, 0.56, 10);
-  torso.scale(1, 1, 0.62);
-  torso.translate(0, 1.27, 0);
+  // Becken und Rumpf (etwas kastig)
+  parts.push(tag(bx(0.31, 0.12, 0.2, 0, HIP_Y + 0.02, 0), 3, 0));
+  const torso = new THREE.CylinderGeometry(0.185, 0.17, 0.36, 8);
+  torso.scale(1, 1, 0.72);
+  torso.translate(0, 0.7, 0);
   parts.push(tag(torso, 2, 0));
-  const shoulders = new THREE.SphereGeometry(0.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-  shoulders.scale(1, 0.35, 0.62);
-  shoulders.translate(0, 1.55, 0);
-  parts.push(tag(shoulders, 2, 0));
-  // Arme (Schulter bei y=1.47)
-  [[-0.235, 3], [0.235, 4]].forEach(([x, limb]) => {
-    parts.push(tag(capsule(0.055, 0.46, x, 1.2, 0), 2, limb));
-    const hand = new THREE.SphereGeometry(0.048, 6, 5);
-    hand.translate(x, 0.88, 0.01);
+  // Arme mit Händen
+  [[-0.245, 3], [0.245, 4]].forEach(([x, limb]) => {
+    parts.push(tag(capsule(0.062, 0.2, x, 0.68, 0), 2, limb));
+    const hand = new THREE.SphereGeometry(0.065, 6, 4);
+    hand.translate(x, 0.5, 0.01);
     parts.push(tag(hand, 0, limb));
   });
-  // Hals, Kopf, Haare
-  const neck = new THREE.CylinderGeometry(0.048, 0.055, 0.1, 8);
-  neck.translate(0, 1.62, 0);
-  parts.push(tag(neck, 0, 0));
-  const head = new THREE.SphereGeometry(0.105, 12, 10);
-  head.scale(0.92, 1.12, 1.0);
-  head.translate(0, 1.74, 0.01);
-  parts.push(tag(head, 0, 0));
-  const nose = new THREE.BoxGeometry(0.03, 0.04, 0.04);
-  nose.translate(0, 1.73, 0.11);
-  parts.push(tag(nose, 0, 0));
-  const hair = new THREE.SphereGeometry(0.113, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
-  hair.scale(0.95, 1.05, 1.04);
-  hair.translate(0, 1.76, -0.005);
-  parts.push(tag(hair, 1, 0));
+  // Kopf: groß und rund, mit Augen, Haarkappe und Pony
+  const head = new THREE.SphereGeometry(0.225, 12, 9);
+  head.scale(1.0, 0.94, 0.95);
+  head.translate(0, 1.1, 0);
+  parts.push(tag(head, 0, 5));
+  [-0.082, 0.082].forEach((x) => parts.push(tag(bx(0.05, 0.075, 0.03, x, 1.08, 0.205), 6, 5)));
+  const hair = new THREE.SphereGeometry(0.242, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.5);
+  hair.scale(1.0, 0.85, 1.0);
+  hair.translate(0, 1.14, -0.012);
+  parts.push(tag(hair, 1, 5));
+  parts.push(tag(bx(0.4, 0.07, 0.1, 0, 1.25, 0.15), 1, 5));
+  const back = new THREE.SphereGeometry(0.24, 10, 6, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.32);
+  back.scale(1.0, 1.0, 0.95);
+  back.rotateX(Math.PI);
+  back.translate(0, 1.12, -0.03);
+  parts.push(tag(back, 1, 5));
   // Rucksack / Tasche
-  const pack = new THREE.BoxGeometry(0.28, 0.36, 0.14);
-  pack.translate(0, 1.27, -0.17);
-  parts.push(tag(pack, 5, 0));
+  parts.push(tag(bx(0.26, 0.28, 0.12, 0, 0.7, -0.17), 5, 0));
   const g = mergeGeometries(parts, false);
   g.computeBoundingSphere();
   return g;
@@ -401,15 +402,15 @@ function buildPersonGeometry() {
 
 const SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac', '#d9a074', '#5c3a21'];
 const HAIR = ['#1c1917', '#2a1d15', '#3f2a1d', '#5b3a24', '#a16207', '#d6b370', '#6b6b6b', '#e7e5e4', '#1c1917'];
-const TOPS = ['#1f2937', '#111827', '#374151', '#7f1d1d', '#1e3a8a', '#14532d', '#a16207', '#e5e7eb', '#f5f5f4', '#6b21a8',
-  '#be123c', '#0f766e', '#78350f', '#525252', '#c2410c', '#0c4a6e', '#d4d4d4', '#3f6212'];
-const PANTS = ['#1e3a5f', '#2b4c7e', '#1f2937', '#111111', '#3f3f46', '#78716c', '#d6d3d1', '#57534e', '#243b55', '#2f2f2f'];
+const TOPS = ['#d9533b', '#3f7fbf', '#5aa04a', '#e8b23a', '#8a5bb8', '#e07a9a', '#2f9e8f', '#f2efe4', '#c2552a', '#4a5a8a',
+  '#b8323a', '#79b5d8', '#7a8f3a', '#f0c75a', '#3b3f4a', '#a9765a', '#d98c3a', '#6fae7a'];
+const PANTS = ['#3b5a8a', '#2f4a6e', '#4a4f5a', '#5a4632', '#7a6a52', '#c9b48a', '#3a3a44', '#6a3f3a', '#2c5a4a', '#8a7a9a'];
 const SHOES = ['#f5f5f5', '#111111', '#78350f', '#e5e5e5', '#ef4444', '#1f2937', '#f5f5f5'];
 
 const pickC = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 // Figuren wirken größer als im echten Maßstab: man soll Gesichter, Gang und Kleidung erkennen
-export const FIGURE_SCALE = 1.55;
+export const FIGURE_SCALE = 2.2;
 
 export class Crowd {
   constructor(parent, count, castShadow = true, figureScale = FIGURE_SCALE) {
@@ -418,14 +419,18 @@ export class Crowd {
     this.figureScale = figureScale;
     const geo = personGeo.clone();
     this.attrs = {};
+    // iAnim: Phase, Schrittweite, Haltung, Aufblitzen (vec4 – WebGL erlaubt nur 16 Attribute)
     ['iSkin', 'iHair', 'iTop', 'iPants', 'iShoes', 'iAccent', 'iAnim'].forEach((k) => {
-      const a = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+      const n = k === 'iAnim' ? 4 : 3;
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(count * n), n);
       a.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute(k, a);
       this.attrs[k] = a;
     });
     this.timeUniform = { value: 0 };
-    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82 });
+    this.fx = new Float32Array(count);     // Aufblitzen bei Treffern (1 → 0)
+    this._fxT = performance.now();
+    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true });
     const tu = this.timeUniform;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = tu;
@@ -433,9 +438,10 @@ export class Crowd {
         .replace('#include <common>', `#include <common>
           attribute float aPart; attribute float aLimb;
           attribute vec3 iSkin; attribute vec3 iHair; attribute vec3 iTop; attribute vec3 iPants; attribute vec3 iShoes; attribute vec3 iAccent;
-          attribute vec3 iAnim;
+          attribute vec4 iAnim;
           uniform float uTime;
           varying vec3 vPartColor;
+          varying float vFlash;
           vec3 rotX(vec3 p, float a, vec3 piv) {
             vec3 q = p - piv; float c = cos(a), s = sin(a);
             return vec3(q.x, c * q.y - s * q.z, s * q.y + c * q.z) + piv;
@@ -444,28 +450,42 @@ export class Crowd {
           float ph = uTime * 7.5 + iAnim.x;
           float sw = sin(ph) * iAnim.y;
           float limbAng = 0.0;
-          vec3 piv = vec3(0.0, 0.92, 0.0);
+          vec3 piv = vec3(0.0, ${HIP_Y.toFixed(3)}, 0.0);
           if (iAnim.z < 0.5) {
-            if (aLimb > 0.5 && aLimb < 1.5) limbAng = sw * 0.55;
-            else if (aLimb > 1.5 && aLimb < 2.5) limbAng = -sw * 0.55;
-            else if (aLimb > 2.5 && aLimb < 3.5) limbAng = -sw * 0.45;
-            else if (aLimb > 3.5) limbAng = sw * 0.45;
+            if (aLimb > 0.5 && aLimb < 1.5) limbAng = sw * 0.7;
+            else if (aLimb > 1.5 && aLimb < 2.5) limbAng = -sw * 0.7;
+            else if (aLimb > 2.5 && aLimb < 3.5) limbAng = -sw * 0.6;
+            else if (aLimb > 3.5 && aLimb < 4.5) limbAng = sw * 0.6;
           } else if (iAnim.z < 1.5) {
             float pd = sin(uTime * 5.0 + iAnim.x) * 0.35;
             if (aLimb > 0.5 && aLimb < 1.5) limbAng = -1.15 + pd;
             else if (aLimb > 1.5 && aLimb < 2.5) limbAng = -1.15 - pd;
-            else if (aLimb > 2.5) limbAng = -0.95;
+            else if (aLimb > 2.5 && aLimb < 4.5) limbAng = -0.95;
+          } else if (iAnim.z < 2.5) {
+            if (aLimb > 2.5 && aLimb < 4.5) limbAng = -0.75;
           } else {
-            if (aLimb > 2.5) limbAng = -0.75;
+            // 3: Arme hochgerissen (Panik / Treffer)
+            if (aLimb > 0.5 && aLimb < 1.5) limbAng = sw * 0.8;
+            else if (aLimb > 1.5 && aLimb < 2.5) limbAng = -sw * 0.8;
+            else if (aLimb > 2.5 && aLimb < 4.5) limbAng = 2.6 + sw * 0.3;
           }
-          if (aLimb > 2.5) piv = vec3(0.0, 1.47, 0.0);
+          if (aLimb > 2.5 && aLimb < 4.5) piv = vec3(0.0, ${SHOULDER_Y.toFixed(3)}, 0.0);
           objectNormal = rotX(objectNormal, limbAng, vec3(0.0));
-          vPartColor = aPart < 0.5 ? iSkin : (aPart < 1.5 ? iHair : (aPart < 2.5 ? iTop : (aPart < 3.5 ? iPants : (aPart < 4.5 ? iShoes : iAccent))));`)
+          vPartColor = aPart < 0.5 ? iSkin : (aPart < 1.5 ? iHair : (aPart < 2.5 ? iTop : (aPart < 3.5 ? iPants : (aPart < 4.5 ? iShoes : (aPart < 5.5 ? iAccent : vec3(0.12, 0.07, 0.05))))));
+          vFlash = iAnim.w;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-          transformed = rotX(transformed, limbAng, piv);`);
+          if (aLimb < 4.5) transformed = rotX(transformed, limbAng, piv);
+          // Wippen beim Gehen, Kopf nickt leicht nach
+          float bob = abs(sin(ph)) * 0.045 * min(iAnim.y, 1.3) * step(iAnim.z, 0.5);
+          transformed.y += bob;
+          if (aLimb > 4.5) transformed.y += bob * 0.4;
+          // Treffer: kurz gestaucht
+          transformed.y *= 1.0 - iAnim.w * 0.12;
+          transformed.xz *= 1.0 + iAnim.w * 0.1;`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vPartColor;')
-        .replace('#include <color_fragment>', 'diffuseColor.rgb *= vPartColor;');
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPartColor;\nvarying float vFlash;')
+        .replace('#include <color_fragment>', 'diffuseColor.rgb *= vPartColor;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vPartColor * 0.14 + vec3(1.0, 0.95, 0.85) * vFlash * 1.6;');
     };
     mat.customProgramCacheKey = () => 'crowd-person';
     this.mesh = new THREE.InstancedMesh(geo, mat, count);
@@ -531,9 +551,27 @@ export class Crowd {
     this.mesh.setMatrixAt(i, _m);
   }
 
+  // Treffer: Figur blitzt hell auf und wird kurz gestaucht
+  flash(i, v = 1) {
+    this.fx[i] = Math.max(this.fx[i], v);
+  }
+
   commit(time) {
     this.timeUniform.value = time;
     this.mesh.instanceMatrix.needsUpdate = true;
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - this._fxT) / 1000);
+    this._fxT = now;
+    const a = this.attrs.iAnim;
+    let dirty = false;
+    for (let i = 0; i < this.count; i++) {
+      if (this.fx[i] > 0 || a.getW(i) > 0) {
+        this.fx[i] = Math.max(0, this.fx[i] - dt * 6);
+        a.setW(i, this.fx[i]);
+        dirty = true;
+      }
+    }
+    if (dirty) a.needsUpdate = true;
   }
 }
 const _m = new THREE.Matrix4();

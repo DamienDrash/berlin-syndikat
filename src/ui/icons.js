@@ -218,6 +218,18 @@ const ICONS = {
     '....k.....',
     '..........'
   ],
+  car: [
+    '..........',
+    '...kkkk...',
+    '..krbbrk..',
+    '.krrbbrrk.',
+    'krrrrrrrrk',
+    'kyrrrrrryk',
+    'kkkkkkkkkk',
+    '.kdk..kdk.',
+    '..k....k..',
+    '..........'
+  ],
   armor: [
     '.kkkkkkk..',
     'kbbbbbbbk.',

@@ -137,7 +137,20 @@ class PixelSound {
     this._tone(heavy ? 60 : 105, 0.07, 'square', 0.06);
   }
 
-  farShot() { this._noise(0.12, 0.04, 1200); this._noise(0.4, 0.012, 400, 0.04); }
+  explosion() {
+    this._noise(1.1, 0.4, 600);
+    this._noise(0.4, 0.3, 2400, 0.02);
+    this._tone(48, 0.5, 'sine', 0.2);
+    this._noise(1.4, 0.06, 300, 0.25);          // Nachhall
+  }
+
+  crash() {
+    this._noise(0.25, 0.22, 1400);
+    this._tone(70, 0.12, 'square', 0.08);
+    this._noise(0.4, 0.05, 5000, 0.05, 'sfx', 'highpass'); // Glas
+  }
+
+    farShot() { this._noise(0.12, 0.04, 1200); this._noise(0.4, 0.012, 400, 0.04); }
 
   empty() { this._tone(900, 0.02, 'square', 0.03); }
 

@@ -18,6 +18,7 @@ import {
 } from '../data/berlinMapGeo.js';
 import { OsmTileManager } from './osmTiles.js';
 import { initModels, setVehicleLightLevel } from './models.js';
+import { Effects } from './effects.js';
 import { BerlinTrafficSystem } from './berlinTraffic.js';
 import { MissionRunner } from './missions.js';
 import { StreetLife } from './streetLife.js';
@@ -26,7 +27,7 @@ import { settings } from './settings.js';
 
 // Maßstab: 1 Einheit = 1 Meter. Karte: echte OpenStreetMap-Daten (Straßen, Gebäude, Gewässer, Bezirke).
 const FRUSTUM = 110;            // sichtbare Höhe in Metern bei zoom = 1
-const STREET_ZOOM = 1.5;           // ~85 m Bildhöhe im Straßenmodus (nah dran, Figuren gut sichtbar)
+const STREET_ZOOM = 2.0;           // ~55 m Bildhöhe im Straßenmodus (nah dran, Figuren gut sichtbar)
 const STREET_PITCH = 0.72;          // Schrägsicht auf der Straße (~41°)
 const CITY_PITCH = 1.38;            // Stadtplan: fast senkrecht (~79°), Nord-Süd kaum gestaucht
 const MIN_ZOOM = FRUSTUM / 60000;
@@ -171,7 +172,8 @@ export class BerlinWorld {
     initModels(this.renderer);
 
     // Verkehr & Passanten auf dem echten Straßennetz rund um den Spieler
-    this.traffic = new BerlinTrafficSystem(this.scene, this.tiles);
+    this.effects = new Effects(this.scene);
+    this.traffic = new BerlinTrafficSystem(this.scene, this.tiles, this.effects);
 
     // Spielfigur startet auf der Sonnenallee (Neukölln)
     const startPt = geoToWorld(...DISTRICT_SPAWNS.neukoelln);
@@ -341,7 +343,7 @@ export class BerlinWorld {
           // Warme Farbgebung: Schatten leicht violett, Lichter golden, Farben satter
           float luma = dot(srgb, vec3(0.299, 0.587, 0.114));
           vec3 shadowTint = mix(vec3(0.94, 0.92, 1.04), vec3(0.80, 0.84, 1.10), uNight);
-          vec3 lightTint = mix(vec3(1.03, 1.01, 0.96), vec3(1.10, 0.98, 0.84), uNight);
+          vec3 lightTint = mix(vec3(1.03, 1.01, 0.96), vec3(1.05, 1.0, 0.92), uNight);
           srgb *= mix(shadowTint, lightTint, smoothstep(0.05, 0.85, luma));
           luma = dot(srgb, vec3(0.299, 0.587, 0.114));
           srgb = mix(vec3(luma), srgb, 1.28);
@@ -803,6 +805,12 @@ export class BerlinWorld {
     });
   }
 
+  shake(strength = 0.5) {
+    if (settings.values.camShake === false || settings.values.reduceMotion) return;
+    this.shakeAmp = Math.max(this.shakeT > 0 ? this.shakeAmp : 0, strength);
+    this.shakeT = 0.4;
+  }
+
   updateTimeOfDay(hour) {
     const isDay = hour >= 7 && hour <= 17;
     const isDusk = (hour >= 18 && hour <= 20) || (hour >= 5 && hour < 7);
@@ -819,14 +827,14 @@ export class BerlinWorld {
       this.fillLight.color.set('#b9d6ff');
       this.nightUniform.value = 0;
     } else if (isDusk) {
-      this.scene.background.set('#e9b08f');
-      this.scene.fog.color.set('#d9a896');
-      this.sunLight.color.set('#ffc49a');
-      this.sunLight.intensity = 1.75;
-      this.hemiLight.color.set('#e9d6e6');
-      this.hemiLight.groundColor.set('#5a4a66');
-      this.hemiLight.intensity = 1.0;
-      this.fillLight.color.set('#8f9be0');
+      this.scene.background.set('#d9bcc6');
+      this.scene.fog.color.set('#cdb8c6');
+      this.sunLight.color.set('#ffdcc0');
+      this.sunLight.intensity = 1.85;
+      this.hemiLight.color.set('#eee4f0');
+      this.hemiLight.groundColor.set('#5f5670');
+      this.hemiLight.intensity = 1.05;
+      this.fillLight.color.set('#9aa6e6');
       this.nightUniform.value = 0.55;
     } else {
       this.scene.background.set('#2a2c5a');
@@ -856,6 +864,12 @@ export class BerlinWorld {
     this.camera.near = 1;
     this.camera.far = dist + E * 3 + 1000;
     this.camera.lookAt(this.camTarget);
+    // Kamerawackeln (Explosionen, Unfälle): kleiner Versatz in Bildebene
+    if (this.shakeT > 0) {
+      const a = this.shakeAmp * (this.shakeT / 0.4) * (E / 85) * 0.9;
+      this.camera.position.x += (Math.random() - 0.5) * a;
+      this.camera.position.z += (Math.random() - 0.5) * a;
+    }
     if (this.scene.fog) {
       this.scene.fog.near = dist + E * 0.9;
       this.scene.fog.far = dist + E * 3.2;
@@ -1110,6 +1124,8 @@ export class BerlinWorld {
     if (this.tvBeacon) this.tvBeacon.visible = Math.floor(t * 2) % 2 === 0;
 
     this.traffic.update(dt, t, this.player.pos, wantedStars, this.mode === 'street' || E < 1500);
+    this.effects.update(dt);
+    if (this.shakeT > 0) this.shakeT -= dt;
 
     this.businessMeshes.forEach((item) => {
       if (item.mesh.scale.x < 1) {

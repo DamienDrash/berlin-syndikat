@@ -83,6 +83,15 @@ export class MissionRunner {
     this.root.add(this.hitFlash);
     this.flashT = 0;
     this._proxy = new THREE.Object3D();
+    this._proxy.rotation.order = 'YXZ'; // Umfallen um die eigene Querachse
+    this.crashCd = 0;
+    this.wrecks = [];        // ausgebrannte Fahrzeuge des Spielers { mesh, t }
+    this.burnWarned = false;
+
+    // Zerstörte Fahrzeuge im Verkehr: Explosion trifft alles in der Nähe
+    const traffic = world.traffic;
+    traffic.cb.onExplosion = (x, z, r, src) => this._explosion(x, z, r, src);
+    traffic.cb.onVehicleDestroyed = () => { if (this.cb.addWanted) this.cb.addWanted(0.35); };
 
     // Mündungsfeuer & Leuchtspuren
     this.tracers = [];
@@ -336,6 +345,16 @@ export class MissionRunner {
       if (d < bestD) { bestD = d; best = e; }
     });
     if (!best) {
+      // Kein Gegner in Reichweite: Passanten können auch getroffen werden
+      const ped = this.world.traffic.nearestPed(p.x, p.z, def.range + 0.7);
+      if (ped) {
+        const st0 = this.cb.getPlayerStats ? this.cb.getPlayerStats() : { meleeMult: 1 };
+        this.player.faceTowards(ped.mesh.position.x, ped.mesh.position.z);
+        const killed = this.world.traffic.damagePed(ped, (def.dmg + 8) * st0.meleeMult, p.x, p.z);
+        sfx.hit();
+        if (this.cb.addWanted) this.cb.addWanted(killed ? 0.45 : 0.15);
+        return;
+      }
       if (aim) this.player.faceTowards(aim.x, aim.z);
       sfx.click();
       return;
@@ -344,6 +363,7 @@ export class MissionRunner {
     const tier = this.cb.getTier ? this.cb.getTier() : 1;
     const dmg = ((def.dmg + 12) * st.meleeMult + tier * 3) * (0.9 + Math.random() * 0.25);
     best.hp -= dmg;
+    this.enemyCrowd.flash(best.i, 1);
     const dx = best.x - p.x, dz = best.z - p.z;
     const len = Math.hypot(dx, dz) || 1;
     if (!best.dummy) { best.x += (dx / len) * 0.7; best.z += (dz / len) * 0.7; }
@@ -397,20 +417,37 @@ export class MissionRunner {
       if (hit.enemy) {
         hit.enemy.hp -= dmg;
         hit.enemy.cd = Math.max(hit.enemy.cd, 0.3);
+        this.enemyCrowd.flash(hit.enemy.i, 1);
+        if (!hit.enemy.dummy) { hit.enemy.x += dx * 0.25; hit.enemy.z += dz * 0.25; }
         if (hit.enemy.hp <= 0) hit.enemy.down = 0.001;
+        if (this.world.effects) this.world.effects.emit(hit.enemy.dummy ? 'dust' : 'hit', hit.enemy.x, 1.3, hit.enemy.z, 4, 0.2);
         this._flash(hit.enemy.x, hit.enemy.z);
+      } else if (hit.ped) {
+        const killed = this.world.traffic.damagePed(hit.ped, dmg, p.x, p.z);
+        if (this.cb.addWanted) this.cb.addWanted(killed ? 0.45 : 0.15);
+      } else if (hit.vehicle) {
+        const v = hit.vehicle;
+        this.world.traffic.damageVehicle(v, dmg * 0.8);
+        if (this.world.effects && Math.random() < 0.4) this.world.effects.emit('glass', v.mesh.position.x, 1.3, v.mesh.position.z, 4, 0.5);
       } else if (hit.police) {
         hit.police.hp -= dmg;
         this._flash(hit.police.mesh.position.x, hit.police.mesh.position.z);
+        if (this.world.effects) this.world.effects.emit('spark', hit.police.mesh.position.x, 1, hit.police.mesh.position.z, 3, 0.5);
         if (this.cb.addWanted) this.cb.addWanted(0.12);
         if (hit.police.hp <= 0) {
+          const pm = hit.police.mesh.position;
+          if (this.world.effects) this.world.effects.explosion(pm.x, pm.z, true);
+          sfx.explosion();
           this.world.traffic.removePolice(hit.police);
+          this._explosion(pm.x, pm.z, 7, null, hit.police);
           if (this.cb.addWanted) this.cb.addWanted(0.6);
           if (this.cb.onToast) this.cb.onToast('Streifenwagen ausgeschaltet!', 'error');
         }
       }
     }
     this._muzzleFlash(ox, oz);
+    // Schüsse lösen Panik aus
+    this.world.traffic.panicAround(p.x, p.z, 40);
     sfx.shot(def.id === 'schrot' || def.id === 'sturmgewehr');
     if (this.cb.gainXp) this.cb.gainXp('schiessen', hitAny ? 2 : 0.4);
     // Schüsse auf offener Straße rufen die Polizei (nicht am Schießstand)
@@ -448,6 +485,7 @@ export class MissionRunner {
     };
     this.enemies.forEach((e) => { if (e.hp > 0) test(e.x, e.z, 0.6, { enemy: e }); });
     this.world.traffic.policeCars.forEach((c) => { if (c.life > 0) test(c.mesh.position.x, c.mesh.position.z, 1.5, { police: c }); });
+    this.world.traffic.rayTargets(ox, oz, dx, dz, range, test);
     // Wände halten Kugeln auf
     if (best) {
       const steps = Math.floor(best.t / 2);
@@ -483,6 +521,13 @@ export class MissionRunner {
 
   _hurtPlayer(dmg) {
     let rest = dmg;
+    const pl = this.player;
+    // Im Auto fängt die Karosserie das meiste ab
+    if (pl.inVehicle === 'car' && pl.vehicleMaxHp) {
+      if (pl.damageVehicle(dmg * 0.9)) this._destroyPlayerVehicle();
+      rest = dmg * 0.25;
+    }
+    pl.flash();
     const armor = this.cb.getArmor ? this.cb.getArmor() : 0;
     if (armor > 0) {
       const absorb = Math.min(armor, rest * 0.75);
@@ -493,6 +538,151 @@ export class MissionRunner {
     this.lastHurt = this.time;
     if (rest > 2) sfx.hurt();
     if (this.cb.onHurt) this.cb.onHurt(this.health);
+  }
+
+  // Explosion: Druckwelle trifft Passanten, Fahrzeuge, Gegner, Polizei und den Spieler
+  _explosion(x, z, r, srcAgent = null, srcPolice = null, skipPlayer = false) {
+    sfx.explosion();
+    const traffic = this.world.traffic;
+    traffic.blast(x, z, r, srcAgent);
+    this.enemies.forEach((e) => {
+      if (e.hp <= 0) return;
+      const d = Math.hypot(e.x - x, e.z - z);
+      if (d < r) { e.hp -= 80 * (1 - d / r) + 10; this.enemyCrowd.flash(e.i, 1); if (e.hp <= 0) e.down = 0.001; }
+    });
+    traffic.policeCars.forEach((c) => {
+      if (c === srcPolice || c.life <= 0) return;
+      const d = Math.hypot(c.mesh.position.x - x, c.mesh.position.z - z);
+      if (d < r) c.hp -= 90 * (1 - d / r);
+    });
+    const p = this.player.pos;
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d < r && !skipPlayer) {
+      if (this.player.inVehicle === 'car') {
+        if (this.player.damageVehicle(70 * (1 - d / r))) this._destroyPlayerVehicle();
+        else this._hurtPlayer(8 * (1 - d / r));
+      } else this._hurtPlayer(55 * (1 - d / r) + 5);
+    }
+    if (this.world.shake) this.world.shake(Math.max(0.2, 1 - d / 60));
+  }
+
+  _destroyPlayerVehicle() {
+    const pl = this.player;
+    const x = pl.pos.x, z = pl.pos.z;
+    const name = VEHICLE_STATS[pl.vehicleType]?.name || 'Fahrzeug';
+    const twoWheel = pl.inVehicle === 'bike';
+    const mesh = pl.wreckVehicle();
+    if (mesh) this.wrecks.push({ mesh, t: 20, x, z });
+    if (this.world.effects) {
+      if (twoWheel) this.world.effects.emit('debris', x, 0.6, z, 8, 0.4);
+      else this.world.effects.explosion(x, z, true);
+    }
+    this.burnWarned = false;
+    if (!twoWheel) this._explosion(x, z, 7, null, null, true);
+    this._hurtPlayer(twoWheel ? 12 : 30);
+    if (this.cb.onToast) this.cb.onToast(twoWheel ? `${name} ist Schrott.` : `${name} explodiert!`, 'error');
+    if (this.cb.addWanted) this.cb.addWanted(0.3);
+  }
+
+  // Unfälle, Feuer und Rauch am eigenen Fahrzeug, abgestellte brennende Autos, Wracks
+  _updateVehicles(dt) {
+    const pl = this.player;
+    const fx = this.world.effects;
+    const traffic = this.world.traffic;
+    this.crashCd = Math.max(0, this.crashCd - dt);
+    const p = pl.pos;
+
+    if (pl.inVehicle && pl.vehicleMaxHp) {
+      const speed = Math.abs(pl.speed || 0);
+      const car = pl.inVehicle === 'car';
+      // Wand
+      if (pl.bumped > 7 && this.crashCd <= 0) {
+        this.crashCd = 0.6;
+        const dmg = (pl.bumped - 6) * (car ? 2.2 : 3);
+        if (fx) { fx.emit('spark', p.x + Math.sin(pl.heading) * 2, 0.8, p.z + Math.cos(pl.heading) * 2, 6, 0.6); fx.emit('dust', p.x, 0.5, p.z, 4, 1); }
+        sfx.crash();
+        if (this.world.shake) this.world.shake(Math.min(1, pl.bumped / 30));
+        if (pl.damageVehicle(dmg)) { this._destroyPlayerVehicle(); pl.bumped = 0; return; }
+        if (!car) this._hurtPlayer(dmg * 0.5);
+      }
+      pl.bumped = 0;
+      // Andere Fahrzeuge
+      if (speed > 4 && this.crashCd <= 0) {
+        const hitR = car ? 2.6 : 1.6;
+        for (const v of traffic.vehicles) {
+          if (!v.line || !v.mesh.visible) continue;
+          const d = Math.hypot(v.mesh.position.x - p.x, v.mesh.position.z - p.z);
+          if (d > hitR + (v.type === 'bus' ? 2 : 0)) continue;
+          this.crashCd = 0.7;
+          const dmg = speed * 1.4;
+          if (v.maxHp) traffic.damageVehicle(v, dmg * (car ? 1 : 0.3));
+          if (fx) fx.emit('spark', (v.mesh.position.x + p.x) / 2, 0.8, (v.mesh.position.z + p.z) / 2, 8, 0.6);
+          sfx.crash();
+          if (this.world.shake) this.world.shake(Math.min(1, speed / 25));
+          // zurückprallen
+          const bx = p.x - v.mesh.position.x, bz = p.z - v.mesh.position.z;
+          const bl = Math.hypot(bx, bz) || 1;
+          pl.teleport(p.x + (bx / bl) * 1.2, p.z + (bz / bl) * 1.2);
+          if (pl.damageVehicle(dmg * (v.type === 'bus' || v.type === 'tram' ? 1.4 : 0.8))) { this._destroyPlayerVehicle(); return; }
+          if (!car) this._hurtPlayer(dmg * 0.6);
+          if (this.cb.addWanted) this.cb.addWanted(0.08);
+          break;
+        }
+      }
+      // Passanten anfahren
+      if (speed > 5) {
+        const ped = traffic.nearestPed(p.x, p.z, car ? 1.9 : 1.2);
+        if (ped) {
+          const killed = traffic.damagePed(ped, speed * 5, p.x - Math.sin(pl.heading) * 3, p.z - Math.cos(pl.heading) * 3);
+          sfx.hit();
+          pl.damageVehicle(2);
+          if (this.cb.addWanted) this.cb.addWanted(killed ? 0.5 : 0.2);
+        }
+      } else if (speed > 0.5) {
+        // langsam: Leute springen zur Seite
+        const ped = traffic.nearestPed(p.x, p.z, 4);
+        if (ped) ped.panic = Math.max(ped.panic, 2);
+      }
+      // Rauch, Feuer, Explosion
+      const frac = pl.vehicleHp / pl.vehicleMaxHp;
+      if (frac < 0.25 && !pl.vehicleBurn) {
+        pl.vehicleBurn = 5;
+        if (!this.burnWarned && this.cb.onToast) { this.burnWarned = true; this.cb.onToast('Dein Fahrzeug brennt! Raus da (F)!', 'error'); }
+      }
+      if (pl.vehicleBurn > 0) {
+        pl.vehicleBurn -= dt;
+        if (pl.vehicleBurn <= 0) { this._destroyPlayerVehicle(); return; }
+      }
+      if (fx && frac < 0.5 && pl.vehicleMesh) {
+        this._smokeT = (this._smokeT || 0) - dt;
+        if (this._smokeT <= 0) {
+          this._smokeT = pl.vehicleBurn ? 0.05 : 0.3;
+          const hx = p.x + Math.sin(pl.heading) * (car ? 1.5 : 0.4), hz = p.z + Math.cos(pl.heading) * (car ? 1.5 : 0.4);
+          fx.emit(pl.vehicleBurn ? 'fire' : 'smoke', hx, car ? 1.2 : 0.8, hz, 1, 0.3);
+        }
+      }
+    } else pl.bumped = 0;
+
+    // Abgestelltes, brennendes Fahrzeug fliegt trotzdem in die Luft
+    const pk = pl.parked;
+    if (pk && pk.burn > 0) {
+      pk.burn -= dt;
+      if (fx) { this._pkT = (this._pkT || 0) - dt; if (this._pkT <= 0) { this._pkT = 0.06; fx.emit('fire', pk.x, 1.2, pk.z, 1, 0.5); } }
+      if (pk.burn <= 0) {
+        if (pk.mesh.userData.paint) pk.mesh.userData.paint.color.set('#2a2624');
+        this.wrecks.push({ mesh: pk.mesh, t: 20, x: pk.x, z: pk.z });
+        pl.parked = null;
+        if (fx) fx.explosion(pk.x, pk.z, true);
+        this._explosion(pk.x, pk.z, 7);
+      }
+    }
+    // Wracks qualmen und verschwinden
+    for (let i = this.wrecks.length - 1; i >= 0; i--) {
+      const w = this.wrecks[i];
+      w.t -= dt;
+      if (fx && w.t > 8) { w.fx = (w.fx || 0) - dt; if (w.fx <= 0) { w.fx = 0.25; fx.emit('darkSmoke', w.x, 1.5, w.z, 1, 0.6); } }
+      if (w.t <= 0) { this.world.scene.remove(w.mesh); this.wrecks.splice(i, 1); }
+    }
   }
 
   heal(v) {
@@ -557,7 +747,10 @@ export class MissionRunner {
     this.player.teleport(vx, vz);
     this.player.heading = heading;
     this.player.group.rotation.y = heading;
+    const hpFrac = c.agent && c.agent.maxHp ? Math.max(0.1, c.agent.hp / c.agent.maxHp) : 1;
     this.player.enterVehicle(c.type, c.color);
+    this.player.vehicleHp = Math.round(this.player.vehicleMaxHp * hpFrac);
+    this.player.tintVehicle();
     this.player.stolen = true;
     sfx.unlock();
     const twoWheel = c.type === 'bike' || c.type === 'scooter';
@@ -600,6 +793,7 @@ export class MissionRunner {
     this.tracers.forEach((tr) => { if (tr.t > 0) { tr.t -= dt; if (tr.t <= 0) tr.line.visible = false; } });
 
     this._updateCrack(dt);
+    if (street) this._updateVehicles(dt);
     this._updatePolice(dt, street);
 
     const a = this.active;

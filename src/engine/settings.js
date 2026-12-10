@@ -58,7 +58,7 @@ export const DEFAULTS = {
   colorblind: 'aus',          // aus | protan | deutan | tritan
   reduceMotion: false,
   crt: true,              // Vignette am Bildrand
-  pixelSize: 3,           // Größe eines Grafikpixels (1 = aus)
+  pixelSize: 2,           // Größe eines Grafikpixels (1 = aus)
   outlines: true,         // Konturen um Häuser und Figuren
   showFps: false,
   camShake: true,

@@ -8,8 +8,14 @@ import { VehicleFleet, Crowd, makeVehicleGroup, makeSBahnGroup, makeUBahnGroup, 
 import { settings } from './settings.js';
 
 const KEEP_RADIUS = 750;
+const PED_KEEP_RADIUS = 180;
 const NET_RADIUS = 750;
 const GROUND_Y = 0.28;
+
+// Lebenspunkte im Verkehr (Straßenbahnen sind unzerstörbar)
+const VEH_HP = { sedan: 100, hatch: 90, taxi: 100, sports: 90, suv: 130, van: 150, bus: 260, bike: 25, scooter: 20 };
+const WRECK_COLOR = new THREE.Color('#2a2624');
+const _col = new THREE.Color();
 
 const nodeKey = (x, z) => `${Math.round(x * 10)},${Math.round(z * 10)}`;
 
@@ -64,9 +70,11 @@ class PolylineNet {
 }
 
 export class BerlinTrafficSystem {
-  constructor(scene, tiles) {
+  constructor(scene, tiles, effects = null) {
     this.scene = scene;
     this.tiles = tiles;
+    this.effects = effects;
+    this.cb = {};           // onVehicleDestroyed(a), onExplosion(x, z, big)
 
     this.nets = {
       car: new PolylineNet(),
@@ -116,8 +124,10 @@ export class BerlinTrafficSystem {
       lateral: opts.lateral || 0,
       y: opts.y !== undefined ? opts.y : GROUND_Y,
       turnChance: opts.turnChance !== undefined ? opts.turnChance : 0.35,
-      phase: Math.random() * 10
+      phase: Math.random() * 10,
+      hp: 0, maxHp: 0, dead: 0, panic: 0, stun: 0, burn: 0, fxT: 0
     };
+    a.mesh.rotation.order = 'YXZ'; // Umfallen um die eigene Querachse
     a.mesh.visible = false;
     if (a.group) { a.group.visible = false; this.group.add(a.group); }
     this.agents.push(a);
@@ -144,6 +154,7 @@ export class BerlinTrafficSystem {
         const ag = this._addAgent(type === 'taxi' ? 'taxi' : 'car', { fleet, fi: i }, 'car', { speed, lateral: carLateral });
         ag.model = type;
         ag.color = col;
+        ag.hp = ag.maxHp = VEH_HP[type] || 100;
         this.vehicles.push(ag);
       }
     });
@@ -157,6 +168,7 @@ export class BerlinTrafficSystem {
       const ag = this._addAgent('bus', { fleet: buses, fi: i }, 'bus', { speed: 7, lateral: (line) => Math.max(1.8, line.w * 0.3), turnChance: 0.15 });
       ag.model = 'bus';
       ag.color = '#f0c419';
+      ag.hp = ag.maxHp = VEH_HP.bus;
       this.vehicles.push(ag);
     }
 
@@ -171,7 +183,7 @@ export class BerlinTrafficSystem {
     // Radfahrer & E-Scooter (Fahrer aus der Figuren-Crowd)
     const nBike = dens(12);
     const nScoot = dens(8);
-    this.riders = new Crowd(this.group, nBike + nScoot, true, 1); // Fahrer sitzen auf echten Rädern: Originalgröße
+    this.riders = new Crowd(this.group, nBike + nScoot, true, 1.4); // Fahrer passen auf echte Räder
     const bikes = new VehicleFleet(this.group, 'bike', nBike);
     const scooters = new VehicleFleet(this.group, 'scooter', nScoot);
     this.fleets.bike = bikes;
@@ -180,10 +192,11 @@ export class BerlinTrafficSystem {
     for (let i = 0; i < nBike; i++) {
       bikes.setColor(i, bikeCols[i % bikeCols.length]);
       this.riders.setAnim(i, Math.random() * 6, 0, 1);
-      const ag = this._addAgent('bike', { fleet: bikes, fi: i, crowd: this.riders, ci: i, riderY: 0.0 }, 'bike',
+      const ag = this._addAgent('bike', { fleet: bikes, fi: i, crowd: this.riders, ci: i, riderY: 0.3 }, 'bike',
         { speed: 4 + Math.random() * 1.5, lateral: (line) => (line.c >= 7 ? 0.5 : line.w / 2 - 0.8) });
       ag.model = 'bike';
       ag.color = bikeCols[i % bikeCols.length];
+      ag.hp = ag.maxHp = VEH_HP.bike;
       this.vehicles.push(ag);
     }
     const brands = ['#2dd4bf', '#84cc16', '#ef4444', '#38bdf8'];
@@ -194,6 +207,7 @@ export class BerlinTrafficSystem {
         { speed: 5 + Math.random(), lateral: (line) => (line.c >= 7 ? -0.5 : line.w / 2 - 1.2) });
       ag.model = 'scooter';
       ag.color = brands[i % brands.length];
+      ag.hp = ag.maxHp = VEH_HP.scooter;
       this.vehicles.push(ag);
     }
   }
@@ -222,18 +236,22 @@ export class BerlinTrafficSystem {
   }
 
   _buildPedestrians() {
-    const nPed = Math.max(20, Math.round(90 * settings.resolvedQuality().crowd));
+    // Berlin ist voll: genug Leute, dass Gehwege belebt wirken
+    const nPed = Math.max(50, Math.round(180 * settings.resolvedQuality().crowd));
     this.crowd = new Crowd(this.group, nPed);
     for (let i = 0; i < nPed; i++) {
       const side = i % 2 === 0 ? 1 : -1;
       const jitter = Math.random() * 1.2;
       const speed = 1.15 + Math.random() * 0.5;
       this.crowd.setAnim(i, Math.random() * 6.28, 0.85 + (speed - 1.15) * 0.4, 0);
-      this.pedestrians.push(this._addAgent('ped', { crowd: this.crowd, ci: i }, 'foot', {
+      const ped = this._addAgent('ped', { crowd: this.crowd, ci: i }, 'foot', {
         speed,
         lateral: (line) => (line.c >= 7 ? side * (0.4 + jitter * 0.5) : side * (line.w / 2 + 1.0 + jitter)),
         turnChance: 0.45
-      }));
+      });
+      ped.hp = ped.maxHp = 30;
+      ped.walkAmp = 0.85 + (speed - 1.15) * 0.4;
+      this.pedestrians.push(ped);
     }
   }
 
@@ -253,7 +271,11 @@ export class BerlinTrafficSystem {
 
   _respawn(a, px, pz, initial) {
     const net = this.nets[a.net];
-    const spot = net.randomSpot(px, pz, initial ? 15 : 220, initial ? 450 : 600);
+    // Passanten bleiben in der Nähe (knapp außerhalb des Bildes neu), damit Gehwege belebt sind
+    const ped = a.type === 'ped';
+    const spot = ped
+      ? net.randomSpot(px, pz, initial ? 6 : 75, initial ? 140 : 160)
+      : net.randomSpot(px, pz, initial ? 15 : 220, initial ? 450 : 600);
     if (!spot) {
       a.line = null;
       a.mesh.visible = false;
@@ -267,6 +289,168 @@ export class BerlinTrafficSystem {
     a.s = 0;
     a.mesh.visible = true;
     if (a.group) a.group.visible = true;
+    this._revive(a);
+  }
+
+  _revive(a) {
+    a.hp = a.maxHp;
+    a.dead = 0;
+    a.panic = 0;
+    a.stun = 0;
+    a.burn = 0;
+    a.frozen = false;
+    a.mesh.rotation.x = 0;
+    if (a.wrecked) {
+      a.wrecked = false;
+      if (a.fleet && a.color) a.fleet.setColor(a.fi, a.color);
+    }
+    if (a.type === 'ped') this.crowd.setAnim(a.ci, Math.random() * 6.28, a.walkAmp || 1, 0);
+    else if (a.crowd) a.crowd.setAnim(a.ci, Math.random() * 6, 0, a.type === 'scooter' ? 2 : 1);
+  }
+
+  // ---------------------------------------------------------------- Schaden
+  // Passant getroffen: aufblitzen, zurückweichen, bei 0 umfallen
+  damagePed(a, dmg, fromX, fromZ) {
+    if (a.dead || !a.line) return false;
+    a.hp -= dmg;
+    this.crowd.flash(a.ci, 1);
+    const px = a.mesh.position.x, pz = a.mesh.position.z;
+    const dx = px - fromX, dz = pz - fromZ;
+    const len = Math.hypot(dx, dz) || 1;
+    if (this.effects) this.effects.emit('hit', px, 1.4, pz, 5, 0.2);
+    if (a.hp <= 0) {
+      a.dead = 0.001;
+      a.deadT = 14;
+      a.mesh.position.x += (dx / len) * 0.8;
+      a.mesh.position.z += (dz / len) * 0.8;
+      a.mesh.rotation.y = Math.atan2(-dx, -dz); // fällt vom Angreifer weg auf den Rücken
+      this.crowd.setAnim(a.ci, 0, 0, 0);
+      this.panicAround(px, pz, 25);
+      return true;
+    }
+    a.panic = 8;
+    return false;
+  }
+
+  // Fahrzeug beschädigt: Farbe dunkelt nach, ab der Hälfte Rauch, im letzten Viertel Feuer, dann Explosion
+  damageVehicle(a, dmg) {
+    if (!a.maxHp || a.wrecked || !a.line) return false;
+    a.hp -= dmg;
+    a.frozen = true;
+    a.stun = Math.max(a.stun, 3);
+    const x = a.mesh.position.x, z = a.mesh.position.z;
+    if (this.effects) this.effects.emit('spark', x, 0.9, z, 3, 0.6);
+    this._tint(a);
+    if (a.hp <= a.maxHp * 0.25 && !a.burn && a.hp > 0) a.burn = 4 + Math.random() * 2;
+    if (a.hp <= 0) { this._wreck(a); return true; }
+    return false;
+  }
+
+  _tint(a) {
+    if (!a.fleet || !a.color) return;
+    const f = 1 - Math.max(0, a.hp) / a.maxHp;
+    a.fleet.setColor(a.fi, _col.set(a.color).lerp(WRECK_COLOR, f * 0.55));
+  }
+
+  _wreck(a) {
+    a.wrecked = true;
+    a.burn = 0;
+    a.hp = 0;
+    a.frozen = true;
+    a.deadT = 18;
+    if (a.fleet) a.fleet.setColor(a.fi, WRECK_COLOR);
+    const x = a.mesh.position.x, z = a.mesh.position.z;
+    const big = a.type !== 'bike' && a.type !== 'scooter';
+    if (a.crowd) { a.dead = 0.001; a.crowd.setAnim(a.ci, 0, 0, 0); }
+    if (big) {
+      if (this.effects) this.effects.explosion(x, z, true);
+      if (this.cb.onExplosion) this.cb.onExplosion(x, z, 7, a);
+    } else if (this.effects) this.effects.emit('debris', x, 0.6, z, 6, 0.4);
+    this.panicAround(x, z, 45);
+    if (this.cb.onVehicleDestroyed) this.cb.onVehicleDestroyed(a);
+  }
+
+  // Explosion in der Nähe: Passanten und andere Fahrzeuge nehmen Schaden
+  blast(x, z, radius, skip = null) {
+    this.pedestrians.forEach((p) => {
+      if (!p.line || p.dead) return;
+      const d = Math.hypot(p.mesh.position.x - x, p.mesh.position.z - z);
+      if (d < radius) this.damagePed(p, 70 * (1 - d / radius) + 15, x, z);
+    });
+    this.vehicles.forEach((v) => {
+      if (v === skip || !v.line || v.wrecked || !v.maxHp) return;
+      const d = Math.hypot(v.mesh.position.x - x, v.mesh.position.z - z);
+      if (d < radius) this.damageVehicle(v, 90 * (1 - d / radius));
+    });
+  }
+
+  panicAround(x, z, r) {
+    this.pedestrians.forEach((p) => {
+      if (!p.line || p.dead) return;
+      const dx = p.mesh.position.x - x, dz = p.mesh.position.z - z;
+      if (dx * dx + dz * dz < r * r) p.panic = Math.max(p.panic, 6 + Math.random() * 4);
+    });
+  }
+
+  // Treffer entlang eines Strahls (Schüsse): nächster Passant oder nächstes Fahrzeug
+  rayTargets(ox, oz, dx, dz, range, test) {
+    this.pedestrians.forEach((p) => {
+      if (!p.line || p.dead || !p.mesh.visible) return;
+      test(p.mesh.position.x, p.mesh.position.z, 0.55, { ped: p });
+    });
+    this.vehicles.forEach((v) => {
+      if (!v.line || !v.mesh.visible || !v.maxHp || v.wrecked) return;
+      const r = v.type === 'bus' ? 2.2 : (v.type === 'bike' || v.type === 'scooter' ? 0.7 : 1.4);
+      test(v.mesh.position.x, v.mesh.position.z, r, { vehicle: v });
+    });
+  }
+
+  nearestPed(x, z, maxD) {
+    let best = null, bd = maxD;
+    this.pedestrians.forEach((p) => {
+      if (!p.line || p.dead) return;
+      const d = Math.hypot(p.mesh.position.x - x, p.mesh.position.z - z);
+      if (d < bd) { bd = d; best = p; }
+    });
+    return best;
+  }
+
+  _updateDamage(a, dt) {
+    // Tote Passanten bleiben liegen, dann verschwinden sie (neuer Passant woanders)
+    if (a.dead) {
+      a.dead = Math.min(1, a.dead + dt * 4);
+      a.mesh.rotation.x = -Math.PI / 2 * a.dead;
+      a.mesh.position.y = GROUND_Y + 0.12 * a.dead;
+      a.deadT -= dt;
+      if (a.deadT <= 0) { a.line = null; a.mesh.visible = false; a.cooldown = 3; this._revive(a); }
+      return true;
+    }
+    if (a.wrecked) {
+      a.fxT -= dt;
+      if (a.fxT <= 0 && this.effects && a.deadT > 6) { a.fxT = 0.25; this.effects.emit('darkSmoke', a.mesh.position.x, 1.5, a.mesh.position.z, 1, 0.6); }
+      a.deadT -= dt;
+      if (a.deadT <= 0) { a.line = null; a.mesh.visible = false; a.cooldown = 4; this._revive(a); }
+      return true;
+    }
+    if (a.maxHp && a.hp < a.maxHp * 0.5 && a.type !== 'ped' && this.effects) {
+      a.fxT -= dt;
+      if (a.fxT <= 0) {
+        a.fxT = a.burn ? 0.06 : 0.35;
+        const hx = a.mesh.position.x + Math.sin(a.mesh.rotation.y) * 1.4;
+        const hz = a.mesh.position.z + Math.cos(a.mesh.rotation.y) * 1.4;
+        this.effects.emit(a.burn ? 'fire' : 'smoke', hx, 1.2, hz, 1, 0.3);
+        if (a.burn && Math.random() < 0.3) this.effects.emit('darkSmoke', hx, 1.8, hz, 1, 0.3);
+      }
+    }
+    if (a.burn > 0) {
+      a.burn -= dt;
+      if (a.burn <= 0) this._wreck(a);
+    }
+    if (a.stun > 0) {
+      a.stun -= dt;
+      if (a.stun <= 0 && !a.burn) a.frozen = false;
+    }
+    return false;
   }
 
   // Agent um `dist` Meter entlang des Netzes bewegen
@@ -393,7 +577,7 @@ export class BerlinTrafficSystem {
     let best = null;
     let bestD = maxDist;
     this.vehicles.forEach((v) => {
-      if (v.type === 'tram' || !v.line || !v.mesh.visible) return;
+      if (v.type === 'tram' || v.wrecked || v.burn > 0 || !v.line || !v.mesh.visible) return;
       const d = Math.hypot(v.mesh.position.x - px, v.mesh.position.z - pz);
       if (d < bestD) {
         bestD = d;
@@ -422,10 +606,16 @@ export class BerlinTrafficSystem {
           if (Math.random() < 0.05) this._respawn(a, px, pz, false);
           return;
         }
-        if (!a.frozen) this._advance(a, a.speed * dt);
+        if (this._updateDamage(a, dt)) return;
+        if (a.type === 'ped' && a.panic > 0) {
+          a.panic -= dt;
+          // Panik: rennen mit hochgerissenen Armen
+          this.crowd.setAnim(a.ci, a.phase, a.panic > 0 ? 1.5 : (a.walkAmp || 1), a.panic > 0 ? 3 : 0);
+          if (!a.frozen) this._advance(a, a.speed * (a.panic > 0 ? 3.2 : 1) * dt);
+        } else if (!a.frozen) this._advance(a, a.speed * dt);
         this._place(a);
         const d = Math.hypot(a.mesh.position.x - px, a.mesh.position.z - pz);
-        if (d > KEEP_RADIUS) this._respawn(a, px, pz, false);
+        if (d > (a.type === 'ped' ? PED_KEEP_RADIUS : KEEP_RADIUS)) this._respawn(a, px, pz, false);
       });
     }
 

@@ -26,7 +26,7 @@ export const LOOK_OPTIONS = {
   shoes: ['#f4f4f4', '#111111', '#78350f', '#ef4444', '#1f2937', '#facc15'],
   accent: ['#16181c', '#facc15', '#ef4444', '#f3f4f6', '#2563eb', '#16a34a', '#a855f7', '#f97316']
 };
-export const DEFAULT_LOOK = { skin: '#c68e5f', hair: '#141210', bald: false, top: '#16181c', pants: '#22324a', shoes: '#f4f4f4', accent: '#16181c', build: 1.0 };
+export const DEFAULT_LOOK = { skin: '#c68e5f', hair: '#141210', bald: false, top: '#b8323a', pants: '#2f4a6e', shoes: '#f4f4f4', accent: '#f6c945', build: 1.0 };
 
 // Startjob / Hintergrund
 export const BACKGROUNDS = [

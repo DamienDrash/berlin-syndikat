@@ -766,6 +766,19 @@ export class UIController {
     this.elHealth.style.width = `${hpPct}%`;
     this.elHealth.classList.toggle('low', hpPct < 35);
     if (this.elArmor) this.elArmor.style.width = `${Math.min(100, e.state.player.armor)}%`;
+    const pl = this.world.player;
+    const vrow = this._vehRow || (this._vehRow = document.getElementById('vehicle-row'));
+    if (vrow) {
+      const show = !!pl.inVehicle && pl.vehicleMaxHp > 0;
+      vrow.classList.toggle('hidden', !show);
+      if (show) {
+        const vf = this._vehFill || (this._vehFill = document.getElementById('vehicle-fill'));
+        const pct = Math.max(0, Math.round((pl.vehicleHp / pl.vehicleMaxHp) * 100));
+        vf.style.width = `${pct}%`;
+        vf.classList.toggle('mid', pct < 50 && pct >= 25);
+        vf.classList.toggle('low', pct < 25);
+      }
+    }
     const wh = ms.getWeaponHud();
     if (this.elWeaponName.textContent !== wh.name) this.elWeaponName.textContent = wh.name;
     const ammoTxt = wh.gun ? (wh.reloading ? 'LÄDT…' : `${wh.mag} | ${wh.reserve}`) : '';
