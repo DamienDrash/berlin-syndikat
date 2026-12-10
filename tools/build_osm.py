@@ -4,7 +4,7 @@ Baut die Berlin-Karte aus echten OpenStreetMap-Daten.
 
 Eingabe:  berlin-latest.osm.pbf (Geofabrik)
 Ausgabe:  public/osm/tiles/<ix>_<iz>.json   (500 m x 500 m Kacheln, Detail)
-          src/data/osm/overview.json         (Bezirke, Hauptstraßen, große Gewässer/Grünflächen)
+          public/osm/overview.json           (Bezirke, Hauptstraßen, große Gewässer/Grünflächen)
 
 Maßstab: 1 Welteinheit = 1 Meter. Projektion: lokale equirektangulare Projektion
 um LAT0/LON0 (identisch zu src/data/berlinMapGeo.js -> geoToWorld).
@@ -35,7 +35,7 @@ TILE = 500.0
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TILE_DIR = os.path.join(ROOT, 'public', 'osm', 'tiles')
-OVERVIEW = os.path.join(ROOT, 'src', 'data', 'osm', 'overview.json')
+OVERVIEW = os.path.join(ROOT, 'public', 'osm', 'overview.json')
 
 DISTRICT_IDS = {
     'Mitte': 'mitte',

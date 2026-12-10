@@ -221,7 +221,12 @@ export class UIController {
 
     document.getElementById('btn-save').addEventListener('click', () => {
       sfx.click();
-      if (this.engine.save()) this.toast('Spielstand gespeichert!', 'success');
+      const slot = this.engine.store.currentSlot;
+      if (this.engine.save(slot)) this.toast(`Gespeichert (${slot === 'auto' ? 'Autosave' : `Platz ${slot}`}). Weitere Plätze im Menü.`, 'success');
+    });
+    document.getElementById('btn-menu').addEventListener('click', () => {
+      sfx.click();
+      if (this.shell) this.shell.togglePause();
     });
 
     const btnRotL = document.getElementById('btn-rot-left');
@@ -258,9 +263,6 @@ export class UIController {
       if (chip) this.selectKiez(chip.dataset.kiez, true);
     });
 
-    const btnLoad = document.getElementById('btn-load-save');
-    if (this.engine.hasSave()) btnLoad.classList.remove('hidden');
-
     document.getElementById('btn-start-new').addEventListener('click', () => {
       sfx.levelUp();
       const orgName = document.getElementById('input-org-name').value;
@@ -268,18 +270,30 @@ export class UIController {
       const startKiez = document.getElementById('input-start-district').value;
       this.engine.startNewGame({ orgName, bossName, homeKiezId: startKiez, look: this.creator.look, attrs: this.creator.attrs, background: this.creator.bg });
       this._afterLoad();
+      if (this.tutorial) this.tutorial.reset();
       this.toast(`${this.engine.state.bossName} ist allein auf der Straße. Schau in deine Aufträge oder sprich Leute mit gelbem ! an.`, 'success');
     });
 
-    btnLoad.addEventListener('click', () => {
+    document.getElementById('btn-creator-back').addEventListener('click', () => {
       sfx.click();
-      if (this.engine.load()) {
-        this._afterLoad();
-        this.toast('Spielstand geladen!', 'success');
-      } else {
-        this.toast('Alter Spielstand ist mit dem neuen Spielsystem nicht kompatibel.', 'error');
-      }
+      this.elStartModal.classList.add('hidden');
+      if (this.shell) this.shell.open('title', false);
     });
+  }
+
+  openCreator() {
+    this.engine.state = this.engine._fresh({});
+    this._fillStartSelect();
+    this.elStartModal.classList.remove('hidden');
+  }
+
+  // U-Haft absitzen: Stunden vorspulen, bis die Figur frei ist (Ereignisse laufen mit)
+  serveJailTime() {
+    const e = this.engine;
+    let guard = 400;
+    while (e.isJailed() && guard-- > 0) e._advanceHour();
+    this.world.updateTimeOfDay(e.state.hour);
+    this.renderAll();
   }
 
   _afterLoad() {
@@ -299,7 +313,7 @@ export class UIController {
     this.world.player.setLook(s.player.look);
     this.world.player.dropVehicle();
     this.world.player.clearParked();
-    this.world.missions.health = this.engine.maxHp();
+    this.world.missions.health = this.engine.isWeak() ? Math.round(this.engine.maxHp() * 0.35) : this.engine.maxHp();
     this.world.missions.mag = {};
     // Taxifahrer: eigenes Taxi steht bereit
     if (s.player.startVehicle && p) {
@@ -307,6 +321,7 @@ export class UIController {
       this.world.player.stolen = false;
     }
     this.elStartModal.classList.add('hidden');
+    if (this.shell) { this.shell.inGame = true; this.shell._syncPause(); }
     this.setViewMode('street', true);
     this.renderAll();
   }

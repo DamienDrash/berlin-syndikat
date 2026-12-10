@@ -30,6 +30,7 @@ const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
 
 export class MissionRunner {
   constructor(world, cb = {}) {
+    this.precinct = PRECINCT;
     this.world = world;
     this.cb = cb;
     this.active = null;

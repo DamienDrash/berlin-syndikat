@@ -3,13 +3,49 @@ import { BerlinWorld } from './engine/berlinWorld.js';
 import { GameEngine } from './engine/gameState.js';
 import { UIController } from './ui/uiController.js';
 import { sfx } from './engine/sound.js';
+import { settings } from './engine/settings.js';
+import { ErrorReporter } from './engine/errorReport.js';
+import { Shell } from './ui/shell.js';
+import { Tutorial } from './ui/tutorial.js';
 
 const container = document.getElementById('canvas-container');
 
 let ui = null;
 let world = null;
+let shell = null;
+let engine = null;
 
-const engine = new GameEngine({
+// Fehlerberichte zuerst, damit auch Startfehler erfasst werden
+const reporter = new ErrorReporter({
+  getContext: () => {
+    if (!engine) return { phase: 'start' };
+    const s = engine.state;
+    return {
+      tag: s.day, stunde: s.hour, stufe: s.tier, crew: s.crew.length, kieze: engine.ownedKieze().length,
+      modus: world ? world.mode : '-', grafik: world && world.quality ? world.quality.id : '-',
+      auftrag: engine.activeJob ? engine.activeJob.job.tplId || 'ja' : 'nein', haft: engine.isJailed() ? 'ja' : 'nein'
+    };
+  },
+  // Diese Texte werden aus jedem Bericht entfernt
+  getSecrets: () => (engine ? [engine.state.orgName, engine.state.bossName, ...engine.state.crew.map((m) => m.name)] : []),
+  onFatal: (r) => { if (shell) shell.showCrash(r); }
+}).install();
+
+function startupFailure(err) {
+  const lbl = document.getElementById('boot-label');
+  if (lbl) lbl.textContent = 'Start fehlgeschlagen';
+  throw err;
+}
+
+engine = new GameEngine({
+  onSaveError: (msg) => { if (ui) ui.toast(msg || 'Speichern fehlgeschlagen', 'error'); },
+  onBossReleased: () => {
+    if (!world) return;
+    world.missions.health = Math.round(engine.maxHp() * 0.35);
+    world.player.teleport(world.missions.precinct.x + 12, world.missions.precinct.z + 6);
+    world.pendingSnap = true;
+    if (ui) ui.toast('Wieder draußen – ausgezehrt und unter Beobachtung. Halt dich ein paar Tage zurück.', 'error');
+  },
   onStateChange: () => {
     if (ui) ui.renderTopHud();
   },
@@ -28,28 +64,33 @@ const engine = new GameEngine({
   onPolicePatrol: (districtId) => { if (world) world.spawnPolicePatrol(districtId); }
 });
 
-world = new BerlinWorld(container, DISTRICTS, {
-  onSelectDistrict: (districtId) => {
-    engine.selectDistrict(districtId);
-    if (ui) ui.renderAll();
-  },
-  onPlaceBusinessAt: (bizId, districtId, wx, wz) => {
-    const kid = engine.kiezAt(wx, wz) || engine.state.selectedKiezId;
-    const res = engine.buyFront(bizId, kid, wx, wz);
-    if (res.ok) world.syncBusinesses(engine.state.fronts);
-    if (ui) { ui.toast(res.msg, res.ok ? 'success' : 'error'); ui.renderAll(); }
-  },
-  onPlayerMove: (loc) => {
-    if (ui) ui.updateStreetBanner(loc);
-  },
-  onPlayerToast: (msg) => {
-    sfx.click();
-    if (ui) ui.toast(msg, 'info');
-  },
-  onToggleMode: () => {
-    if (ui) ui.setViewMode(world.mode === 'street' ? 'city' : 'street');
-  }
-});
+try {
+  world = new BerlinWorld(container, DISTRICTS, {
+    onSelectDistrict: (districtId) => {
+      engine.selectDistrict(districtId);
+      if (ui) ui.renderAll();
+    },
+    onPlaceBusinessAt: (bizId, districtId, wx, wz) => {
+      const kid = engine.kiezAt(wx, wz) || engine.state.selectedKiezId;
+      const res = engine.buyFront(bizId, kid, wx, wz);
+      if (res.ok) world.syncBusinesses(engine.state.fronts);
+      if (ui) { ui.toast(res.msg, res.ok ? 'success' : 'error'); ui.renderAll(); }
+    },
+    onPlayerMove: (loc) => {
+      if (ui) ui.updateStreetBanner(loc);
+    },
+    onPlayerToast: (msg) => {
+      sfx.click();
+      if (ui) ui.toast(msg, 'info');
+    },
+    onToggleMode: () => {
+      if (ui) ui.setViewMode(world.mode === 'street' ? 'city' : 'street');
+    }
+  });
+} catch (err) {
+  reporter.capture(err, { source: 'start' });
+  startupFailure(err);
+}
 
 // Straße <-> Spiellogik
 const W_FIST = { def: { id: 'faust', name: 'Fäuste', type: 'melee', dmg: 14, range: 1.6, rate: 0.35 }, ammo: 0 };
@@ -118,24 +159,38 @@ world.cb.onWeaponSlot = (n) => {
 };
 
 ui = new UIController(engine, world);
+world.applyQuality();
+shell = new Shell({ engine, world, ui, reporter });
+const tutorial = new Tutorial({ engine, world });
+ui.shell = shell;
+ui.tutorial = tutorial;
+world.cb.onPause = () => shell.togglePause();
+world.inputBlocked = () => shell.blocksGame || engine.isJailed();
+world.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  reporter.capture(new Error('WebGL-Kontext verloren (Grafiktreiber zurückgesetzt)'), { source: 'webgl', fatal: true });
+});
 world.setSelectedDistrict(engine.state.selectedDistrictId, false);
 world.updateTimeOfDay(engine.state.hour);
 ui.renderAll();
 ui.updateStreetBanner(world.getPlayerLocationInfo());
 
-if (new URLSearchParams(window.location.search).has('debug')) {
+const DEV = import.meta.env.DEV;
+if (DEV && new URLSearchParams(window.location.search).has('debug')) {
   window.__world = world;
   window.__engine = engine;
   window.__ui = ui;
 }
 
 // Optionale Vorschau-Presets (?shot=street|city|mitte_car|night|syndikat)
-const shotPreset = new URLSearchParams(window.location.search).get('shot');
+const shotPreset = DEV ? new URLSearchParams(window.location.search).get('shot') : null;
 if (shotPreset) {
   window.__world = world;
   window.__engine = engine;
   window.__ui = ui;
+  localStorage.setItem('berlin_syndikat_age_ok', '1');
   engine.startNewGame({ orgName: 'Kiez-Kommando', bossName: 'Tarek', homeKiezId: 'sonnenallee', background: 'ex_soldat' });
+  engine.state.tutorial.done = true;
   ui._afterLoad();
   if (shotPreset !== 'street') {
     // Fortgeschrittener Spielstand zum Ansehen
@@ -173,12 +228,38 @@ if (shotPreset) {
 
 let lastFrame = performance.now();
 let ambushT = 30;
+let frameErrors = 0;
 
-function animate(now) {
-  requestAnimationFrame(animate);
-  const dt = Math.min(0.1, (now - lastFrame) / 1000);
-  lastFrame = now;
+// Ton startet erst nach der ersten Eingabe (Browser-Regel)
+const startAudio = () => {
+  sfx.startAmbient();
+  sfx.startMusic();
+  window.removeEventListener('pointerdown', startAudio);
+  window.removeEventListener('keydown', startAudio);
+};
+window.addEventListener('pointerdown', startAudio);
+window.addEventListener('keydown', startAudio);
 
+function updateAudio(dt) {
+  const p = world.player;
+  const street = world.mode === 'street';
+  const running = shell.inGame && !shell.blocksGame;
+  const vt = p.vehicleType || '';
+  sfx.setEngine(running && street && Boolean(p.inVehicle), Math.min(1, Math.abs(p.speed || 0) / 30),
+    p.inVehicle === 'bike' ? 'bike' : (['bus', 'van', 'tram'].includes(vt) ? 'heavy' : 'car'));
+  let siren = 0;
+  if (running && street) {
+    world.traffic.policeCars.forEach((c) => {
+      const d = Math.hypot(c.mesh.position.x - p.pos.x, c.mesh.position.z - p.pos.z);
+      siren = Math.max(siren, 1 - d / 260);
+    });
+  }
+  sfx.setSiren(engine.state.wanted > 0 ? siren : 0);
+  sfx.setMusicIntensity(running ? engine.state.wanted / 5 : 0);
+  sfx.updateAmbient(dt, { hour: engine.state.hour, busy: street ? 0.7 : 0.3, street: running && street });
+}
+
+function gameFrame(dt) {
   const startOpen = !document.getElementById('start-modal').classList.contains('hidden');
   if (!startOpen) engine.tick(dt);
 
@@ -189,7 +270,7 @@ function animate(now) {
   ambushT -= dt;
   if (ambushT <= 0) {
     ambushT = 25;
-    if (world.mode === 'street' && !startOpen && !world.missions.active && !engine.activeEvent && !engine.isJailed()) {
+    if (shell.inGame && !shell.blocksGame && world.mode === 'street' && !world.missions.active && !engine.activeEvent && !engine.isJailed()) {
       const p = world.player.pos;
       const kid = engine.kiezAt(p.x, p.z, 900);
       const k = kid ? engine.kiez(kid) : null;
@@ -202,6 +283,25 @@ function animate(now) {
   ui.updateFloatingLabels();
   ui.updateFrameHud(dt);
   ui.renderMinimap();
+  shell.frame(dt);
+  tutorial.update(dt, shell.inGame && !shell.blocksGame && !engine.isJailed());
+  updateAudio(dt);
 }
 
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  try {
+    gameFrame(dt);
+    frameErrors = 0;
+  } catch (err) {
+    // Ein Fehler pro Bild darf das Spiel nicht einfrieren; wiederholt er sich, Fehlerdialog
+    frameErrors += 1;
+    reporter.capture(err, { source: 'frame', fatal: frameErrors === 3 });
+    if (DEV) console.error(err);
+  }
+}
+
+shell.boot();
 requestAnimationFrame(animate);
