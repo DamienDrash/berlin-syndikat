@@ -19,9 +19,16 @@ mit Tastatur und Maus, Gamepad oder Touch, auf Deutsch und Englisch.
 ![Lizenz MIT](https://img.shields.io/badge/Code-MIT-3c527a?style=flat-square)
 ![Kartendaten ODbL](https://img.shields.io/badge/Karte-%C2%A9%20OSM%20(ODbL)-7ebc6f?style=flat-square)
 
+### [▶ Jetzt im Browser spielen](https://damiendrash.github.io/berlin-syndikat/) · [Mitmachen](#mitmachen--ein-community-projekt)
+
 <img src="docs/screenshots/strasse.jpg" alt="Straßenmodus an der Sonnenallee: Holzschild mit Kasse, Uhr, Auftragszettel, Minikarte und Waffenleiste" width="100%">
 
 </div>
+
+> [!TIP]
+> **Das ist ein Community-Projekt – mitmachen ist ausdrücklich erwünscht!**
+> Neue Missionen, Easter Eggs, Features, Kieze, Balancing, Übersetzungen, Fehler finden: Jeder Beitrag zählt,
+> auch kleine. Wie es geht, steht unter [Mitmachen](#mitmachen--ein-community-projekt) und in der [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
@@ -32,6 +39,7 @@ mit Tastatur und Maus, Gamepad oder Touch, auf Deutsch und Englisch.
 
 ## Inhalt
 
+- [Mitmachen – ein Community-Projekt](#mitmachen--ein-community-projekt)
 - [Das Spiel](#das-spiel)
 - [Bilder](#bilder)
 - [Spielen](#spielen)
@@ -43,6 +51,27 @@ mit Tastatur und Maus, Gamepad oder Touch, auf Deutsch und Englisch.
 - [Veröffentlichung auf GitHub Pages](#veröffentlichung-auf-github-pages)
 - [Datenschutz und Fehlerberichte](#datenschutz-und-fehlerberichte)
 - [Lizenzen und Quellen](#lizenzen-und-quellen)
+
+## Mitmachen – ein Community-Projekt
+
+Berlin Syndikat gehört nicht einer Person, sondern soll **mit allen wachsen, die Lust darauf haben**.
+Ich freue mich über jeden Beitrag – besonders über:
+
+| | |
+|---|---|
+| 🎯 **Missionen und Aufträge** | neue Jobs für Kontakte und Leute auf der Straße – Coups, Fahrten, Verfolgungen, Verrat |
+| 🥚 **Easter Eggs** | Berliner Eigenheiten, versteckte Orte, seltene Begegnungen, kleine Geheimnisse |
+| ✨ **Features** | neue Mechaniken, Fahrzeuge, Waffen, Gebäude, Minispiele, Barrierefreiheit |
+| 🗺️ **Kieze und Bezirke** | mehr Berlin: neue Reviere, Orte, Ereignisse |
+| ⚖️ **Balancing** | Wirtschaft, Polizei, Rivalen – mit der Balance-Simulation messbar |
+| 🌍 **Sprachen** | Übersetzungen verbessern oder neue Sprachen hinzufügen |
+| 🐞 **Fehler** | melden (im Spiel: Menü → Fehlerberichte) oder beheben |
+
+**So geht's:** Idee als [Issue](https://github.com/DamienDrash/berlin-syndikat/issues/new/choose) vorschlagen
+(Vorlagen für Mission, Easter Egg, Feature und Fehler) oder direkt einen Pull Request schicken.
+Wo was liegt, wie eine Mission aufgebaut ist und welche Regeln für Easter Eggs gelten, steht in der
+[CONTRIBUTING.md](CONTRIBUTING.md). Einstiegsaufgaben sind mit **good first issue** markiert.
+Fragen und Ideen sind auch ohne Code willkommen.
 
 ## Das Spiel
 
@@ -74,7 +103,7 @@ Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Eigenschaften wachsen du
 
 ## Spielen
 
-**Im Browser:** nach der Veröffentlichung unter GitHub Pages (siehe unten). Voraussetzungen:
+**Im Browser:** [https://damiendrash.github.io/berlin-syndikat/](https://damiendrash.github.io/berlin-syndikat/) – ohne Installation, ohne Konto. Voraussetzungen:
 
 - aktueller Chrome, Edge, Firefox oder Safari mit **WebGL 2** und eingeschalteter Hardwarebeschleunigung
 - Tastatur und Maus, Gamepad (Xbox-/PlayStation-Belegung) oder Touch auf Handy und Tablet (Querformat); am Rechner empfohlen ab 1280 × 720

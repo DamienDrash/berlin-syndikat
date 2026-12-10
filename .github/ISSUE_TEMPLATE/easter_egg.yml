@@ -1,0 +1,20 @@
+name: "Easter egg"
+description: "Something hidden to discover · Etwas Verstecktes zum Entdecken"
+labels: ["easter egg", "community"]
+body:
+  - type: markdown
+    attributes:
+      value: "Tip: if you want it to stay secret, describe it vaguely here and send details in the pull request. · Tipp: Soll es geheim bleiben, hier nur grob beschreiben und Details im Pull Request nennen."
+  - type: textarea
+    id: idea
+    attributes:
+      label: "Idea · Idee"
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: "Rules · Regeln"
+      options:
+        - label: "No real private persons, no hate, no copied material from other games/films/brands · Keine echten Privatpersonen, kein Hass, nichts Kopiertes aus anderen Spielen/Filmen/Marken"
+          required: true

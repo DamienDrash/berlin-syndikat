@@ -1,0 +1,15 @@
+name: "Feature"
+description: "New feature or improvement · Neue Funktion oder Verbesserung"
+labels: ["enhancement", "community"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: "What and why? · Was und warum?"
+    validations:
+      required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: "Do you want to build it yourself? · Willst du es selbst bauen?"
+      options: ["Yes · Ja", "With help · Mit Hilfe", "No, just an idea · Nein, nur eine Idee"]

@@ -19,9 +19,16 @@ with keyboard and mouse, gamepad or touch, in English and German.
 ![License MIT](https://img.shields.io/badge/code-MIT-3c527a?style=flat-square)
 ![Map data ODbL](https://img.shields.io/badge/map-%C2%A9%20OSM%20(ODbL)-7ebc6f?style=flat-square)
 
+### [▶ Play now in your browser](https://damiendrash.github.io/berlin-syndikat/) · [Contribute](#contribute--a-community-project)
+
 <img src="docs/screenshots/strasse.jpg" alt="Street mode on Sonnenallee: wooden sign with cash, clock, job note, minimap and weapon bar" width="100%">
 
 </div>
+
+> [!TIP]
+> **This is a community project – contributions are explicitly welcome!**
+> New missions, easter eggs, features, turfs, balancing, translations, bug hunting: every contribution counts,
+> small ones too. See [Contribute](#contribute--a-community-project) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
@@ -32,6 +39,7 @@ with keyboard and mouse, gamepad or touch, in English and German.
 
 ## Contents
 
+- [Contribute – a community project](#contribute--a-community-project)
 - [The game](#the-game)
 - [Screenshots](#screenshots)
 - [Playing](#playing)
@@ -43,6 +51,27 @@ with keyboard and mouse, gamepad or touch, in English and German.
 - [Publishing on GitHub Pages](#publishing-on-github-pages)
 - [Privacy and error reports](#privacy-and-error-reports)
 - [Licenses and sources](#licenses-and-sources)
+
+## Contribute – a community project
+
+Berlin Syndikat doesn't belong to one person – it is meant to **grow with everyone who wants to join in**.
+Every contribution is welcome, especially:
+
+| | |
+|---|---|
+| 🎯 **Missions and jobs** | new jobs for contacts and people on the street – heists, drives, chases, betrayal |
+| 🥚 **Easter eggs** | Berlin quirks, hidden places, rare encounters, little secrets |
+| ✨ **Features** | new mechanics, vehicles, weapons, buildings, mini-games, accessibility |
+| 🗺️ **Turfs and districts** | more Berlin: new turfs, places, events |
+| ⚖️ **Balancing** | economy, police, rivals – measurable with the balance simulation |
+| 🌍 **Languages** | improve translations or add new languages |
+| 🐞 **Bugs** | report them (in game: Menu → Error reports) or fix them |
+
+**How:** suggest an idea as an [issue](https://github.com/DamienDrash/berlin-syndikat/issues/new/choose)
+(templates for mission, easter egg, feature and bug) or send a pull request right away.
+Where things live, how a mission is built and the rules for easter eggs are in
+[CONTRIBUTING.md](CONTRIBUTING.md). Starter tasks are labelled **good first issue**.
+Questions and ideas without code are welcome too.
 
 ## The game
 
@@ -76,7 +105,7 @@ Screenshots show the German interface; the game switches to English automaticall
 
 ## Playing
 
-**In the browser:** on GitHub Pages once published (see below). Requirements:
+**In the browser:** [https://damiendrash.github.io/berlin-syndikat/](https://damiendrash.github.io/berlin-syndikat/) – no install, no account. Requirements:
 
 - a current Chrome, Edge, Firefox or Safari with **WebGL 2** and hardware acceleration enabled
 - keyboard and mouse, gamepad (Xbox/PlayStation layout) or touch on phone and tablet (landscape); on desktop 1280 × 720 or more is recommended
