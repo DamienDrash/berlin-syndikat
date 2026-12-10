@@ -2,7 +2,7 @@ import { DISTRICTS } from './data/gameCatalog.js';
 import { BerlinWorld } from './engine/berlinWorld.js';
 import { GameEngine } from './engine/gameState.js';
 import { UIController } from './ui/uiController.js';
-import { sfx } from './engine/sound.js';
+import { sfx, RADIO } from './engine/sound.js';
 import { settings } from './engine/settings.js';
 import { ErrorReporter } from './engine/errorReport.js';
 import { Shell } from './ui/shell.js';
@@ -174,6 +174,14 @@ export function startGame() {
   ui.tutorial = tutorial;
   world.cb.onPause = () => { if (ui.journalOpen) ui.closeJournal(); else shell.togglePause(); };
   world.cb.onJournal = () => { if (shell.inGame && !shell.view) ui.toggleJournal(); };
+  world.cb.onDriveView = (view) => ui.setDriveView(view);
+  // Radio: G schaltet weiter; der Sender bleibt gespeichert
+  world.cb.onRadio = () => {
+    const next = ((settings.values.radio || 1) % (RADIO.length - 1)) + 1;
+    settings.set('radio', next);
+    sfx.setStation(next);
+    ui.showRadio(RADIO[next].name);
+  };
   world.inputBlocked = () => shell.blocksGame || ui.journalOpen || engine.isJailed();
   world.renderer.domElement.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
@@ -238,6 +246,7 @@ export function startGame() {
   let lastFrame = performance.now();
   let ambushT = 30;
   let frameErrors = 0;
+  let lastInCar = false;
 
   // Ton startet erst nach der ersten Eingabe (Browser-Regel)
   const startAudio = () => {
@@ -288,7 +297,16 @@ export function startGame() {
       }
     }
 
+    // Radio an, sobald man im Fahrzeug sitzt; zu Fuß läuft wieder die Spielmusik
+    const inCar = !!world.player.inVehicle;
+    if (inCar !== lastInCar) {
+      lastInCar = inCar;
+      const st = inCar ? (settings.values.radio || 1) : 0;
+      sfx.setStation(st);
+      if (inCar) ui.showRadio(RADIO[st].name);
+    }
     world.render(engine.getWantedStars());
+    ui.updateCockpit(dt);
     ui.updateFloatingLabels();
     ui.updateFrameHud(dt);
     ui.renderMinimap();

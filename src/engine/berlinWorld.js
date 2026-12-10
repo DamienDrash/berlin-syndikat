@@ -24,11 +24,13 @@ import { MissionRunner } from './missions.js';
 import { StreetLife } from './streetLife.js';
 import { StreetPlayer } from './streetPlayer.js';
 import { settings } from './settings.js';
+import { DriveCams, DRIVE_VIEWS, VIEW_NAMES } from './driveViews.js';
 
 // Maßstab: 1 Einheit = 1 Meter. Karte: echte OpenStreetMap-Daten (Straßen, Gebäude, Gewässer, Bezirke).
 const FRUSTUM = 110;            // sichtbare Höhe in Metern bei zoom = 1
 const STREET_ZOOM = 2.0;           // ~55 m Bildhöhe im Straßenmodus (nah dran, Figuren gut sichtbar)
 const STREET_PITCH = 0.72;          // Schrägsicht auf der Straße (~41°)
+const CHASE_PITCH = 0.6;            // Verfolgerkamera: flacher, Blick nach vorn
 const CITY_PITCH = 1.38;            // Stadtplan: fast senkrecht (~79°), Nord-Süd kaum gestaucht
 const MIN_ZOOM = FRUSTUM / 60000;
 const MAX_ZOOM = FRUSTUM / 30;
@@ -298,7 +300,10 @@ export class BerlinWorld {
         uDepthRange: { value: 4999 },
         uEdge: { value: 1.0 },
         uOutline: { value: 1.0 },
-        uNight: { value: 0 }
+        uNight: { value: 0 },
+        uPersp: { value: 0 },
+        uNear: { value: 0.25 },
+        uFar: { value: 900 }
       },
       vertexShader: `
         varying vec2 vUv;
@@ -315,6 +320,9 @@ export class BerlinWorld {
         uniform float uEdge;
         uniform float uOutline;
         uniform float uNight;
+        uniform float uPersp;
+        uniform float uNear;
+        uniform float uFar;
         varying vec2 vUv;
 
         vec3 acesToneMap(vec3 x) {
@@ -326,7 +334,13 @@ export class BerlinWorld {
           return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
         }
         // Orthografische Kamera: Tiefe ist linear, in Meter umrechnen
-        float depthM(vec2 uv) { return texture2D(tDepth, uv).x * uDepthRange; }
+        // Perspektive (Cockpit): Tiefe ist nicht linear und wird umgerechnet
+        float depthM(vec2 uv) {
+          float z = texture2D(tDepth, uv).x;
+          if (uPersp < 0.5) return z * uDepthRange;
+          float ndc = z * 2.0 - 1.0;
+          return 2.0 * uNear * uFar / (uFar + uNear - ndc * (uFar - uNear));
+        }
 
         void main() {
           vec3 base = texture2D(tDiffuse, vUv).rgb;
@@ -352,7 +366,8 @@ export class BerlinWorld {
           float d = depthM(vUv);
           float dn = min(min(depthM(vUv + vec2(uTexelSize.x, 0.0)), depthM(vUv - vec2(uTexelSize.x, 0.0))),
                          min(depthM(vUv + vec2(0.0, uTexelSize.y)), depthM(vUv - vec2(0.0, uTexelSize.y))));
-          float edge = step(uEdge, d - dn) * uOutline;
+          float thr = uPersp > 0.5 ? max(0.35, d * 0.06) : uEdge;
+          float edge = step(thr, d - dn) * uOutline * (uPersp > 0.5 ? 1.0 - smoothstep(250.0, 600.0, d) : 1.0);
           srgb = mix(srgb, vec3(0.20, 0.13, 0.09), edge * 0.62);
 
           gl_FragColor = vec4(clamp(srgb, 0.0, 1.0), 1.0);
@@ -451,6 +466,9 @@ export class BerlinWorld {
       1,
       5000
     );
+    this.drive = new DriveCams();
+    this.driveView = DRIVE_VIEWS.includes(settings.values.driveView) ? settings.values.driveView : 'verfolger';
+    this._view = 'fuss';
     this.camera.zoom = this.zoom;
     this.camera.updateProjectionMatrix();
     this._updateCameraPosition();
@@ -532,6 +550,7 @@ export class BerlinWorld {
         const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat);
         line.renderOrder = 5;
         this.scene.add(line);
+        (this.districtLineObjs || (this.districtLineObjs = [])).push(line);
       });
       this.districtBorders.set(d.id, lineMat);
     });
@@ -805,6 +824,36 @@ export class BerlinWorld {
     });
   }
 
+  // Fahransicht wechseln (Taste V); gilt für alle Fahrzeuge und wird gespeichert
+  cycleDriveView() {
+    const i = DRIVE_VIEWS.indexOf(this.driveView);
+    this.driveView = DRIVE_VIEWS[(i + 1) % DRIVE_VIEWS.length];
+    settings.set('driveView', this.driveView);
+    return VIEW_NAMES[this.driveView];
+  }
+
+  get cockpitActive() {
+    return this.mode === 'street' && !!this.player.inVehicle && this.driveView === 'cockpit' && !(this.player.anim && this.player.anim.kind === 'enter');
+  }
+
+  // Kamera beim Wechsel zwischen zu Fuß und den Fahransichten umstellen
+  _applyView(view) {
+    const prev = this._view;
+    this._view = view;
+    const norm = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    if (prev === 'fuss' || prev === 'oben') this._footYaw = this.camDesiredYaw;
+    if (view === 'fuss' || view === 'oben') {
+      // zurück zur genordeten Schrägsicht
+      this.camYaw = norm(this.camYaw);
+      this.camDesiredYaw = this._footYaw !== undefined ? this._footYaw : 0;
+      this.camDesiredPitch = STREET_PITCH;
+      this.desiredZoom = view === 'oben' ? STREET_ZOOM * 0.7 : STREET_ZOOM;
+    } else if (view === 'verfolger') {
+      this.camDesiredPitch = CHASE_PITCH;
+    }
+    if (this.cb.onDriveView) this.cb.onDriveView(view);
+  }
+
   shake(strength = 0.5) {
     if (settings.values.camShake === false || settings.values.reduceMotion) return;
     this.shakeAmp = Math.max(this.shakeT > 0 ? this.shakeAmp : 0, strength);
@@ -968,12 +1017,21 @@ export class BerlinWorld {
       const acts = settings.actionsFor(k);
       if (!acts.length) return;
       if (k === ' ' || k === 'tab' || k.startsWith('arrow')) e.preventDefault();
-      if (e.repeat && !['up', 'down', 'left', 'right', 'sprint'].some((a) => acts.includes(a))) return;
+      if (e.repeat && !['up', 'down', 'left', 'right', 'sprint', 'handbrake'].some((a) => acts.includes(a))) return;
       let handled = false;
       if (acts.includes('interact') && this.mode === 'street' && this.streetLife.interact()) handled = true;
       if (!handled && acts.includes('vehicle') && this.mode === 'street') {
         const msg = this.missions.vehicleAction();
         if (msg && this.cb.onPlayerToast) this.cb.onPlayerToast(msg);
+        handled = true;
+      }
+      if (!handled && acts.includes('view') && this.mode === 'street' && this.player.inVehicle) {
+        const name = this.cycleDriveView();
+        if (this.cb.onPlayerToast) this.cb.onPlayerToast(`Ansicht: ${name}`);
+        handled = true;
+      }
+      if (!handled && acts.includes('radio') && this.mode === 'street' && this.player.inVehicle) {
+        if (this.cb.onRadio) this.cb.onRadio();
         handled = true;
       }
       if (!handled && acts.includes('reload') && this.mode === 'street') { this.missions.reload(); handled = true; }
@@ -986,7 +1044,7 @@ export class BerlinWorld {
       if (!handled && acts.includes('mode')) { if (this.cb.onToggleMode) this.cb.onToggleMode(); handled = true; }
       if (!handled && acts.includes('rotLeft')) { this.rotateCamera(-1); handled = true; }
       if (!handled && acts.includes('rotRight')) { this.rotateCamera(1); handled = true; }
-      ['up', 'down', 'left', 'right', 'sprint'].forEach((a) => { if (acts.includes(a)) this.keys.add(a); });
+      ['up', 'down', 'left', 'right', 'sprint', 'handbrake'].forEach((a) => { if (acts.includes(a)) this.keys.add(a); });
     });
     window.addEventListener('keyup', (e) => {
       settings.actionsFor(e.key.toLowerCase()).forEach((a) => this.keys.delete(a));
@@ -1055,9 +1113,28 @@ export class BerlinWorld {
       if (this.cb.onPlayerMove) this.cb.onPlayerMove(this.getPlayerLocationInfo());
     }
 
+    if (this.mode !== 'street' && this._view !== 'fuss') this._view = 'fuss';
     if (this.mode === 'street') {
       const moved = this.player.update(dt, t, this.keys, this.camYaw, (x, z) => this._canStandAt(x, z), BERLIN_BOUNDS);
-      this.camDesiredTarget.set(this.player.pos.x, 0, this.player.pos.z);
+      const pl = this.player;
+      const view = pl.inVehicle ? this.driveView : 'fuss';
+      if (view !== this._view) this._applyView(view);
+      this.camDesiredTarget.set(pl.pos.x, 0, pl.pos.z);
+      if (view === 'verfolger' || view === 'cockpit') {
+        // hinter dem Fahrzeug, Blick voraus; bei Tempo weiter herausgezoomt
+        const fx = Math.sin(pl.heading), fz = Math.cos(pl.heading);
+        const ahead = Math.min(26, Math.max(0, pl.fwdSpeed) * 0.75);
+        this.camDesiredTarget.set(pl.pos.x + fx * ahead, 0, pl.pos.z + fz * ahead);
+        let want = pl.heading + Math.PI;
+        while (want - this.camYaw > Math.PI) want -= Math.PI * 2;
+        while (want - this.camYaw < -Math.PI) want += Math.PI * 2;
+        this.camDesiredYaw = want;
+        this.desiredZoom = STREET_ZOOM * (1 - 0.48 * Math.min(1, pl.speed / 32));
+      } else if (view === 'oben') {
+        const fx = Math.sin(pl.heading), fz = Math.cos(pl.heading);
+        const ahead = Math.min(20, Math.max(0, pl.fwdSpeed) * 0.6);
+        this.camDesiredTarget.set(pl.pos.x + fx * ahead, 0, pl.pos.z + fz * ahead);
+      }
       if (moved && this.cb.onPlayerMove) {
         this._locTimer = (this._locTimer || 0) + dt;
         if (this._locTimer > 0.25) {
@@ -1097,7 +1174,7 @@ export class BerlinWorld {
     this.camDesiredTarget.z = Math.max(B.minZ - 2000, Math.min(B.maxZ + 2000, this.camDesiredTarget.z));
 
     this.camTarget.lerp(this.camDesiredTarget, this.mode === 'street' ? 0.2 : 0.14);
-    this.camYaw += (this.camDesiredYaw - this.camYaw) * 0.14;
+    this.camYaw += (this.camDesiredYaw - this.camYaw) * (this._view === 'verfolger' ? 0.08 : 0.14);
     this.camPitch += (this.camDesiredPitch - this.camPitch) * 0.12;
     // Zoom logarithmisch interpolieren (große Spanne von Straße bis Stadt)
     this.zoom = Math.exp(Math.log(this.zoom) + (Math.log(this.desiredZoom) - Math.log(this.zoom)) * 0.14);
@@ -1112,7 +1189,8 @@ export class BerlinWorld {
     if (this._streamTimer <= 0) {
       this._streamTimer = 0.25;
       const rf = this.tileRadiusFactor || 1;
-      const radius = E < TILE_STREAM_EXTENT ? Math.min(2400 * rf, (E * 0.95 + 200) * rf) : 0;
+      let radius = E < TILE_STREAM_EXTENT ? Math.min(2400 * rf, (E * 0.95 + 200) * rf) : 0;
+      if (this.cockpitActive) radius = Math.max(radius, 650);
       this.tiles.update(this.camTarget.x, this.camTarget.z, radius);
       this.tiles.setVisible(E < TILE_STREAM_EXTENT * 1.2);
     }
@@ -1136,7 +1214,8 @@ export class BerlinWorld {
     });
 
     const cu = this.cutUniforms;
-    cu.uCutOn.value = this.mode === 'street' && E < 600 ? 1 : 0;
+    const cockpit = this.cockpitActive;
+    cu.uCutOn.value = this.mode === 'street' && E < 600 && !cockpit ? 1 : 0;
     cu.uCutPos.value.set(this.player.pos.x, 1.0, this.player.pos.z);
     this.camera.getWorldDirection(cu.uCutDir.value).negate();
 
@@ -1147,9 +1226,34 @@ export class BerlinWorld {
     pu.uEdge.value = Math.max(0.9, (E / (this.renderH || 300)) * 3.2);
     pu.uOutline.value = settings.values.outlines === false ? 0 : (this.mode === 'city' ? 0.5 : 1);
     pu.uNight.value = this.nightUniform ? this.nightUniform.value : 0;
+    let cam = this.camera;
+    const pl = this.player;
+    if (cockpit) {
+      const w = this.container.clientWidth || window.innerWidth;
+      const h = this.container.clientHeight || window.innerHeight;
+      this.drive.update(pl, w, h, Math.max(0.001, dt));
+      cam = this.drive.cam;
+      pu.uPersp.value = 1;
+      pu.uNear.value = cam.near;
+      pu.uFar.value = cam.far;
+      // Sichtweite in der Ich-Perspektive: Nebel verdeckt das Ende der geladenen Kacheln
+      if (this.scene.fog) { this.scene.fog.near = 140; this.scene.fog.far = 620; }
+      if (pl.vehicleMesh) pl.vehicleMesh.visible = false;
+      pl.charModel.visible = false;
+      pl.ring.visible = false;
+      // Bezirksgrenzen liegen über allem (ohne Tiefentest) und wären auf Augenhöhe ein Strich am Horizont
+      (this.districtLineObjs || []).forEach((l) => { l.visible = false; });
+    } else pu.uPersp.value = 0;
     this.renderer.setRenderTarget(this.hdrTarget);
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, cam);
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.postScene, this.postCamera);
+    if (cockpit) {
+      this.drive.renderMirrors(this.renderer, this.scene);
+      if (pl.vehicleMesh) pl.vehicleMesh.visible = true;
+      pl.charModel.visible = pl.inVehicle === 'bike';
+      pl.ring.visible = true;
+      (this.districtLineObjs || []).forEach((l) => { l.visible = true; });
+    }
   }
 }

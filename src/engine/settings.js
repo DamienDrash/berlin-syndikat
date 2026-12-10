@@ -11,6 +11,9 @@ export const ACTIONS = [
   { id: 'attack', label: 'Angriff (Autoziel)' },
   { id: 'interact', label: 'Ansprechen / Hehler' },
   { id: 'vehicle', label: 'Fahrzeug knacken / aussteigen' },
+  { id: 'handbrake', label: 'Handbremse (im Fahrzeug)' },
+  { id: 'view', label: 'Fahransicht wechseln (Verfolger / Cockpit / Draufsicht)' },
+  { id: 'radio', label: 'Radiosender wechseln' },
   { id: 'reload', label: 'Nachladen' },
   { id: 'cancel', label: 'Auftrag abbrechen' },
   { id: 'rotLeft', label: 'Kamera links drehen' },
@@ -29,6 +32,9 @@ export const DEFAULT_KEYS = {
   attack: [' '],
   interact: ['e'],
   vehicle: ['f'],
+  handbrake: [' '],
+  view: ['v'],
+  radio: ['g'],
   reload: ['r'],
   cancel: ['x'],
   rotLeft: ['q'],
@@ -58,6 +64,8 @@ export const DEFAULTS = {
   colorblind: 'aus',          // aus | protan | deutan | tritan
   reduceMotion: false,
   crt: true,              // Vignette am Bildrand
+  driveView: 'verfolger', // verfolger | cockpit | oben
+  radio: 1,               // zuletzt gehörter Sender
   pixelSize: 2,           // Größe eines Grafikpixels (1 = aus)
   outlines: true,         // Konturen um Häuser und Figuren
   showFps: false,

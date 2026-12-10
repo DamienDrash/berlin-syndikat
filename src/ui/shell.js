@@ -26,6 +26,7 @@ export class Shell {
       this._applyDisplay();
       if (k === 'quality' || k === '*') this.world.applyQuality();
       if (k === 'pixelSize') this.world._resize();
+      if (k === 'driveView' && this.world.driveView !== settings.values.driveView) this.world.driveView = settings.values.driveView;
     });
     window.addEventListener('keydown', (e) => this._onKey(e), true);
   }
@@ -276,7 +277,11 @@ export class Shell {
       body = `${range('volMaster', 'Gesamt')}${range('volSfx', 'Effekte')}${range('volMusic', 'Musik')}${range('volAmbient', 'Stadtgeräusche')}
         ${check('muteInBackground', 'Stumm, wenn das Fenster im Hintergrund ist')}`;
     } else if (tab === 'steuerung') {
-      body = `<p class="dim">Klicke auf eine Taste und drücke die neue Belegung (ESC bricht ab). Zusätzlich: Linksklick = Angriff auf Mausziel, 1–9 = Waffe, Mausrad = Zoom.</p>
+      body = `<label class="set-row"><span>Fahransicht<small>Im Fahrzeug jederzeit mit V umschalten. Fahren: W Gas, S Bremse/Rückwärts, A/D lenken, Leertaste Handbremse.</small></span>
+        <select data-set="driveView">
+          ${[['verfolger', 'Verfolger (hinter dem Fahrzeug)'], ['cockpit', 'Cockpit mit Spiegeln und Navi'], ['oben', 'Draufsicht (genordet)']].map(([id, l]) => `<option value="${id}" ${v.driveView === id ? 'selected' : ''}>${l}</option>`).join('')}
+        </select></label>
+        <p class="dim">Klicke auf eine Taste und drücke die neue Belegung (ESC bricht ab). Zusätzlich: Linksklick = Angriff auf Mausziel, 1–9 = Waffe, Mausrad = Zoom.</p>
         <div class="keymap">${ACTIONS.map((a) => {
           const ks = v.keys[a.id] || [];
           const btn = (slot) => {

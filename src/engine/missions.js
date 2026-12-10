@@ -623,6 +623,7 @@ export class MissionRunner {
           const bx = p.x - v.mesh.position.x, bz = p.z - v.mesh.position.z;
           const bl = Math.hypot(bx, bz) || 1;
           pl.teleport(p.x + (bx / bl) * 1.2, p.z + (bz / bl) * 1.2);
+          pl.bounce(0.35);
           if (pl.damageVehicle(dmg * (v.type === 'bus' || v.type === 'tram' ? 1.4 : 0.8))) { this._destroyPlayerVehicle(); return; }
           if (!car) this._hurtPlayer(dmg * 0.6);
           if (this.cb.addWanted) this.cb.addWanted(0.08);

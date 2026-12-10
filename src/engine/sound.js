@@ -272,9 +272,11 @@ class PixelSound {
     const tick = () => {
       if (!this.music) return;
       const m = this.music;
-      const s16 = 60 / (84 + m.intensity * 18) / 4;
+      const st = this.station ? RADIO[this.station] : null;
+      const s16 = 60 / (st ? st.bpm : 84 + m.intensity * 18) / 4;
       while (m.next < ctx.currentTime + 0.25) {
-        this._musicStep(m.step, m.next, s16, m.intensity);
+        if (!st) this._musicStep(m.step, m.next, s16, m.intensity);
+        else if (st.style !== 'off') this._radioStep(st, m.step, m.next, s16);
         m.next += s16;
         m.step = (m.step + 1) % 64;
       }
@@ -297,6 +299,49 @@ class PixelSound {
     if (intensity > 0.2 && s % 4 === 2) this._tone(NOTE(prog[(s >> 2) % 3] + 24), s16 * 1.5, 'square', 0.01 + intensity * 0.012, delay, 'music');
   }
 
+  // Radio im Fahrzeug: 0 = Spielmusik (zu Fuß), sonst Sender aus RADIO
+  setStation(i) {
+    this.station = i;
+    if (i && this.ctx) this._noise(0.25, 0.03, 3000, 0, 'music', 'bandpass'); // Rauschen beim Umschalten
+  }
+
+  _radioStep(st, step, at, s16) {
+    const delay = Math.max(0, at - this.ctx.currentTime);
+    const s = step % 16;
+    const bar = Math.floor(step / 16) % st.prog.length;
+    const chord = st.prog[bar];
+    const M = 'music';
+    if (st.style === 'techno') {
+      if (s % 4 === 0) { this._tone(50, 0.16, 'sine', 0.11, delay, M); this._tone(100, 0.03, 'sine', 0.05, delay, M); }
+      if (s % 4 === 2) this._noise(0.05, 0.03, 9000, delay, M, 'highpass');
+      if (s === 4 || s === 12) this._noise(0.1, 0.035, 1800, delay, M, 'bandpass');
+      const acid = [0, 0, 12, 0, 3, 0, 7, 10][s % 8];
+      this._tone(NOTE(chord[0] - 12 + acid), s16 * 0.8, 'sawtooth', 0.025, delay, M);
+      if (s === 0 && bar % 2 === 0) chord.forEach((n) => this._tone(NOTE(n + 12), s16 * 6, 'square', 0.006, delay, M));
+    } else if (st.style === 'swing') {
+      // swingender Walking Bass, Besen, Akkorde auf 2 und 4
+      const sw = s % 2 === 1 ? s16 * 0.35 : 0;
+      if (s % 4 === 0) this._tone(NOTE(chord[(s >> 2) % 3] - 12), s16 * 3, 'triangle', 0.08, delay, M);
+      if (s % 2 === 0 || Math.random() < 0.3) this._noise(0.06, 0.012, 6000, delay + sw, M, 'highpass');
+      if (s === 4 || s === 12) chord.forEach((n) => this._tone(NOTE(n + 12), s16 * 1.5, 'triangle', 0.016, delay, M));
+      if (Math.random() < 0.18) this._tone(NOTE(chord[Math.floor(Math.random() * 3)] + 24), s16 * 1.2, 'sine', 0.02, delay + sw, M);
+    } else if (st.style === 'schlager') {
+      // Umpa-Rhythmus und eine einfache Melodie
+      if (s % 8 === 0) this._tone(NOTE(chord[0] - 12), s16 * 2, 'triangle', 0.09, delay, M);
+      if (s % 8 === 4) chord.forEach((n) => this._tone(NOTE(n), s16 * 2, 'square', 0.01, delay, M));
+      if (s % 4 === 0) this._noise(0.05, 0.02, 3000, delay, M, 'bandpass');
+      const mel = [0, 2, 1, 2, 0, 1, 2, 1][(step >> 1) % 8];
+      if (s % 2 === 0) this._tone(NOTE(chord[mel] + 12), s16 * 1.6, 'square', 0.014, delay, M);
+    } else if (st.style === 'scanner') {
+      // Funkverkehr: Rauschfetzen und Piepser
+      if (s === 0 && Math.random() < 0.5) this._noise(0.4 + Math.random(), 0.02, 1600, delay, M, 'bandpass');
+      if (s === 8 && Math.random() < 0.3) { this._tone(1400, 0.05, 'sine', 0.02, delay, M); this._tone(1400, 0.05, 'sine', 0.02, delay + 0.08, M); }
+    } else {
+      // Kiez-Beat (wie die Spielmusik, etwas lebhafter)
+      this._musicStep(step, at, s16, 0.5);
+    }
+  }
+
   stopLoops() {
     if (this.music) { clearTimeout(this.music.timer); this.music = null; }
     if (this.ambient) { try { this.ambient.src.stop(); } catch { /* schon gestoppt */ } this.ambient = null; }
@@ -304,5 +349,16 @@ class PixelSound {
     if (this.siren) { try { this.siren.o.stop(); this.siren.lfo.stop(); } catch { /* */ } this.siren = null; }
   }
 }
+
+// Ausgedachte Sender (keine echten Namen)
+export const RADIO = [
+  null,
+  { name: 'Kiez Beats 88,4', bpm: 92, style: 'beats', prog: [[45, 48, 52], [41, 45, 48], [43, 47, 50], [40, 43, 47]] },
+  { name: 'Tunnel 101 – Techno', bpm: 128, style: 'techno', prog: [[45, 48, 52], [45, 48, 52], [41, 45, 48], [43, 47, 50]] },
+  { name: 'Spree Swing', bpm: 116, style: 'swing', prog: [[50, 53, 57], [43, 47, 50], [48, 52, 55], [45, 48, 52]] },
+  { name: 'Schlagerwelle Ost', bpm: 124, style: 'schlager', prog: [[48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48]] },
+  { name: 'Funkscanner', bpm: 90, style: 'scanner', prog: [[45, 48, 52]] },
+  { name: 'Radio aus', bpm: 90, style: 'off', prog: [[45, 48, 52]] }
+];
 
 export const sfx = new PixelSound();

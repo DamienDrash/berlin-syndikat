@@ -44,6 +44,7 @@
 - Karte genordet. Impressum (Name, Kontakt über GitHub) und MIT-Lizenz eingetragen.
 - Neugestaltung im Retro-Stil: Holz-/Papier-Oberfläche, Pixel-Icons und Porträts, Akte (J) statt Seitenleisten, Pixelwelt mit Konturen, warme Tageszeiten, nähere Kamera, größere Figuren. Screenshots erneuert.
 - Eigene Figuren im Retro-Stil (großer Kopf, Augen, Wipp-Gang), doppelt so viele Passanten in Sichtweite, Panik bei Schüssen. Passanten und Fahrzeuge nehmen Schaden; Autos rauchen, brennen und explodieren; Unfälle mit dem eigenen Wagen. Ein-/Aussteige-Animationen, ruhigeres Abendlicht.
+- Fahren neu: Fahrphysik (Gas, Bremse/Rückwärts, Lenken relativ zum Fahrzeug, Trägheit, Handbremse/Drift, Rutschen an Wänden), drei Ansichten (Verfolger, Cockpit mit Rück- und Außenspiegeln, Tacho, Gang, Lenkrad, Radio mit 6 Sendern, Navi; Draufsicht), Cockpit-Extras je Fahrzeug (Taxameter, Polizeifunk, Liniendisplay, Drehzahl).
 
 ## WORKER-ENDE
 

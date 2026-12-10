@@ -120,6 +120,39 @@
       </div>
       <div id="hotbar" class="wood-frame" role="toolbar" aria-label="Waffen (Tasten 1–9)"></div>
       <div id="weapon-hud"><span id="wh-name">Fäuste</span><span id="wh-ammo"></span></div>
+      <div id="drive-hud" class="wood-frame" aria-live="off">
+        <div class="dh-speed"><b id="drive-kmh">0</b><span>km/h</span></div>
+        <div class="dh-gear" id="drive-gear">N</div>
+        <div class="dh-radio"><i data-icon="sound" data-size="16"></i><span id="drive-radio">Radio</span></div>
+        <div class="dh-keys"><kbd>V</kbd> Ansicht <kbd>G</kbd> Radio <kbd>␣</kbd> Handbremse</div>
+      </div>
+    </div>
+
+    <!-- COCKPIT: Spiegelrahmen, Säulen und Armaturenbrett (nur in der Ich-Perspektive) -->
+    <div id="cockpit" class="hidden" aria-hidden="true">
+      <div class="pillar left"></div><div class="pillar right"></div><div class="roof"></div>
+      <div class="mirror-frame" data-mirror="rear"></div>
+      <div class="mirror-frame" data-mirror="left"></div>
+      <div class="mirror-frame" data-mirror="right"></div>
+      <div class="dash" id="dash">
+        <div class="dash-gauge">
+          <canvas id="dash-tacho" width="160" height="160"></canvas>
+          <div class="dash-readout"><b id="dash-kmh">0</b><span>km/h</span><em id="dash-gear">N</em></div>
+        </div>
+        <div class="dash-mid">
+          <div class="dash-wheel" id="dash-wheel"><span></span></div>
+          <div class="dash-screen dash-radio"><small>RADIO</small><b id="dash-radio">–</b><span><kbd>G</kbd> Sender</span></div>
+          <div class="dash-screen dash-extra" id="dash-extra"></div>
+          <div class="dash-bars">
+            <div><i data-icon="heart" data-size="14"></i><div class="vbar"><div id="dash-hp"></div></div></div>
+            <div><i data-icon="car" data-size="14"></i><div class="vbar"><div id="dash-veh"></div></div></div>
+          </div>
+        </div>
+        <div class="dash-navi">
+          <canvas id="dash-navi" width="220" height="150"></canvas>
+          <div class="navi-info"><b id="navi-dist">Frei fahren</b><span id="navi-street"></span></div>
+        </div>
+      </div>
     </div>
 
     <!-- Aktionshinweis (Knacken, Ansprechen, Hehler) -->

@@ -455,6 +455,192 @@ export class UIController {
     if (!silent) this.toast(mode === 'street' ? 'Straße: WASD laufen, F Fahrzeug knacken, E ansprechen, Klick angreifen' : 'Stadtübersicht: Kieze anklicken, Reviere verwalten', 'info');
   }
 
+  // ---------------------------------------------------------------- Fahren
+  setDriveView(view) {
+    this.driveView = view;
+    this._driveSig = null; // beim nächsten Bild neu aufbauen
+  }
+
+  showRadio(name) {
+    this.radioName = name;
+    const a = document.getElementById('drive-radio');
+    const b = document.getElementById('dash-radio');
+    if (a) a.textContent = name;
+    if (b) b.textContent = name;
+  }
+
+  _gear(pl) {
+    if (pl.fwdSpeed < -0.3) return 'R';
+    if (pl.speed < 0.3) return 'N';
+    const f = pl.speed / Math.max(1, pl.vehicleSpeed());
+    return String(Math.min(5, 1 + Math.floor(f * 5)));
+  }
+
+  // Jedes Bild: Fahranzeige, Cockpit-Instrumente, Spiegelrahmen, Navi
+  updateCockpit() {
+    const pl = this.world.player;
+    const street = this.world.mode === 'street';
+    const driving = street && !!pl.inVehicle;
+    const cockpit = driving && this.world.cockpitActive;
+    const sig = `${driving}|${cockpit}|${pl.vehicleType}`;
+    const el = this._ck || (this._ck = {
+      root: document.getElementById('cockpit'),
+      kmh: document.getElementById('drive-kmh'), gear: document.getElementById('drive-gear'),
+      dkmh: document.getElementById('dash-kmh'), dgear: document.getElementById('dash-gear'),
+      tacho: document.getElementById('dash-tacho'), wheel: document.getElementById('dash-wheel'),
+      navi: document.getElementById('dash-navi'), dist: document.getElementById('navi-dist'), street: document.getElementById('navi-street'),
+      extra: document.getElementById('dash-extra'), hp: document.getElementById('dash-hp'), veh: document.getElementById('dash-veh'),
+      mirrors: [...document.querySelectorAll('#cockpit .mirror-frame')]
+    });
+    if (sig !== this._driveSig) {
+      this._driveSig = sig;
+      document.body.classList.toggle('driving', driving && !cockpit);
+      document.body.classList.toggle('drive-cockpit', cockpit);
+      el.root.classList.toggle('hidden', !cockpit);
+      el.root.className = el.root.className.replace(/\bv-\w+/g, '').trim();
+      if (cockpit) {
+        const type = pl.vehicleType || 'sedan';
+        el.root.classList.add(`v-${type}`);
+        const two = pl.inVehicle === 'bike';
+        el.root.classList.toggle('no-mirrors', two || type === 'tram');
+        el.root.classList.toggle('no-cabin', two);
+        this._tachoMax = Math.ceil((pl.vehicleSpeed() * 1.2 * 3.6 * 1.25) / 20) * 20;
+        this._fare = 3.9;
+        hydrateIcons(el.root);
+      }
+      if (driving && this.radioName) this.showRadio(this.radioName);
+    }
+    if (!driving) return;
+    const kmh = Math.round(pl.speed * 3.6);
+    const gear = this._gear(pl);
+    if (!cockpit) {
+      if (el.kmh.textContent !== String(kmh)) el.kmh.textContent = kmh;
+      if (el.gear.textContent !== gear) { el.gear.textContent = gear; el.gear.classList.toggle('rev', gear === 'R'); }
+      return;
+    }
+    if (el.dkmh.textContent !== String(kmh)) el.dkmh.textContent = kmh;
+    if (el.dgear.textContent !== gear) { el.dgear.textContent = gear; el.dgear.classList.toggle('rev', gear === 'R'); }
+    el.wheel.style.transform = `rotate(${(pl.steer * (pl.inVehicle === 'bike' ? 18 : 110)).toFixed(1)}deg)`;
+    const ms = this.world.missions;
+    el.hp.style.width = `${Math.max(0, Math.round((ms.health / (ms.maxHp || 100)) * 100))}%`;
+    const vp = pl.vehicleMaxHp ? Math.max(0, Math.round((pl.vehicleHp / pl.vehicleMaxHp) * 100)) : 0;
+    el.veh.style.width = `${vp}%`;
+    el.veh.classList.toggle('low', vp < 25);
+
+    // Spiegelrahmen an die gezeichneten Spiegel legen
+    const L = this.world.drive.layout;
+    if (L) el.mirrors.forEach((m) => {
+      const r = L[m.dataset.mirror];
+      const pad = 5;
+      m.style.cssText = `left:${r.x - pad}px;top:${r.y - pad}px;width:${r.w}px;height:${r.h}px`;
+    });
+
+    this._drawTacho(el.tacho, pl.speed * 3.6, this._tachoMax || 160);
+    this._dashT = (this._dashT || 0) - 1;
+    if (this._dashT <= 0) {
+      this._dashT = 6; // Navi und Extras etwa 10× pro Sekunde
+      this._drawNavi(el, pl);
+      this._dashExtra(el.extra, pl);
+    }
+  }
+
+  _drawTacho(cv, kmh, max) {
+    const ctx = cv.getContext('2d');
+    const W = cv.width, c = W / 2;
+    ctx.clearRect(0, 0, W, W);
+    const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#14110f';
+    ctx.beginPath(); ctx.arc(c, c, c - 10, a0, a1); ctx.stroke();
+    const trim = getComputedStyle(cv.closest('#cockpit')).getPropertyValue('--trim').trim() || '#e0913a';
+    const f = Math.min(1, kmh / max);
+    ctx.strokeStyle = trim;
+    ctx.beginPath(); ctx.arc(c, c, c - 10, a0, a0 + (a1 - a0) * f); ctx.stroke();
+    ctx.fillStyle = '#f4ead4';
+    ctx.font = '11px "Jersey 10", monospace';
+    ctx.textAlign = 'center';
+    for (let v = 0; v <= max; v += 20) {
+      const a = a0 + (a1 - a0) * (v / max);
+      const x1 = c + Math.cos(a) * (c - 22), y1 = c + Math.sin(a) * (c - 22);
+      ctx.fillRect(Math.round(x1) - 1, Math.round(y1) - 1, 3, 3);
+      if (v % 40 === 0) ctx.fillText(String(v), c + Math.cos(a) * (c - 36), c + Math.sin(a) * (c - 36) + 4);
+    }
+    const a = a0 + (a1 - a0) * f;
+    ctx.strokeStyle = '#ff5a3a';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(c, c); ctx.lineTo(c + Math.cos(a) * (c - 24), c + Math.sin(a) * (c - 24)); ctx.stroke();
+    ctx.fillStyle = '#14110f';
+    ctx.beginPath(); ctx.arc(c, c, 9, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Navi: Minikarte in Fahrtrichtung gedreht, Pfeil und Entfernung zum Ziel
+  _drawNavi(el, pl) {
+    const cv = el.navi;
+    const ctx = cv.getContext('2d');
+    const W = cv.width, H = cv.height;
+    ctx.fillStyle = '#10202a';
+    ctx.fillRect(0, 0, W, H);
+    const mm = this.elMinimap;
+    if (mm) {
+      ctx.save();
+      ctx.translate(W / 2, H * 0.62);
+      ctx.rotate(Math.PI + pl.heading); // Fahrtrichtung zeigt nach oben
+      const sc = 1.7;
+      ctx.drawImage(mm, -mm.width * sc / 2, -mm.height * sc / 2, mm.width * sc, mm.height * sc);
+      ctx.restore();
+    }
+    // eigenes Fahrzeug als Pfeil
+    ctx.fillStyle = '#f6c945';
+    ctx.strokeStyle = '#3a2614';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, H * 0.62 - 9); ctx.lineTo(W / 2 + 7, H * 0.62 + 7); ctx.lineTo(W / 2, H * 0.62 + 3); ctx.lineTo(W / 2 - 7, H * 0.62 + 7);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    const ms = this.world.missions;
+    const tg = ms.active && ms.active.target;
+    let txt = 'Frei fahren';
+    if (tg) {
+      const dx = tg.x - pl.pos.x, dz = tg.z - pl.pos.z;
+      const d = Math.hypot(dx, dz);
+      txt = d > 1000 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(d / 10) * 10} m`;
+      // Richtung relativ zur Fahrtrichtung, Pfeil am oberen Rand
+      const rel = Math.atan2(dx, dz) - pl.heading;
+      ctx.save();
+      ctx.translate(W / 2, 22);
+      ctx.rotate(-rel);
+      ctx.fillStyle = '#9ff0c8';
+      ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(10, 6); ctx.lineTo(0, 1); ctx.lineTo(-10, 6); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    if (el.dist.textContent !== txt) el.dist.textContent = txt;
+    const street = this.elStreetBanner ? this.elStreetBanner.textContent.split(' · ')[0] : '';
+    if (el.street.textContent !== street) el.street.textContent = street;
+  }
+
+  // Zusatzanzeige je Fahrzeug: Taxameter, Funk, Liniendisplay, Ladung
+  _dashExtra(box, pl) {
+    const t = pl.vehicleType;
+    let html = '';
+    if (t === 'taxi') {
+      this._fare = (this._fare || 3.9) + pl.speed * 0.1 * 0.0023 * 6;
+      html = `<small>TAXAMETER</small><b>${this._fare.toFixed(2).replace('.', ',')} €</b><span>Tarif 1</span>`;
+    } else if (t === 'police') {
+      const on = Math.floor(performance.now() / 300) % 2 === 0;
+      const msgs = ['Streife 12, bitte melden', 'Lage ruhig', 'Fahndung läuft', 'Kontrolle Hermannplatz'];
+      const m = msgs[Math.floor(performance.now() / 6000) % msgs.length];
+      html = `<small><i class="police-light ${on ? 'on' : ''}"></i>FUNK</small><b>${m}</b><span>Kanal 4</span>`;
+    } else if (t === 'bus') {
+      const street = this.elStreetBanner ? this.elStreetBanner.textContent.split(' · ')[0] : '';
+      html = `<small>LINIE 141</small><b>Nächster Halt</b><span>${street}</span>`;
+    } else if (t === 'van') {
+      html = '<small>LADERAUM</small><b>leer</b><span>max. 1,2 t</span>';
+    } else if (t === 'sports') {
+      const rpm = Math.round(1000 + (pl.speed / Math.max(1, pl.vehicleSpeed())) * 6500);
+      html = `<small>DREHZAHL</small><b>${rpm} U/min</b><span>${pl.drift > 2 ? 'DRIFT!' : 'Sport'}</span>`;
+    }
+    if (box.innerHTML !== html) box.innerHTML = html;
+  }
+
   selectKiez(id, openTab = false) {
     sfx.click();
     this.engine.selectKiez(id);

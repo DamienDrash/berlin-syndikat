@@ -736,3 +736,81 @@ body.cb-tritan { --brick: #a8420f; --brick-2: #d55e00; --leaf: #007a5a; --leaf-2
   .tab-content { column-count: 1; }
   .tutorial-card { width: calc(100vw - 40px); }
 }
+
+/* ================================================================== FAHREN */
+/* Kompakte Fahranzeige (Verfolger und Draufsicht) ersetzt beim Fahren die Waffenleiste */
+#drive-hud { display: none; grid-column: 1 / span 2; grid-row: 2; align-items: center; gap: 14px; padding: 6px 14px; color: var(--wood-text); }
+body.driving #hotbar, body.driving #weapon-hud { display: none; }
+body.driving #drive-hud { display: flex; }
+.dh-speed { display: flex; align-items: baseline; gap: 4px; min-width: 92px; }
+.dh-speed b { font-family: var(--font-num); font-size: 38px; line-height: 0.8; color: var(--gold); }
+.dh-speed span { font-size: 12px; opacity: 0.85; }
+.dh-gear { font-family: var(--font-num); font-size: 28px; line-height: 0.9; width: 30px; height: 30px; display: grid; place-items: center;
+  background: var(--wood-0); border-radius: 4px; color: var(--paper); }
+.dh-gear.rev { color: #ff8a6e; }
+.dh-radio { display: flex; align-items: center; gap: 6px; font-size: 13px; max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dh-keys { font-size: 11px; opacity: 0.85; white-space: nowrap; }
+.dh-keys kbd, .dash kbd { font-family: var(--font-ui); font-size: 10px; padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; margin: 0 2px 0 6px; }
+
+/* Cockpit (Ich-Perspektive) */
+#cockpit { position: absolute; inset: 0; z-index: 9; pointer-events: none; --dash-h: clamp(150px, 24vh, 210px);
+  --trim: #e0913a; --dash-a: #2b2622; --dash-b: #1c1916; --screen: #10202a; --screen-ink: #9ff0c8; }
+body.drive-cockpit #street-radar-wrap, body.drive-cockpit #hotbar-wrap { display: none; }
+#cockpit .pillar { position: absolute; top: 0; bottom: var(--dash-h); width: 7vw; background: linear-gradient(90deg, #1c1916, #2b2622); }
+#cockpit .pillar.left { left: 0; clip-path: polygon(0 0, 55% 0, 100% 100%, 0 100%); }
+#cockpit .pillar.right { right: 0; clip-path: polygon(45% 0, 100% 0, 100% 100%, 0 100%); transform: scaleX(1); background: linear-gradient(270deg, #1c1916, #2b2622); }
+#cockpit .roof { position: absolute; left: 0; right: 0; top: 0; height: 3.5vh; background: #24201d; border-bottom: 3px solid #14110f; }
+.mirror-frame { position: absolute; border: 5px solid #14110f; border-radius: 10px; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), inset 0 0 0 2px rgba(255, 255, 255, 0.12); }
+.mirror-frame[data-mirror="rear"] { border-radius: 14px; }
+.mirror-frame[data-mirror="left"], .mirror-frame[data-mirror="right"] { border-radius: 12px 12px 18px 18px; }
+#cockpit.no-mirrors .mirror-frame, #cockpit.no-cabin .pillar, #cockpit.no-cabin .roof { display: none; }
+
+.dash { position: absolute; left: 0; right: 0; bottom: 0; height: var(--dash-h); display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: end;
+  padding: 0 22px 14px; background: linear-gradient(180deg, var(--dash-a), var(--dash-b)); border-top: 4px solid var(--trim);
+  box-shadow: 0 -6px 0 rgba(0, 0, 0, 0.25); color: #f4ead4; clip-path: polygon(0 18%, 18% 0, 82% 0, 100% 18%, 100% 100%, 0 100%); }
+.dash-gauge { position: relative; width: 160px; height: 160px; margin-bottom: -6px; }
+.dash-gauge canvas { width: 160px; height: 160px; image-rendering: pixelated; }
+.dash-readout { position: absolute; left: 0; right: 0; bottom: 26px; display: flex; flex-direction: column; align-items: center; line-height: 0.9; }
+.dash-readout b { font-family: var(--font-num); font-size: 34px; color: #fff3d6; }
+.dash-readout span { font-size: 10px; opacity: 0.8; }
+.dash-readout em { font-style: normal; font-family: var(--font-num); font-size: 22px; color: var(--trim); margin-top: 2px; }
+.dash-readout em.rev { color: #ff6e5a; }
+.dash-mid { position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 14px; height: 100%; }
+.dash-wheel { position: absolute; left: 50%; bottom: -120px; width: 300px; height: 300px; margin-left: -150px; border-radius: 50%;
+  border: 22px solid #15120f; box-shadow: inset 0 0 0 4px #2f2a25, 0 0 0 3px #2f2a25; transition: transform 0.05s linear; }
+.dash-wheel span { position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; background: #15120f; border: 3px solid var(--trim); }
+.dash-wheel::before { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 22px; margin-top: -11px; background: #15120f; }
+.dash-screen { position: relative; z-index: 1; padding: 6px 10px; background: var(--screen); color: var(--screen-ink); border: 3px solid #0b0a09; border-radius: 6px;
+  font-size: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 150px; max-width: 210px; box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6); }
+.dash-screen small { font-size: 9px; opacity: 0.7; letter-spacing: 1px; }
+.dash-screen b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-screen span { font-size: 10px; opacity: 0.7; }
+.dash-extra:empty { display: none; }
+.dash-bars { position: absolute; z-index: 1; left: 50%; top: 10px; transform: translateX(-50%); display: flex; gap: 16px; }
+.dash-bars > div { display: flex; align-items: center; gap: 4px; }
+.dash-bars .vbar { width: 90px; height: 9px; }
+#dash-hp { height: 100%; background: var(--brick-2); }
+#dash-veh { height: 100%; background: var(--gold); }
+#dash-veh.low { background: var(--brick-2); animation: lowHp 0.5s steps(2) infinite; }
+.dash-navi { position: relative; width: 220px; margin-bottom: 2px; border: 4px solid #0b0a09; border-radius: 8px; overflow: hidden; background: var(--screen); }
+.dash-navi canvas { display: block; width: 220px; height: 150px; image-rendering: pixelated; }
+.navi-info { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 6px; padding: 3px 7px;
+  background: rgba(10, 18, 24, 0.85); color: var(--screen-ink); font-size: 11px; }
+.navi-info b { color: #fff3d6; }
+.navi-info span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Fahrzeugtypen */
+#cockpit.v-sports { --trim: #e03a2f; --dash-a: #1f1f22; --dash-b: #111113; --screen-ink: #ffd25a; }
+#cockpit.v-taxi { --trim: #f2c200; --dash-a: #2c2a26; }
+#cockpit.v-police { --trim: #3f8fe0; --dash-a: #232831; --dash-b: #161a20; --screen-ink: #9fd4ff; }
+#cockpit.v-bus { --trim: #f0c419; --dash-a: #3a3a3c; --dash-b: #262628; --dash-h: clamp(130px, 20vh, 180px); }
+#cockpit.v-bus .pillar { width: 3vw; }
+#cockpit.v-van { --trim: #8fb4c8; --dash-a: #34322e; }
+#cockpit.v-suv { --trim: #b8a070; }
+#cockpit.v-bike, #cockpit.v-scooter { --dash-h: 120px; }
+#cockpit.v-bike .dash, #cockpit.v-scooter .dash { background: none; border: 0; box-shadow: none; clip-path: none; }
+#cockpit.v-bike .dash-wheel, #cockpit.v-scooter .dash-wheel { width: 520px; margin-left: -260px; height: 40px; bottom: 10px; border-radius: 20px; border-width: 10px; }
+#cockpit.v-bike .dash-wheel span, #cockpit.v-scooter .dash-wheel span { display: none; }
+#cockpit.v-bike .dash-radio, #cockpit.v-scooter .dash-radio, #cockpit.v-bike .dash-gauge canvas, #cockpit.v-scooter .dash-gauge canvas { display: none; }
+.police-light { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #3f8fe0; margin-right: 4px; }
+.police-light.on { background: #9fd4ff; box-shadow: 0 0 8px #9fd4ff; }

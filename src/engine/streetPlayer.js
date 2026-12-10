@@ -11,6 +11,19 @@ export const PLAYER_VEH_HP = { bike: 45, scooter: 35, sports: 110, hatch: 110, s
 const ENTER_T = 0.38;
 const EXIT_T = 0.32;
 const easeOut = (t) => 1 - (1 - t) * (1 - t);
+// Fahrverhalten je Fahrzeugtyp: Beschleunigung, Lenkrate (rad/s), Haftung (wie schnell die Fahrt der Richtung folgt)
+const HANDLING = {
+  default: { accel: 1, turn: 1.9, grip: 7 },
+  sports: { accel: 1.35, turn: 2.1, grip: 8 },
+  hatch: { accel: 1.05, turn: 2.1, grip: 7 },
+  suv: { accel: 0.9, turn: 1.7, grip: 6 },
+  van: { accel: 0.75, turn: 1.5, grip: 5.5 },
+  police: { accel: 1.15, turn: 2.0, grip: 7.5 },
+  bus: { accel: 0.5, turn: 1.1, grip: 5 },
+  tram: { accel: 0.5, turn: 1.0, grip: 5 },
+  bike: { accel: 0.9, turn: 2.8, grip: 11 },
+  scooter: { accel: 1.1, turn: 2.6, grip: 10 }
+};
 
 // Spielfigur: zu Fuß oder in jedem Fahrzeug, das sie geklaut hat
 export class StreetPlayer {
@@ -29,6 +42,10 @@ export class StreetPlayer {
     this.vehicleHp = 0;
     this.vehicleMaxHp = 0;
     this.bumped = 0;            // Aufprallgeschwindigkeit des letzten Frames (0 = kein Aufprall)
+    this.fwdSpeed = 0;          // Fahrt in Fahrtrichtung (negativ = rückwärts)
+    this.vel = { x: 0, z: 0 };  // tatsächliche Bewegung (kann beim Driften seitlich abweichen)
+    this.steer = 0;
+    this.drift = 0;
     this.anim = null;           // laufende Ein-/Aussteige-Animation
 
     this.group = new THREE.Group();
@@ -79,6 +96,7 @@ export class StreetPlayer {
     this.vehicleMaxHp = PLAYER_VEH_HP[type] || 130;
     this.vehicleHp = hp === null ? this.vehicleMaxHp : Math.max(1, Math.min(this.vehicleMaxHp, hp));
     this.vehicleBurn = 0;
+    this.fwdSpeed = 0; this.vel.x = 0; this.vel.z = 0; this.steer = 0;
     this.tintVehicle();
     // Animation: Figur geht von der Fahrertür hinein, das Auto federt ein
     this.charModel.visible = true;
@@ -177,7 +195,9 @@ export class StreetPlayer {
     this.vehicleHp = 0;
     this.vehicleMaxHp = 0;
     this.vehicleBurn = 0;
+    this.fwdSpeed = 0; this.vel.x = 0; this.vel.z = 0; this.steer = 0;
     this.charModel.visible = true;
+    this.charModel.rotation.z = 0;
   }
 
   // Treffer: Figur blitzt auf
@@ -249,62 +269,145 @@ export class StreetPlayer {
     this.group.position.copy(this.pos);
   }
 
+  // Nach einem Zusammenstoß zurückprallen
+  bounce(f = 0.3) {
+    this.fwdSpeed = -this.fwdSpeed * f;
+    this.vel.x *= -f;
+    this.vel.z *= -f;
+  }
+
   update(dt, elapsedTime, keys, camYaw, canStandAt = null, bounds = null) {
-    let moveForward = 0;
-    let moveRight = 0;
-    if (keys.has('up')) moveForward += 1;
-    if (keys.has('down')) moveForward -= 1;
-    if (keys.has('right')) moveRight += 1;
-    if (keys.has('left')) moveRight -= 1;
     const pose = this.vehicleType === 'scooter' ? 2 : (this.vehicleType === 'bike' ? 1 : 0);
     const riderY = this.vehicleType === 'scooter' ? 0.15 : (this.vehicleType === 'bike' ? -0.06 : 0);
-
-    const moving = moveForward !== 0 || moveRight !== 0;
-    if (moving) {
-      const len = Math.hypot(moveForward, moveRight);
-      const nf = moveForward / len;
-      const nr = moveRight / len;
-      const sin = Math.sin(camYaw);
-      const cos = Math.cos(camYaw);
-      const wx = (-sin * nf + cos * nr);
-      const wz = (-cos * nf - sin * nr);
-
-      const sprint = keys.has('sprint') ? (this.inVehicle ? 1.3 : 1.6) : 1.0;
-      const speed = (this.inVehicle ? this.vehicleSpeed() : 4.4 * this.footMult) * sprint;
-      this.speed = speed;
-
-      let nx = this.pos.x + wx * speed * dt;
-      let nz = this.pos.z + wz * speed * dt;
-      if (bounds) {
-        nx = Math.max(bounds.minX - 1500, Math.min(bounds.maxX + 1500, nx));
-        nz = Math.max(bounds.minZ - 1500, Math.min(bounds.maxZ + 1500, nz));
-      }
-      if (canStandAt && !canStandAt(nx, nz)) {
-        // Gegen eine Wand: mit dem Auto ist das ein Unfall
-        if (this.inVehicle) this.bumped = speed;
-        if (canStandAt(nx, this.pos.z)) nz = this.pos.z;
-        else if (canStandAt(this.pos.x, nz)) nx = this.pos.x;
-        else if (canStandAt(this.pos.x, this.pos.z)) { nx = this.pos.x; nz = this.pos.z; }
-      }
-      this.pos.x = nx;
-      this.pos.z = nz;
-      this.heading = Math.atan2(wx, wz);
-      this.group.rotation.y = this.heading;
-      this.group.position.copy(this.pos);
-      this.sprinting = sprint > 1 && !this.inVehicle;
+    const moving = this.inVehicle
+      ? this._drive(dt, keys, canStandAt, bounds)
+      : this._walk(dt, keys, camYaw, canStandAt, bounds);
+    if (this.inVehicle) {
+      this._animTime = elapsedTime;
+      this.crowd.setAnim(0, 0, pose === 1 && this.speed > 0.5 ? 1 : 0, pose);
+    } else if (moving) {
       this._animTime = elapsedTime * (this.sprinting ? 1.5 : 1);
-      this.crowd.setAnim(0, 0, this.inVehicle ? (pose === 1 ? 1 : 0) : (this.sprinting ? 1.25 : 0.9), pose);
+      this.crowd.setAnim(0, 0, this.sprinting ? 1.25 : 0.9, 0);
     } else {
-      this.speed = 0;
-      this.sprinting = false;
       this._animTime = elapsedTime;
       this.crowd.setAnim(0, 0, 0, pose);
     }
     this._updateAnim(dt);
     this.crowd.write(0, this._proxy, true, riderY);
     this.crowd.commit(this._animTime);
-
     this.ring.scale.setScalar(1 + Math.sin(elapsedTime * 4) * 0.06);
     return moving;
+  }
+
+  // Zu Fuß: Richtung relativ zur Kamera, sofortiges Drehen
+  _walk(dt, keys, camYaw, canStandAt, bounds) {
+    let moveForward = 0;
+    let moveRight = 0;
+    if (keys.has('up')) moveForward += 1;
+    if (keys.has('down')) moveForward -= 1;
+    if (keys.has('right')) moveRight += 1;
+    if (keys.has('left')) moveRight -= 1;
+    if (!moveForward && !moveRight) { this.speed = 0; this.sprinting = false; return false; }
+    const len = Math.hypot(moveForward, moveRight);
+    const nf = moveForward / len;
+    const nr = moveRight / len;
+    const sin = Math.sin(camYaw);
+    const cos = Math.cos(camYaw);
+    const wx = (-sin * nf + cos * nr);
+    const wz = (-cos * nf - sin * nr);
+    const sprint = keys.has('sprint') ? 1.6 : 1.0;
+    const speed = 4.4 * this.footMult * sprint;
+    this.speed = speed;
+    let nx = this.pos.x + wx * speed * dt;
+    let nz = this.pos.z + wz * speed * dt;
+    if (bounds) {
+      nx = Math.max(bounds.minX - 1500, Math.min(bounds.maxX + 1500, nx));
+      nz = Math.max(bounds.minZ - 1500, Math.min(bounds.maxZ + 1500, nz));
+    }
+    if (canStandAt && !canStandAt(nx, nz)) {
+      if (canStandAt(nx, this.pos.z)) nz = this.pos.z;
+      else if (canStandAt(this.pos.x, nz)) nx = this.pos.x;
+      else if (canStandAt(this.pos.x, this.pos.z)) { nx = this.pos.x; nz = this.pos.z; }
+    }
+    this.pos.x = nx;
+    this.pos.z = nz;
+    this.heading = Math.atan2(wx, wz);
+    this.group.rotation.y = this.heading;
+    this.group.position.copy(this.pos);
+    this.sprinting = sprint > 1;
+    return true;
+  }
+
+  // Fahren: Gas, Bremse/Rückwärts, Lenken relativ zum Fahrzeug, Trägheit, Handbremse zum Driften.
+  // Wände bremsen und lassen das Fahrzeug entlangrutschen statt es festzuhalten.
+  _drive(dt, keys, canStandAt, bounds) {
+    const H = HANDLING[this.vehicleType] || HANDLING.default;
+    const boost = keys.has('sprint') ? 1.2 : 1;
+    const max = this.vehicleSpeed() * boost;
+    const hb = keys.has('handbrake');
+    let f = this.fwdSpeed;
+    const accel = max * 0.5 * H.accel * boost;
+    const brake = max * 1.6;
+    if (keys.has('up')) {
+      f += (f < -0.5 ? brake : accel) * dt;
+    } else if (keys.has('down')) {
+      f -= (f > 0.5 ? brake : accel * 0.6) * dt;
+      f = Math.max(f, -max * 0.35);
+    } else {
+      // Ausrollen
+      const roll = Math.max(1.5, Math.abs(f) * 0.45) * dt;
+      f = Math.abs(f) <= roll ? 0 : f - Math.sign(f) * roll;
+    }
+    if (hb) {
+      const d = brake * 0.55 * dt;
+      f = Math.abs(f) <= d ? 0 : f - Math.sign(f) * d;
+    }
+    f = Math.min(f, max);
+
+    // Lenkung: weich einlenken, bei hohem Tempo weniger Ausschlag
+    const steerIn = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0);
+    this.steer += (steerIn - this.steer) * Math.min(1, dt * (steerIn ? 7 : 10));
+    const speedFrac = Math.min(1, Math.abs(f) / Math.max(1, this.vehicleSpeed()));
+    const grip = Math.min(1, Math.abs(f) / 4);
+    const rate = H.turn * (1 - 0.45 * speedFrac) * (hb ? 1.6 : 1);
+    this.heading -= this.steer * rate * grip * Math.sign(f || 1) * dt;
+
+    // Geschwindigkeit folgt der Fahrtrichtung, mit der Handbremse nur langsam (Driften)
+    const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
+    const g = Math.min(1, (hb ? 1.6 : H.grip) * dt);
+    this.vel.x += (fx * f - this.vel.x) * g;
+    this.vel.z += (fz * f - this.vel.z) * g;
+    this.drift = Math.abs(this.vel.x * fz - this.vel.z * fx); // Querrutschen in m/s
+
+    let nx = this.pos.x + this.vel.x * dt;
+    let nz = this.pos.z + this.vel.z * dt;
+    if (bounds) {
+      nx = Math.max(bounds.minX - 1500, Math.min(bounds.maxX + 1500, nx));
+      nz = Math.max(bounds.minZ - 1500, Math.min(bounds.maxZ + 1500, nz));
+    }
+    if (canStandAt && !canStandAt(nx, nz)) {
+      const before = Math.hypot(this.vel.x, this.vel.z);
+      if (canStandAt(nx, this.pos.z)) { nz = this.pos.z; this.vel.z *= -0.2; }
+      else if (canStandAt(this.pos.x, nz)) { nx = this.pos.x; this.vel.x *= -0.2; }
+      else { nx = this.pos.x; nz = this.pos.z; this.vel.x *= -0.3; this.vel.z *= -0.3; }
+      const after = Math.hypot(this.vel.x, this.vel.z);
+      // Aufprallstärke = verlorene Geschwindigkeit (Streifen ist harmlos, frontal knallt es)
+      this.bumped = Math.max(this.bumped, before - after);
+      f = (this.vel.x * fx + this.vel.z * fz);
+    }
+    this.fwdSpeed = f;
+    this.pos.x = nx;
+    this.pos.z = nz;
+    this.speed = Math.abs(f);
+    this.group.rotation.y = this.heading;
+    this.group.position.copy(this.pos);
+    // Fahrzeug neigt sich in die Kurve (Räder stärker)
+    if (this.vehicleMesh && !this.anim) {
+      const lean = this.steer * speedFrac * (this.inVehicle === 'bike' ? 0.35 : 0.05);
+      this.vehicleMesh.rotation.z += (lean - this.vehicleMesh.rotation.z) * Math.min(1, dt * 8);
+      this.charModel.rotation.z = this.inVehicle === 'bike' ? this.vehicleMesh.rotation.z : 0;
+    }
+    this.sprinting = false;
+    return this.speed > 0.1;
   }
 }
