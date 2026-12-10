@@ -1,17 +1,93 @@
 import * as THREE from 'three';
+import { VehicleFleet, Crowd, makeVehicleGroup, makeSBahnGroup, makeUBahnGroup, makeAirlinerGroup } from './models.js';
+
+// Verkehr auf dem echten OSM-Straßen- und Gleisnetz rund um den Spieler.
+// Fahrzeuge folgen den Straßenpolylinien, biegen an echten Kreuzungen ab und
+// werden hinter dem Spieler neu verteilt, wenn sie zu weit weg sind. Maßstab: Meter.
+
+const KEEP_RADIUS = 750;
+const NET_RADIUS = 750;
+const GROUND_Y = 0.28;
+
+const nodeKey = (x, z) => `${Math.round(x * 10)},${Math.round(z * 10)}`;
+
+class PolylineNet {
+  constructor() {
+    this.lines = [];
+    this.nodes = new Map();
+    this.totalLen = 0;
+    this.cum = [];
+  }
+
+  build(lines) {
+    this.lines = lines.filter((l) => l.pts.length >= 4);
+    this.nodes = new Map();
+    this.cum = [];
+    let total = 0;
+    this.lines.forEach((line) => {
+      const p = line.pts;
+      let len = 0;
+      for (let i = 0; i < p.length; i += 2) {
+        const k = nodeKey(p[i], p[i + 1]);
+        let arr = this.nodes.get(k);
+        if (!arr) { arr = []; this.nodes.set(k, arr); }
+        arr.push({ line, vi: i / 2 });
+        if (i >= 2) len += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+      }
+      total += len;
+      this.cum.push(total);
+    });
+    this.totalLen = total;
+  }
+
+  // Zufälliger Punkt im Ring [minR, maxR] um (x, z)
+  randomSpot(x, z, minR, maxR, tries = 24) {
+    if (!this.lines.length) return null;
+    for (let t = 0; t < tries; t++) {
+      const r = Math.random() * this.totalLen;
+      let lo = 0, hi = this.cum.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (this.cum[mid] < r) lo = mid + 1; else hi = mid;
+      }
+      const line = this.lines[lo];
+      const n = line.pts.length / 2;
+      const vi = Math.floor(Math.random() * (n - 1));
+      const px = line.pts[vi * 2], pz = line.pts[vi * 2 + 1];
+      const d = Math.hypot(px - x, pz - z);
+      if (d >= minR && d <= maxR) return { line, vi, dir: 1 };
+    }
+    return null;
+  }
+}
 
 export class BerlinTrafficSystem {
-  constructor(scene, streetCurves, ringbahnCurve, u1Curve) {
+  constructor(scene, tiles) {
     this.scene = scene;
-    this.streetCurves = streetCurves; // [{ name, curve, width, bus, tram }]
-    this.ringbahnCurve = ringbahnCurve;
-    this.u1Curve = u1Curve;
+    this.tiles = tiles;
 
-    this.vehicles = [];    // cars, taxis, vans, bvg buses, trams, bikes, scooters
-    this.trains = [];      // S-Bahn + U-Bahn
-    this.planes = [];      // BER airliners + ground shadows
-    this.pedestrians = []; // animated Berlin sidewalk pedestrians
-    this.policeCars = [];  // active Polizei patrol / pursuit cars
+    this.nets = {
+      car: new PolylineNet(),
+      bus: new PolylineNet(),
+      bike: new PolylineNet(),
+      foot: new PolylineNet(),
+      tram: new PolylineNet(),
+      sbahn: new PolylineNet(),
+      ubahn: new PolylineNet()
+    };
+    this._netVersion = -1;
+    this._netCenter = { x: Infinity, z: Infinity };
+    this._netTimer = 0;
+
+    this.vehicles = [];    // Autos, Taxis, Transporter, BVG-Busse, Trams, Räder, E-Scooter
+    this.trains = [];      // S-Bahn & U-Bahn
+    this.planes = [];      // Flugzeuge (BER-Anflug)
+    this.pedestrians = []; // Passanten auf Gehwegen
+    this.policeCars = [];  // Polizei-Streifen
+    this.agents = [];
+
+    this.group = new THREE.Group();
+    this.scene.add(this.group);
 
     this._buildVehicles();
     this._buildTrains();
@@ -19,414 +95,296 @@ export class BerlinTrafficSystem {
     this._buildPedestrians();
   }
 
-  _makeCarMesh(color, isTaxi = false, isVan = false) {
-    const g = new THREE.Group();
-    const len = isVan ? 1.85 : 1.45;
-    const h = isVan ? 0.65 : 0.42;
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.76, h, len),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.45 })
-    );
-    body.position.y = h / 2 + 0.14;
-    body.castShadow = true;
-    g.add(body);
-
-    if (!isVan) {
-      const cabin = new THREE.Mesh(
-        new THREE.BoxGeometry(0.66, 0.3, 0.72),
-        new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.25 })
-      );
-      cabin.position.set(0, h + 0.25, -0.05);
-      g.add(cabin);
-    }
-
-    if (isTaxi) {
-      const sign = new THREE.Mesh(
-        new THREE.BoxGeometry(0.32, 0.14, 0.18),
-        new THREE.MeshBasicMaterial({ color: '#facc15' })
-      );
-      sign.position.set(0, h + 0.45, -0.05);
-      g.add(sign);
-    }
-
-    // Headlights & taillights
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.62, 0.12, 0.06),
-      new THREE.MeshBasicMaterial({ color: '#fef08a' })
-    );
-    head.position.set(0, 0.32, len / 2 + 0.01);
-    g.add(head);
-
-    const tail = new THREE.Mesh(
-      new THREE.BoxGeometry(0.62, 0.12, 0.06),
-      new THREE.MeshBasicMaterial({ color: '#ef4444' })
-    );
-    tail.position.set(0, 0.32, -len / 2 - 0.01);
-    g.add(tail);
-
-    return g;
-  }
-
-  _makeBVGBusMesh() {
-    // Iconic Berlin BVG Yellow Double-Decker Bus!
-    const g = new THREE.Group();
-    const yellowMat = new THREE.MeshStandardMaterial({ color: '#f4c430', roughness: 0.45 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: '#1e3a5f', roughness: 0.2 });
-
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.35, 3.2), yellowMat);
-    body.position.y = 0.8;
-    body.castShadow = true;
-    g.add(body);
-
-    // Lower & Upper deck window strips
-    const winLow = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.28, 2.7), glassMat);
-    winLow.position.y = 0.62;
-    g.add(winLow);
-
-    const winHigh = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.32, 2.85), glassMat);
-    winHigh.position.y = 1.18;
-    g.add(winHigh);
-
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.75, 0.15, 0.06),
-      new THREE.MeshBasicMaterial({ color: '#fef08a' })
-    );
-    head.position.set(0, 0.35, 1.62);
-    g.add(head);
-
-    return g;
-  }
-
-  _makeTramMesh() {
-    // Berlin BVG Yellow Straßenbahn (2 articulated cars)
-    const g = new THREE.Group();
-    const yellowMat = new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.4 });
-    const winMat = new THREE.MeshBasicMaterial({ color: '#93c5fd' });
-    [-1.6, 1.6].forEach((oz) => {
-      const car = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.95, 2.9), yellowMat);
-      car.position.set(0, 0.62, oz);
-      car.castShadow = true;
-      g.add(car);
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.34, 2.4), winMat);
-      win.position.set(0, 0.72, oz);
-      g.add(win);
-    });
-    return g;
-  }
-
-  _makeBicycleMesh(riderColor) {
-    const g = new THREE.Group();
-    const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 0.32, 0.78),
-      new THREE.MeshStandardMaterial({ color: '#38bdf8' })
-    );
-    frame.position.y = 0.24;
-    g.add(frame);
-
-    const torso = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.42, 0.24),
-      new THREE.MeshStandardMaterial({ color: riderColor })
-    );
-    torso.position.set(0, 0.62, -0.05);
-    g.add(torso);
-
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.22, 0.22),
-      new THREE.MeshStandardMaterial({ color: '#f1c27d' })
-    );
-    head.position.set(0, 0.94, 0.02);
-    g.add(head);
-    return g;
-  }
-
-  _makeEScooterMesh(brandColor, riderColor) {
-    const g = new THREE.Group();
-    const deck = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.08, 0.62),
-      new THREE.MeshStandardMaterial({ color: brandColor })
-    );
-    deck.position.y = 0.12;
-    g.add(deck);
-
-    const stem = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.62, 0.08),
-      new THREE.MeshStandardMaterial({ color: brandColor })
-    );
-    stem.position.set(0, 0.42, 0.24);
-    g.add(stem);
-
-    if (riderColor) {
-      const rider = new THREE.Mesh(
-        new THREE.BoxGeometry(0.26, 0.68, 0.22),
-        new THREE.MeshStandardMaterial({ color: riderColor })
-      );
-      rider.position.set(0, 0.54, -0.05);
-      g.add(rider);
-      const head = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, 0.22, 0.22),
-        new THREE.MeshStandardMaterial({ color: '#e0ac69' })
-      );
-      head.position.set(0, 0.98, -0.05);
-      g.add(head);
-    }
-    return g;
+  _addAgent(type, slot, netName, opts) {
+    const a = {
+      type,
+      mesh: new THREE.Object3D(),   // Transform-Proxy (wird in Instanzen geschrieben)
+      fleet: slot.fleet || null,
+      fi: slot.fi !== undefined ? slot.fi : -1,
+      crowd: slot.crowd || null,
+      ci: slot.ci !== undefined ? slot.ci : -1,
+      riderY: slot.riderY || 0,
+      group: slot.group || null,
+      net: netName,
+      line: null,
+      vi: 0,
+      dir: 1,
+      s: 0,
+      speed: opts.speed,
+      lateral: opts.lateral || 0,
+      y: opts.y !== undefined ? opts.y : GROUND_Y,
+      turnChance: opts.turnChance !== undefined ? opts.turnChance : 0.35,
+      phase: Math.random() * 10
+    };
+    a.mesh.visible = false;
+    if (a.group) { a.group.visible = false; this.group.add(a.group); }
+    this.agents.push(a);
+    return a;
   }
 
   _buildVehicles() {
-    const carColors = ['#ef4444', '#3b82f6', '#f8fafc', '#1e293b', '#10b981', '#f97316', '#94a3b8'];
-    const riderColors = ['#ec4899', '#22c55e', '#f59e0b', '#6366f1', '#14b8a6', '#e11d48'];
-    const scooterBrands = ['#2dd4bf', '#84cc16', '#38bdf8']; // Tier / Lime / Bolt vibe
-
-    this.streetCurves.forEach((st, idx) => {
-      // 3 Cars/Taxis/Vans per street
-      for (let i = 0; i < 3; i++) {
-        const isTaxi = (idx + i) % 4 === 0;
-        const isVan = !isTaxi && (idx + i) % 5 === 0;
-        const col = isTaxi ? '#e8d5a3' : carColors[(idx * 3 + i) % carColors.length];
-        const mesh = this._makeCarMesh(col, isTaxi, isVan);
-        this.scene.add(mesh);
-        this.vehicles.push({
-          type: isTaxi ? 'taxi' : 'car',
-          mesh,
-          curve: st.curve,
-          t: (i * 0.33 + idx * 0.07) % 1,
-          dir: i % 2 === 0 ? 1 : -1,
-          laneOffset: (i % 2 === 0 ? 1 : -1) * (st.width * 0.24),
-          speed: 0.018 + ((idx + i) % 4) * 0.004
-        });
-      }
-
-      // BVG Double-Decker Bus on bus avenues
-      if (st.bus && idx % 2 === 0) {
-        const bus = this._makeBVGBusMesh();
-        this.scene.add(bus);
-        this.vehicles.push({
-          type: 'bus',
-          mesh: bus,
-          curve: st.curve,
-          t: (idx * 0.19) % 1,
-          dir: idx % 4 === 0 ? 1 : -1,
-          laneOffset: (idx % 4 === 0 ? 1 : -1) * (st.width * 0.26),
-          speed: 0.012
-        });
-      }
-
-      // BVG Straßenbahn (Tram) on East Berlin tram corridors
-      if (st.tram) {
-        const tram = this._makeTramMesh();
-        this.scene.add(tram);
-        this.vehicles.push({
-          type: 'tram',
-          mesh: tram,
-          curve: st.curve,
-          t: (idx * 0.23) % 1,
-          dir: idx % 2 === 0 ? 1 : -1,
-          laneOffset: 0,
-          speed: 0.015
-        });
-      }
-
-      // Berliner Radfahrer (Bikes) along bike lane
-      if (st.width >= 2.8) {
-        const bike = this._makeBicycleMesh(riderColors[idx % riderColors.length]);
-        this.scene.add(bike);
-        this.vehicles.push({
-          type: 'bike',
-          mesh: bike,
-          curve: st.curve,
-          t: (idx * 0.31) % 1,
-          dir: idx % 2 === 0 ? 1 : -1,
-          laneOffset: (idx % 2 === 0 ? 1 : -1) * (st.width * 0.44),
-          speed: 0.0085
-        });
-      }
-
-      // E-Scooters zipping along streets
-      if (idx % 2 === 1) {
-        const scooter = this._makeEScooterMesh(
-          scooterBrands[idx % scooterBrands.length],
-          riderColors[(idx + 2) % riderColors.length]
-        );
-        this.scene.add(scooter);
-        this.vehicles.push({
-          type: 'scooter',
-          mesh: scooter,
-          curve: st.curve,
-          t: (idx * 0.41) % 1,
-          dir: idx % 3 === 0 ? 1 : -1,
-          laneOffset: (idx % 3 === 0 ? 1 : -1) * (st.width * 0.48),
-          speed: 0.0105
-        });
+    const carColors = ['#c8ccd2', '#1b1d22', '#f2f3f5', '#2d3e5c', '#7a1f24', '#4a4f57', '#8c9399', '#1f3d2c', '#b8b2a5',
+      '#0f2a4a', '#d9d9d6', '#3a3a3a', '#a33b20', '#e8e3d3'];
+    const pickSports = () => ['#d9480f', '#facc15', '#b91c1c', '#111827', '#2563eb', '#f3f4f6'][Math.floor(Math.random() * 6)];
+    const carLateral = (line) => (line.w >= 12 ? line.w * 0.32 : Math.max(1.4, line.w * 0.25));
+    const mix = [['sedan', 14], ['hatch', 12], ['suv', 9], ['van', 5], ['taxi', 5], ['sports', 2]];
+    this.fleets = {};
+    mix.forEach(([type, n]) => {
+      const fleet = new VehicleFleet(this.group, type, n);
+      this.fleets[type] = fleet;
+      for (let i = 0; i < n; i++) {
+        const col = type === 'taxi' ? '#ece3c6' : (type === 'van' ? (Math.random() < 0.6 ? '#f2f3f5' : carColors[i % carColors.length]) : (type === 'sports' ? pickSports() : carColors[Math.floor(Math.random() * carColors.length)]));
+        fleet.setColor(i, col);
+        const speed = type === 'van' ? 8 + Math.random() * 3 : 8.5 + Math.random() * 5;
+        const ag = this._addAgent(type === 'taxi' ? 'taxi' : 'car', { fleet, fi: i }, 'car', { speed, lateral: carLateral });
+        ag.model = type;
+        ag.color = col;
+        this.vehicles.push(ag);
       }
     });
+
+    // BVG-Doppeldecker (13,7 m) auf Hauptstraßen
+    const buses = new VehicleFleet(this.group, 'bus', 5);
+    this.fleets.bus = buses;
+    for (let i = 0; i < 5; i++) {
+      buses.setColor(i, '#f0c419');
+      const ag = this._addAgent('bus', { fleet: buses, fi: i }, 'bus', { speed: 7, lateral: (line) => Math.max(1.8, line.w * 0.3), turnChance: 0.15 });
+      ag.model = 'bus';
+      ag.color = '#f0c419';
+      this.vehicles.push(ag);
+    }
+
+    // Straßenbahnen auf echten Tramgleisen
+    const trams = new VehicleFleet(this.group, 'tram', 4);
+    this.fleets.tram = trams;
+    for (let i = 0; i < 4; i++) {
+      trams.setColor(i, '#f2c200');
+      this.vehicles.push(this._addAgent('tram', { fleet: trams, fi: i }, 'tram', { speed: 8.5, lateral: () => 0, turnChance: 0.25 }));
+    }
+
+    // Radfahrer & E-Scooter (Fahrer aus der Figuren-Crowd)
+    this.riders = new Crowd(this.group, 20);
+    const bikes = new VehicleFleet(this.group, 'bike', 12);
+    const scooters = new VehicleFleet(this.group, 'scooter', 8);
+    this.fleets.bike = bikes;
+    this.fleets.scooter = scooters;
+    const bikeCols = ['#1d4ed8', '#111827', '#b91c1c', '#e5e7eb', '#065f46', '#9ca3af'];
+    for (let i = 0; i < 12; i++) {
+      bikes.setColor(i, bikeCols[i % bikeCols.length]);
+      this.riders.setAnim(i, Math.random() * 6, 0, 1);
+      const ag = this._addAgent('bike', { fleet: bikes, fi: i, crowd: this.riders, ci: i, riderY: 0.0 }, 'bike',
+        { speed: 4 + Math.random() * 1.5, lateral: (line) => (line.c >= 7 ? 0.5 : line.w / 2 - 0.8) });
+      ag.model = 'bike';
+      ag.color = bikeCols[i % bikeCols.length];
+      this.vehicles.push(ag);
+    }
+    const brands = ['#2dd4bf', '#84cc16', '#ef4444', '#38bdf8'];
+    for (let i = 0; i < 8; i++) {
+      scooters.setColor(i, brands[i % brands.length]);
+      this.riders.setAnim(12 + i, 0, 0, 2);
+      const ag = this._addAgent('scooter', { fleet: scooters, fi: i, crowd: this.riders, ci: 12 + i, riderY: 0.15 }, 'bike',
+        { speed: 5 + Math.random(), lateral: (line) => (line.c >= 7 ? -0.5 : line.w / 2 - 1.2) });
+      ag.model = 'scooter';
+      ag.color = brands[i % brands.length];
+      this.vehicles.push(ag);
+    }
   }
 
   _buildTrains() {
-    // 2 S-Bahn Ringbahn trains (S41 & S42)
-    if (this.ringbahnCurve) {
-      [0, 0.5].forEach((offset, idx) => {
-        const train = new THREE.Group();
-        const lowerMat = new THREE.MeshStandardMaterial({ color: '#c1121f' });
-        const upperMat = new THREE.MeshStandardMaterial({ color: '#f4c430' });
-        for (let c = 0; c < 4; c++) {
-          const lower = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.34, 1.9), lowerMat);
-          lower.position.set(0, 0.18, c * 2.1);
-          train.add(lower);
-          const upper = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.34, 1.9), upperMat);
-          upper.position.set(0, 0.52, c * 2.1);
-          train.add(upper);
-        }
-        this.scene.add(train);
-        this.trains.push({ mesh: train, curve: this.ringbahnCurve, t: offset, dir: idx === 0 ? 1 : -1, y: 1.55, speed: 0.025, loop: true });
-      });
+    for (let n = 0; n < 3; n++) {
+      this.trains.push(this._addAgent('sbahn', { group: makeSBahnGroup() }, 'sbahn', { speed: 14, lateral: () => 0, turnChance: 0.1, y: 0.3 }));
     }
-
-    // Yellow Berlin U1 Hochbahn Train (Warschauer Str. <-> Kottbusser Tor <-> Gleisdreieck)
-    if (this.u1Curve) {
-      const u1 = new THREE.Group();
-      const yellowMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.35 });
-      const winMat = new THREE.MeshBasicMaterial({ color: '#bae6fd' });
-      for (let c = 0; c < 3; c++) {
-        const car = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.72, 1.9), yellowMat);
-        car.position.set(0, 0.38, c * 2.05);
-        u1.add(car);
-        const win = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.25, 1.55), winMat);
-        win.position.set(0, 0.45, c * 2.05);
-        u1.add(win);
-      }
-      this.scene.add(u1);
-      this.trains.push({ mesh: u1, curve: this.u1Curve, t: 0.2, dir: 1, y: 2.35, speed: 0.045, loop: false });
+    for (let n = 0; n < 2; n++) {
+      this.trains.push(this._addAgent('ubahn', { group: makeUBahnGroup() }, 'ubahn', { speed: 11, lateral: () => 0, turnChance: 0.05, y: 7.0 }));
     }
   }
 
   _buildPlanes() {
-    // 2 BER Airliners flying over Berlin with ground shadows
     for (let i = 0; i < 2; i++) {
-      const plane = new THREE.Group();
-      const whiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.35 });
-      const tailMat = new THREE.MeshStandardMaterial({ color: i === 0 ? '#1d4ed8' : '#ef4444' });
-
-      const fuselage = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.65, 4.6), whiteMat);
-      plane.add(fuselage);
-      const wings = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.14, 1.1), whiteMat);
-      wings.position.set(0, -0.05, 0.2);
-      plane.add(wings);
-      const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 0.9), tailMat);
-      tailFin.position.set(0, 0.65, -1.9);
-      plane.add(tailFin);
-
-      const navL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshBasicMaterial({ color: '#ef4444' }));
-      navL.position.set(-2.4, 0, 0.2);
-      plane.add(navL);
-      const navR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshBasicMaterial({ color: '#22c55e' }));
-      navR.position.set(2.4, 0, 0.2);
-      plane.add(navR);
-
-      // Soft dark shadow gliding across Berlin below
+      const plane = makeAirlinerGroup(i === 0 ? '#1d4ed8' : '#b91c1c');
       const shadow = new THREE.Mesh(
-        new THREE.PlaneGeometry(4.6, 4.2),
-        new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.22, depthWrite: false })
+        new THREE.PlaneGeometry(36, 36),
+        new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.16, depthWrite: false })
       );
       shadow.rotation.x = -Math.PI / 2;
-
       this.scene.add(plane);
       this.scene.add(shadow);
-      this.planes.push({
-        mesh: plane,
-        shadow,
-        x: -110 + i * 95,
-        z: -35 + i * 55,
-        y: 26 + i * 5,
-        vx: 10.5,
-        vz: 3.4
-      });
+      this.planes.push({ mesh: plane, shadow, x: 0, z: 0, y: 160 + i * 60, vx: 62, vz: 20, init: false, offset: i });
     }
   }
 
   _buildPedestrians() {
-    const jacketColors = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#e2e8f0', '#1e293b', '#14b8a6'];
-    const skinColors = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
-
-    // 96 animated Berlin pedestrians walking along real sidewalks!
-    for (let i = 0; i < 96; i++) {
-      const st = this.streetCurves[i % this.streetCurves.length];
-      const ped = new THREE.Group();
-
-      const torso = new THREE.Mesh(
-        new THREE.BoxGeometry(0.28, 0.4, 0.2),
-        new THREE.MeshStandardMaterial({ color: jacketColors[i % jacketColors.length] })
-      );
-      torso.position.y = 0.52;
-      torso.castShadow = true;
-      ped.add(torso);
-
-      const head = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, 0.22, 0.22),
-        new THREE.MeshStandardMaterial({ color: skinColors[i % skinColors.length] })
-      );
-      head.position.y = 0.84;
-      ped.add(head);
-
-      const legMat = new THREE.MeshStandardMaterial({ color: '#1e293b' });
-      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.32, 0.12), legMat);
-      legL.position.set(-0.07, 0.18, 0);
-      ped.add(legL);
-
-      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.32, 0.12), legMat);
-      legR.position.set(0.07, 0.18, 0);
-      ped.add(legR);
-
-      this.scene.add(ped);
+    this.crowd = new Crowd(this.group, 90);
+    for (let i = 0; i < 90; i++) {
       const side = i % 2 === 0 ? 1 : -1;
-      this.pedestrians.push({
-        mesh: ped,
-        legL,
-        legR,
-        curve: st.curve,
-        t: (i * 0.137) % 1,
-        dir: i % 3 === 0 ? -1 : 1,
-        sidewalkOffset: side * (st.width * 0.58 + 0.35),
-        speed: 0.0028 + (i % 5) * 0.0005,
-        phase: i * 1.1
-      });
+      const jitter = Math.random() * 1.2;
+      const speed = 1.15 + Math.random() * 0.5;
+      this.crowd.setAnim(i, Math.random() * 6.28, 0.85 + (speed - 1.15) * 0.4, 0);
+      this.pedestrians.push(this._addAgent('ped', { crowd: this.crowd, ci: i }, 'foot', {
+        speed,
+        lateral: (line) => (line.c >= 7 ? side * (0.4 + jitter * 0.5) : side * (line.w / 2 + 1.0 + jitter)),
+        turnChance: 0.45
+      }));
     }
   }
 
-  spawnPoliceNear(x, z) {
-    if (this.policeCars.length >= 5) return;
-    const car = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.84, 0.44, 1.62),
-      new THREE.MeshStandardMaterial({ color: '#1e3a8a', roughness: 0.4 })
-    );
-    body.position.y = 0.34;
-    body.castShadow = true;
-    car.add(body);
-
-    const hood = new THREE.Mesh(
-      new THREE.BoxGeometry(0.86, 0.14, 1.64),
-      new THREE.MeshStandardMaterial({ color: '#e2e8f0' })
-    );
-    hood.position.y = 0.38;
-    car.add(hood);
-
-    const sirenMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.16, 0.24),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8' })
-    );
-    sirenMesh.position.y = 0.64;
-    car.add(sirenMesh);
-
-    car.position.set(x + 8, 0.48, z + 8);
-    this.scene.add(car);
-    this.policeCars.push({ mesh: car, sirenMesh, life: 22 });
+  _rebuildNets(px, pz) {
+    const roads = this.tiles.roadsNear(px, pz, NET_RADIUS);
+    this.nets.car.build(roads.filter((r) => r.c <= 6));
+    this.nets.bus.build(roads.filter((r) => r.c <= 4));
+    this.nets.bike.build(roads.filter((r) => (r.c >= 3 && r.c <= 6) || r.c === 8));
+    this.nets.foot.build(roads.filter((r) => (r.c >= 2 && r.c <= 8)));
+    const rails = this.tiles.railsNear(px, pz, NET_RADIUS).map((r) => ({ pts: r.pts, w: 0, c: -1, t: r.t, e: r.e }));
+    this.nets.tram.build(rails.filter((r) => r.t === 3));
+    this.nets.sbahn.build(rails.filter((r) => (r.t === 0 || r.t === 1) && r.e === 0));
+    this.nets.ubahn.build(rails.filter((r) => r.t === 2 && r.e > 0));
+    this._netVersion = this.tiles.version;
+    this._netCenter = { x: px, z: pz };
   }
 
-  findNearestVehicle(px, pz, maxDist = 3.5) {
+  _respawn(a, px, pz, initial) {
+    const net = this.nets[a.net];
+    const spot = net.randomSpot(px, pz, initial ? 15 : 220, initial ? 450 : 600);
+    if (!spot) {
+      a.line = null;
+      a.mesh.visible = false;
+      if (a.group) a.group.visible = false;
+      return;
+    }
+    a.line = spot.line;
+    a.vi = spot.vi;
+    const n = spot.line.pts.length / 2;
+    a.dir = spot.vi >= n - 1 ? -1 : (spot.vi === 0 ? 1 : (Math.random() < 0.5 ? 1 : -1));
+    a.s = 0;
+    a.mesh.visible = true;
+    if (a.group) a.group.visible = true;
+  }
+
+  // Agent um `dist` Meter entlang des Netzes bewegen
+  _advance(a, dist) {
+    const net = this.nets[a.net];
+    let guard = 0;
+    while (dist > 0 && guard++ < 50) {
+      const p = a.line.pts;
+      const n = p.length / 2;
+      const ni = a.vi + a.dir;
+      if (ni < 0 || ni >= n) {
+        // Linienende: an Kreuzung weiterfahren oder wenden
+        if (!this._tryTurn(a, net, true)) a.dir = -a.dir;
+        continue;
+      }
+      const segLen = Math.hypot(p[ni * 2] - p[a.vi * 2], p[ni * 2 + 1] - p[a.vi * 2 + 1]);
+      const remaining = segLen - a.s;
+      if (dist < remaining) {
+        a.s += dist;
+        dist = 0;
+      } else {
+        dist -= remaining;
+        a.vi = ni;
+        a.s = 0;
+        if (Math.random() < a.turnChance) this._tryTurn(a, net, false);
+      }
+    }
+  }
+
+  _tryTurn(a, net, mustLeave) {
+    const p = a.line.pts;
+    const opts = net.nodes.get(nodeKey(p[a.vi * 2], p[a.vi * 2 + 1]));
+    if (!opts) return false;
+    const choices = [];
+    opts.forEach((o) => {
+      const n = o.line.pts.length / 2;
+      [1, -1].forEach((d) => {
+        const ni = o.vi + d;
+        if (ni < 0 || ni >= n) return;
+        if (o.line === a.line && d === a.dir && !mustLeave) return;
+        if (o.line === a.line && o.vi === a.vi && d === -a.dir && !mustLeave) return; // nicht wenden
+        if (o.line === a.line && mustLeave && d === a.dir) return;
+        choices.push({ line: o.line, vi: o.vi, dir: d });
+      });
+    });
+    // Beim Linienende keine Wende auf derselben Linie, wenn es Alternativen gibt
+    const filtered = mustLeave ? choices.filter((c) => c.line !== a.line) : choices;
+    const pool = filtered.length ? filtered : choices;
+    if (!pool.length) return false;
+    const c = pool[Math.floor(Math.random() * pool.length)];
+    a.line = c.line;
+    a.vi = c.vi;
+    a.dir = c.dir;
+    a.s = 0;
+    return true;
+  }
+
+  _place(a) {
+    const p = a.line.pts;
+    const n = p.length / 2;
+    let ni = a.vi + a.dir;
+    if (ni < 0 || ni >= n) ni = a.vi - a.dir;
+    const ax = p[a.vi * 2], az = p[a.vi * 2 + 1];
+    const bx = p[ni * 2], bz = p[ni * 2 + 1];
+    let tx = bx - ax, tz = bz - az;
+    const len = Math.hypot(tx, tz) || 1;
+    tx /= len; tz /= len;
+    if (ni === a.vi - a.dir && ni !== a.vi + a.dir) { tx = -tx; tz = -tz; }
+    const f = Math.min(1, a.s / len);
+    const lat = typeof a.lateral === 'function' ? a.lateral(a.line) : a.lateral;
+    // rechts der Fahrtrichtung (Rechtsverkehr)
+    const rx = -tz, rz = tx;
+    const x = ax + (bx - ax) * f + rx * lat;
+    const z = az + (bz - az) * f + rz * lat;
+    a.mesh.position.set(x, a.y, z);
+    a.mesh.rotation.y = Math.atan2(tx, tz);
+  }
+
+  spawnPoliceNear(x, z, opts = {}) {
+    if (this.policeCars.length >= (opts.max || 5)) return;
+    const sek = !!opts.sek;
+    const car = makeVehicleGroup(sek ? 'van' : 'police', sek ? '#1f2937' : '#e9ecef');
+    const bar = new THREE.Group();
+    const blueMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', emissive: '#2563eb', emissiveIntensity: 2.5 });
+    const redMat = new THREE.MeshStandardMaterial({ color: '#1e3a8a', emissive: '#1e40af', emissiveIntensity: 0.3 });
+    const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.26), blueMat);
+    const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.26), redMat);
+    l1.position.set(-0.27, 1.86, -0.5);
+    l2.position.set(0.27, 1.86, -0.5);
+    bar.add(l1, l2);
+    car.add(bar);
+
+    const ang = Math.random() * Math.PI * 2;
+    const sx = x + Math.cos(ang) * 70, sz = z + Math.sin(ang) * 70;
+    const road = this.tiles.nearestRoadPoint(sx, sz, 6);
+    car.position.set(road ? road.x : sx, GROUND_Y, road ? road.z : sz);
+    this.scene.add(car);
+    this.policeCars.push({ mesh: car, mats: [blueMat, redMat], life: 22, hp: sek ? 260 : 140, maxHp: sek ? 260 : 140, sek, cd: 1.5 + Math.random() });
+  }
+
+  // Fahrzeug aus dem Verkehr nehmen (geklaut); taucht später woanders wieder auf
+  takeVehicle(a) {
+    a.frozen = false;
+    a.line = null;
+    a.mesh.visible = false;
+    a.cooldown = 20;
+  }
+
+  findNearestPolice(px, pz, maxDist = 6) {
+    let best = null;
+    let bestD = maxDist;
+    this.policeCars.forEach((c) => {
+      const d = Math.hypot(c.mesh.position.x - px, c.mesh.position.z - pz);
+      if (d < bestD) { bestD = d; best = c; }
+    });
+    return best;
+  }
+
+  removePolice(c) {
+    c.life = 0;
+  }
+
+  findNearestVehicle(px, pz, maxDist = 8) {
     let best = null;
     let bestD = maxDist;
     this.vehicles.forEach((v) => {
-      if (v.type === 'tram') return;
+      if (v.type === 'tram' || !v.line || !v.mesh.visible) return;
       const d = Math.hypot(v.mesh.position.x - px, v.mesh.position.z - pz);
       if (d < bestD) {
         bestD = d;
@@ -436,105 +394,87 @@ export class BerlinTrafficSystem {
     return best;
   }
 
-  update(dt, elapsedTime, playerPos, wantedStars) {
-    const up = new THREE.Vector3(0, 1, 0);
-    const tangent = new THREE.Vector3();
-    const right = new THREE.Vector3();
-
-    // Update road vehicles
-    this.vehicles.forEach((v) => {
-      v.t += v.dir * dt * v.speed;
-      if (v.t > 1) { v.t = 1; v.dir = -1; v.laneOffset = -v.laneOffset; }
-      else if (v.t < 0) { v.t = 0; v.dir = 1; v.laneOffset = -v.laneOffset; }
-
-      const pos = v.curve.getPointAt(v.t);
-      v.curve.getTangentAt(v.t, tangent).normalize();
-      if (v.dir < 0) tangent.negate();
-      right.crossVectors(tangent, up).normalize();
-
-      v.mesh.position.set(
-        pos.x + right.x * v.laneOffset,
-        0.48,
-        pos.z + right.z * v.laneOffset
-      );
-      v.mesh.lookAt(
-        v.mesh.position.x + tangent.x,
-        0.48,
-        v.mesh.position.z + tangent.z
-      );
-    });
-
-    // Update S-Bahn & U-Bahn trains
-    this.trains.forEach((tr) => {
-      tr.t += tr.dir * dt * tr.speed;
-      if (tr.loop) {
-        tr.t = (tr.t + 1) % 1;
-      } else {
-        if (tr.t > 0.98) { tr.t = 0.98; tr.dir = -1; }
-        else if (tr.t < 0.02) { tr.t = 0.02; tr.dir = 1; }
+  update(dt, elapsedTime, playerPos, wantedStars, active = true) {
+    this.group.visible = active;
+    if (active && playerPos) {
+      const px = playerPos.x, pz = playerPos.z;
+      this._netTimer -= dt;
+      const moved = Math.hypot(px - this._netCenter.x, pz - this._netCenter.z);
+      if (this._netTimer <= 0 && (this.tiles.version !== this._netVersion || moved > 200)) {
+        this._netTimer = 1.0;
+        const first = this.nets.car.lines.length === 0;
+        this._rebuildNets(px, pz);
+        if (first) this.agents.forEach((a) => this._respawn(a, px, pz, true));
       }
-      const pos = tr.curve.getPointAt(tr.t);
-      const nextT = tr.loop ? (tr.t + 0.01 * tr.dir + 1) % 1 : Math.max(0, Math.min(1, tr.t + 0.01 * tr.dir));
-      const nextPos = tr.curve.getPointAt(nextT);
-      tr.mesh.position.set(pos.x, tr.y, pos.z);
-      tr.mesh.lookAt(nextPos.x, tr.y, nextPos.z);
-    });
 
-    // Update airplanes
+      this.agents.forEach((a) => {
+        if (!a.line) {
+          if (a.cooldown > 0) { a.cooldown -= dt; return; }
+          if (Math.random() < 0.05) this._respawn(a, px, pz, false);
+          return;
+        }
+        if (!a.frozen) this._advance(a, a.speed * dt);
+        this._place(a);
+        const d = Math.hypot(a.mesh.position.x - px, a.mesh.position.z - pz);
+        if (d > KEEP_RADIUS) this._respawn(a, px, pz, false);
+      });
+    }
+
+    // Instanzen schreiben
+    if (active) {
+      this.agents.forEach((a) => {
+        const vis = !!a.line && a.mesh.visible;
+        if (a.fleet) a.fleet.write(a.fi, a.mesh, vis);
+        if (a.crowd) a.crowd.write(a.ci, a.mesh, vis, a.riderY);
+        if (a.group) {
+          a.group.visible = vis;
+          a.group.position.copy(a.mesh.position);
+          a.group.rotation.copy(a.mesh.rotation);
+        }
+      });
+      Object.values(this.fleets).forEach((f) => f.commit());
+      this.crowd.commit(elapsedTime);
+      this.riders.commit(elapsedTime);
+    }
+
+    // Flugzeuge kreuzen den Himmel über dem Spieler
     this.planes.forEach((p) => {
+      p.mesh.visible = active;
+      p.shadow.visible = active;
+      if (!active || !playerPos) return;
+      const reset = () => {
+        p.x = playerPos.x - 1400;
+        p.z = playerPos.z - 500 + p.offset * 700 + Math.random() * 300;
+      };
+      if (!p.init) { reset(); p.x += p.offset * 900; p.init = true; }
       p.x += p.vx * dt;
       p.z += p.vz * dt;
-      if (p.x > 125) { p.x = -125; p.z = -55 + Math.random() * 90; }
+      if (p.x - playerPos.x > 1500) reset();
       p.mesh.position.set(p.x, p.y, p.z);
       p.mesh.lookAt(p.x + p.vx, p.y, p.z + p.vz);
-      p.shadow.position.set(p.x - 4, 0.56, p.z + 4);
+      p.shadow.position.set(p.x - p.y * 0.5, 0.3, p.z - p.y * 0.35);
       p.shadow.rotation.z = -Math.atan2(p.vz, p.vx);
     });
 
-    // Update animated Berlin pedestrians
-    this.pedestrians.forEach((p) => {
-      p.t += p.dir * dt * p.speed;
-      if (p.t > 1) { p.t = 1; p.dir = -1; }
-      else if (p.t < 0) { p.t = 0; p.dir = 1; }
-
-      const pos = p.curve.getPointAt(p.t);
-      p.curve.getTangentAt(p.t, tangent).normalize();
-      if (p.dir < 0) tangent.negate();
-      right.crossVectors(tangent, up).normalize();
-
-      p.mesh.position.set(
-        pos.x + right.x * p.sidewalkOffset,
-        0.48,
-        pos.z + right.z * p.sidewalkOffset
-      );
-      p.mesh.lookAt(
-        p.mesh.position.x + tangent.x,
-        0.48,
-        p.mesh.position.z + tangent.z
-      );
-
-      // Cute pixel walking leg swing
-      const swing = Math.sin(elapsedTime * 8 + p.phase) * 0.45;
-      p.legL.rotation.x = swing;
-      p.legR.rotation.x = -swing;
-    });
-
-    // Update Polizei patrol / chase cars
+    // Polizei-Streifen
     for (let i = this.policeCars.length - 1; i >= 0; i--) {
       const pol = this.policeCars[i];
       pol.life -= dt;
-      const blue = Math.floor(elapsedTime * 10) % 2 === 0;
-      pol.sirenMesh.material.color.set(blue ? '#00a8ff' : '#ef4444');
+      const blue = Math.floor(elapsedTime * 8) % 2 === 0;
+      pol.mats[0].emissiveIntensity = blue ? 3.0 : 0.2;
+      pol.mats[1].emissiveIntensity = blue ? 0.2 : 3.0;
 
       if (playerPos && wantedStars >= 1) {
         const dx = playerPos.x - pol.mesh.position.x;
         const dz = playerPos.z - pol.mesh.position.z;
         const dist = Math.hypot(dx, dz);
-        if (dist > 3.5) {
-          const spd = 4.2 + wantedStars * 1.1;
+        if (dist > 2.5) {
+          const base = (5.5 + wantedStars * 1.4) * (this.policeSpeedMult || 1) * (pol.sek ? 1.1 : 1);
+          // Bei Verfolgungsjagden halten die Streifen fast mit (je nach Stufe)
+          const spd = Math.max(base, (this.policeTargetSpeed || 0) * 0.82 * (this.policeSpeedMult || 1));
           pol.mesh.position.x += (dx / dist) * spd * dt;
           pol.mesh.position.z += (dz / dist) * spd * dt;
-          pol.mesh.lookAt(playerPos.x, 0.48, playerPos.z);
+          pol.mesh.rotation.y = Math.atan2(dx, dz);
         }
       }
 

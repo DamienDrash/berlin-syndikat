@@ -1,31 +1,100 @@
 import * as THREE from 'three';
 import {
-  getAltbauTexture,
   getRoofTexture,
   getBusinessTexture,
-  getSimCityGroundTexture,
-  getGrassTexture,
   getWaterTexture,
-  getRoadTexture,
-  getBrickTexture
+  getFacadeAtlasTexture
 } from './pixelTextures.js';
 import {
   geoToWorld,
+  OSM_OVERVIEW,
   BERLIN_DISTRICT_POLYGONS,
-  BERLIN_STREETS,
-  SPREE_PATH,
-  HAVEL_PATH,
-  LANDWEHRKANAL_PATH,
-  BERLIN_LAKES,
-  RINGBAHN_PATH,
-  U1_HOCHBAHN_PATH,
+  BERLIN_BOUNDS,
   BERLIN_LANDMARKS,
   getPolygonCentroid,
-  pointInPolygon,
-  distToSegment
+  polygonArea,
+  pointInRings,
+  flatToPts
 } from '../data/berlinMapGeo.js';
+import { OsmTileManager } from './osmTiles.js';
+import { initModels, setVehicleLightLevel } from './models.js';
 import { BerlinTrafficSystem } from './berlinTraffic.js';
+import { MissionRunner } from './missions.js';
+import { StreetLife } from './streetLife.js';
 import { GTAPlayer } from './gtaPlayer.js';
+
+// Maßstab: 1 Einheit = 1 Meter. Karte: echte OpenStreetMap-Daten (Straßen, Gebäude, Gewässer, Bezirke).
+const FRUSTUM = 110;            // sichtbare Höhe in Metern bei zoom = 1
+const GTA_ZOOM = 0.85;          // ~130 m Bildhöhe im Straßenmodus
+const MIN_ZOOM = FRUSTUM / 60000;
+const MAX_ZOOM = FRUSTUM / 30;
+const TILE_STREAM_EXTENT = 2600; // ab dieser Bildhöhe (m) werden Detailkacheln gestreamt
+const LABEL_EXTENT = 5000;       // ab dieser Bildhöhe erscheinen die Bezirkslabels
+
+// Bekannte Straßenpunkte je Bezirk (Spawn/Teleport); wird nach dem Laden auf die nächste Fahrbahn gesetzt
+const _projV = new THREE.Vector3();
+
+const DISTRICT_SPAWNS = {
+  mitte: [52.5170, 13.3889],                    // Friedrichstraße / Unter den Linden
+  friedrichshain_kreuzberg: [52.4993, 13.4183],  // Kottbusser Tor
+  neukoelln: [52.4815, 13.4405],                 // Sonnenallee
+  charlottenburg_wilmersdorf: [52.5033, 13.3285],// Kurfürstendamm
+  tempelhof_schoeneberg: [52.4846, 13.3858],     // Tempelhofer Damm
+  pankow: [52.5413, 13.4123],                    // Schönhauser Allee
+  lichtenberg: [52.5141, 13.4985],               // Frankfurter Allee
+  reinickendorf: [52.5633, 13.3283],             // Kurt-Schumacher-Platz
+  spandau: [52.5367, 13.2035],                   // Altstadt Spandau
+  steglitz_zehlendorf: [52.4580, 13.3215],       // Schloßstraße
+  treptow_koepenick: [52.4565, 13.5790],         // Bahnhofstraße Köpenick
+  marzahn_hellersdorf: [52.5445, 13.5455]        // Marzahner Promenade
+};
+
+const GROUND_TINTS = {
+  mitte: '#b9b2a6',
+  friedrichshain_kreuzberg: '#b8ada3',
+  neukoelln: '#bcb0a2',
+  charlottenburg_wilmersdorf: '#bdb7aa',
+  tempelhof_schoeneberg: '#b9b0a4',
+  pankow: '#b4b29f',
+  lichtenberg: '#b1b2aa',
+  reinickendorf: '#aeb39f',
+  spandau: '#afb39f',
+  steglitz_zehlendorf: '#a9b39a',
+  treptow_koepenick: '#a8b298',
+  marzahn_hellersdorf: '#b0b3ab'
+};
+
+function triangulateFlat(polys, y, positions, indices) {
+  // polys: [[outerPts, ...holePts]] mit {x,z}
+  polys.forEach((rings) => {
+    const toV2 = (r) => r.map((p) => new THREE.Vector2(p.x, p.z));
+    const outer = toV2(rings[0]);
+    if (outer.length < 3) return;
+    const holes = rings.slice(1).filter((h) => h.length >= 3).map(toV2);
+    let faces;
+    try { faces = THREE.ShapeUtils.triangulateShape(outer, holes); } catch (e) { return; }
+    const all = outer.concat(...holes);
+    const base = positions.length / 3;
+    all.forEach((p) => positions.push(p.x, y, p.y));
+    faces.forEach(([a, b, c]) => {
+      const A = all[a], B = all[b], C = all[c];
+      const cross = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x);
+      if (cross < 0) indices.push(base + a, base + b, base + c);
+      else indices.push(base + a, base + c, base + b);
+    });
+  });
+}
+
+function flatGeometry(polys, y) {
+  const positions = [];
+  const indices = [];
+  triangulateFlat(polys, y, positions, indices);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
 
 export class BerlinWorld {
   constructor(container, districts, callbacks = {}) {
@@ -33,11 +102,11 @@ export class BerlinWorld {
     this.districts = districts;
     this.cb = callbacks;
 
-    this.mode = 'gta'; // 'gta' (street-level playable character) | 'simcity' (12-district overview)
-    this.pixelScale = 1.0; // Crisp integer 64-bit HDR rendering (zero shimmer)
+    this.mode = 'gta'; // 'gta' (Straßenebene) | 'simcity' (Übersicht aller 12 Bezirke)
+    this.pixelScale = 1.0;
     this.selectedDistrictId = 'neukoelln';
     this.hoveredDistrictId = null;
-    this.placementBizDef = null; // When set, next map click places this business right there!
+    this.placementBizDef = null;
 
     this.districtMeshes = new Map();
     this.districtBorders = new Map();
@@ -47,22 +116,18 @@ export class BerlinWorld {
     this.districtPolysWorld = new Map();
     this.businessMeshes = new Map();
 
-    this.streetCurves = [];
-    this.streetSegments = []; // For fast building clearance & live street name detection
-    this.ringbahnCurve = null;
-    this.u1Curve = null;
     this.waterTex = null;
     this.tvBeacon = null;
+    this.overviewLines = [];
 
-    // Orthographic Isometric Camera
-    this.camTarget = new THREE.Vector3(10, 0, 14);
-    this.camDesiredTarget = new THREE.Vector3(10, 0, 14);
+    this.camTarget = new THREE.Vector3(0, 0, 0);
+    this.camDesiredTarget = new THREE.Vector3(0, 0, 0);
     this.camYaw = Math.PI * 0.25;
     this.camDesiredYaw = Math.PI * 0.25;
     this.camPitch = 0.615;
-    this.zoom = 3.2;
-    this.desiredZoom = 3.2;
-    this.frustumSize = 110;
+    this.zoom = GTA_ZOOM;
+    this.desiredZoom = GTA_ZOOM;
+    this.frustumSize = FRUSTUM;
 
     this.isDragging = false;
     this.dragMoved = false;
@@ -78,27 +143,115 @@ export class BerlinWorld {
     this._initLights();
     this._buildBrandenburgTerrain();
     this._buildRealBerlinDistricts();
-    this._buildRiversAndLakes();
-    this._buildRealBerlinStreets();
-    this._buildRailNetworks();
+    this._buildOverviewLayers();
     this._buildRealLandmarks();
-    this._populateInstancedCity();
 
-    // Traffic (cars, taxis, BVG buses, trams, S-Bahn, U-Bahn, bikes, e-scooters, planes) + 96 pedestrians
-    this.traffic = new BerlinTrafficSystem(
-      this.scene,
-      this.streetCurves,
-      this.ringbahnCurve,
-      this.u1Curve
-    );
+    // Detailkarte: echte Gebäude/Straßen als gestreamte 500-m-Kacheln
+    this.nightUniform = { value: 0 };
+    // Durchblick: Gebäude/Bäume zwischen Kamera und Spielfigur werden ausgeblendet
+    this.cutUniforms = {
+      uCutPos: { value: new THREE.Vector3() },
+      uCutDir: { value: new THREE.Vector3(0, 1, 0) },
+      uCutOn: { value: 0 }
+    };
+    this.tileMats = {
+      walls: this._makeFacadeMaterial(),
+      roofs: this._withCutaway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 'roofs'),
+      flat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
+      trees: this._withCutaway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }), 'trees')
+    };
+    this.tiles = new OsmTileManager(this.scene, this.tileMats);
 
-    // Playable GTA Protagonist starting on Sonnenallee (Neukölln)
-    const startPt = geoToWorld(52.481, 13.441);
+    // Detaillierte Fahrzeug-/Figurenmodelle (Lack- und Glasreflexionen)
+    initModels(this.renderer);
+
+    // Verkehr & Passanten auf dem echten Straßennetz rund um den Spieler
+    this.traffic = new BerlinTrafficSystem(this.scene, this.tiles);
+
+    // Spielfigur startet auf der Sonnenallee (Neukölln)
+    const startPt = geoToWorld(...DISTRICT_SPAWNS.neukoelln);
     this.player = new GTAPlayer(this.scene, startPt.x, startPt.z);
+    this.pendingSnap = true;
     this.camTarget.set(startPt.x, 0, startPt.z);
     this.camDesiredTarget.set(startPt.x, 0, startPt.z);
+    this._streamTimer = 0;
+
+    // Straßenjobs (Marker, Kämpfe, Fahndung)
+    this.missions = new MissionRunner(this, {});
+    this.streetLife = new StreetLife(this, {});
+    this.aimPoint = null;
+    this.fireHeld = false;
+    this._aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.0);
+    this._aimV = new THREE.Vector3();
 
     this._bindControls();
+  }
+
+  // Fragmente im Zylinder zwischen Spieler und Kamera per Raster-Dithering verwerfen
+  _cutawayShader(shader) {
+    Object.assign(shader.uniforms, this.cutUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;\nuniform vec3 uCutPos; uniform vec3 uCutDir; uniform float uCutOn;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        if (uCutOn > 0.5) {
+          vec3 d = vCutW - uCutPos;
+          float t = dot(d, uCutDir);
+          float perp = length(d - t * uCutDir);
+          if (t > 1.5 && vCutW.y > 2.2) {
+            float fade = 1.0 - smoothstep(7.0, 11.0, perp);
+            vec2 g = floor(gl_FragCoord.xy);
+            float dither = mod(g.x + g.y, 2.0) * 0.5 + mod(g.y, 2.0) * 0.25 + 0.12;
+            if (fade * 0.92 > dither) discard;
+          }
+        }`);
+  }
+
+  _withCutaway(mat, key) {
+    mat.onBeforeCompile = (shader) => this._cutawayShader(shader);
+    mat.customProgramCacheKey = () => `cutaway-${key}`;
+    return mat;
+  }
+
+  // Fassaden-Material: Atlas mit 16 Stilen, Putzfarbe pro Gebäude, nachts beleuchtete Fenster
+  _makeFacadeMaterial() {
+    const mat = new THREE.MeshStandardMaterial({ map: getFacadeAtlasTexture(), vertexColors: true, roughness: 0.82 });
+    const night = this.nightUniform;
+    mat.onBeforeCompile = (shader) => {
+      this._cutawayShader(shader);
+      shader.uniforms.uNight = night;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aCell;\nvarying float vCell;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvCell = aCell;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vCell;\nuniform float uNight;\nfloat facHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
+        .replace('#include <map_fragment>', `
+          float winGlow = 0.0;
+          {
+            vec2 f = fract(vMapUv);
+            float row = floor(vCell / 4.0 + 0.01);
+            float col = vCell - row * 4.0;
+            vec2 cuv = vec2((col + 0.015 + f.x * 0.97) / 4.0, (3.0 - row + 0.015 + f.y * 0.97) / 4.0);
+            vec4 tx = textureGrad(map, cuv, dFdx(vMapUv) * 0.2425, dFdy(vMapUv) * 0.2425);
+            float tint = clamp((tx.a - 0.75) * 4.0, 0.0, 1.0);
+            float glass = clamp((0.75 - tx.a) * 4.0, 0.0, 1.0);
+            diffuseColor.rgb *= tx.rgb * mix(vec3(1.0), vColor, tint);
+            vec2 cellId = floor(vMapUv) + vec2(vColor.r * 97.0, vColor.g * 131.0 + vCell * 7.0);
+            float lit = step(facHash(cellId), 0.38);
+            winGlow = glass * lit * uNight;
+          }
+        `)
+        .replace('#include <color_fragment>', '')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.74, 0.38) * winGlow * 1.6;');
+    };
+    mat.customProgramCacheKey = () => 'osm-facade-atlas';
+    return mat;
+  }
+
+  get viewExtent() {
+    return this.frustumSize / this.zoom;
   }
 
   _initRenderer() {
@@ -212,8 +365,8 @@ export class BerlinWorld {
 
   _initScene() {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#4a86c2');
-    this.scene.fog = new THREE.Fog('#5d94cc', 240, 480);
+    this.scene.background = new THREE.Color('#8fb4d8');
+    this.scene.fog = new THREE.Fog('#9fbcd9', 2000, 6000);
 
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
@@ -223,8 +376,8 @@ export class BerlinWorld {
       (this.frustumSize * aspect) / 2,
       this.frustumSize / 2,
       -this.frustumSize / 2,
-      -200,
-      500
+      1,
+      5000
     );
     this.camera.zoom = this.zoom;
     this.camera.updateProjectionMatrix();
@@ -232,563 +385,256 @@ export class BerlinWorld {
   }
 
   _initLights() {
-    this.hemiLight = new THREE.HemisphereLight('#d8ecff', '#3a543c', 1.15);
+    this.hemiLight = new THREE.HemisphereLight('#e4f0ff', '#5a5246', 1.25);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight('#fff2d4', 2.0);
-    this.sunLight.position.set(85, 130, 60);
+    this.sunDir = new THREE.Vector3(0.45, 0.78, 0.32).normalize();
+    this.sunLight = new THREE.DirectionalLight('#fff2d4', 2.1);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
-    this.sunLight.shadow.camera.near = 10;
-    this.sunLight.shadow.camera.far = 340;
-    const d = 120;
-    this.sunLight.shadow.camera.left = -d;
-    this.sunLight.shadow.camera.right = d;
-    this.sunLight.shadow.camera.top = d;
-    this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.bias = -0.0004;
+    this.sunLight.shadow.normalBias = 0.4;
     this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
 
-    this.fillLight = new THREE.DirectionalLight('#7cc4ff', 0.45);
-    this.fillLight.position.set(-80, 50, -70);
+    this.fillLight = new THREE.DirectionalLight('#9cc8ff', 0.45);
+    this.fillLight.position.set(-0.6, 0.5, -0.7);
     this.scene.add(this.fillLight);
   }
 
+  _updateSun() {
+    const E = this.viewExtent;
+    const t = this.camTarget;
+    const shadows = E < 900;
+    this.sunLight.castShadow = shadows;
+    const half = Math.min(700, Math.max(120, E * 0.9));
+    const sc = this.sunLight.shadow.camera;
+    if (sc.right !== half) {
+      sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half;
+      sc.near = 1; sc.far = 3000;
+      sc.updateProjectionMatrix();
+    }
+    this.sunLight.position.set(t.x + this.sunDir.x * 1200, this.sunDir.y * 1200, t.z + this.sunDir.z * 1200);
+    this.sunLight.target.position.set(t.x, 0, t.z);
+  }
+
   _buildBrandenburgTerrain() {
-    const grassTex = getGrassTexture();
-    const baseGeo = new THREE.BoxGeometry(380, 2.4, 320);
-    const topMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95 });
-    const dirtMat = new THREE.MeshStandardMaterial({ color: '#5c4632', roughness: 0.95 });
-    const base = new THREE.Mesh(baseGeo, [dirtMat, dirtMat, topMat, dirtMat, dirtMat, dirtMat]);
-    base.position.set(4, -1.35, 4);
-    base.receiveShadow = true;
-    this.scene.add(base);
+    const geo = new THREE.PlaneGeometry(140000, 140000);
+    geo.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#7d9a62', roughness: 1 }));
+    mesh.position.y = -0.3;
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
   }
 
   _buildRealBerlinDistricts() {
-    const greenDistricts = new Set(['treptow_koepenick', 'steglitz_zehlendorf', 'spandau', 'reinickendorf', 'pankow']);
-
     this.districts.forEach((d) => {
-      const latLonPoly = BERLIN_DISTRICT_POLYGONS[d.id];
-      if (!latLonPoly) return;
+      const polys = BERLIN_DISTRICT_POLYGONS[d.id];
+      if (!polys || !polys.length) return;
 
-      const worldPts = latLonPoly.map(([lat, lon]) => geoToWorld(lat, lon));
-      this.districtPolysWorld.set(d.id, worldPts);
-      const centroid = getPolygonCentroid(latLonPoly);
+      // größtes Teilpolygon für Schwerpunkt/Label
+      const main = polys.reduce((a, b) => (Math.abs(polygonArea(a[0])) >= Math.abs(polygonArea(b[0])) ? a : b));
+      this.districtPolysWorld.set(d.id, polys);
+      const centroid = getPolygonCentroid(main);
       this.districtCentroids.set(d.id, centroid);
-      this.districtAnchors.set(d.id, new THREE.Vector3(centroid.x, 7.5, centroid.z));
+      this.districtAnchors.set(d.id, new THREE.Vector3(centroid.x, 30, centroid.z));
 
-      const shape = new THREE.Shape();
-      worldPts.forEach((pt, i) => {
-        if (i === 0) shape.moveTo(pt.x, -pt.z);
-        else shape.lineTo(pt.x, -pt.z);
+      const geo = flatGeometry(polys, 0);
+      const mat = new THREE.MeshStandardMaterial({
+        color: GROUND_TINTS[d.id] || '#b5b0a5',
+        roughness: 0.97,
+        emissive: new THREE.Color(d.color),
+        emissiveIntensity: 0
       });
-      shape.closePath();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      mesh.userData = { districtId: d.id };
+      this.scene.add(mesh);
+      this.districtMeshes.set(d.id, mesh);
+      this.districtPlatforms.push(mesh);
 
-      const extrudeGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.55, bevelEnabled: false });
-      extrudeGeo.rotateX(-Math.PI / 2);
-
-      const groundTex = getSimCityGroundTexture(d.color, greenDistricts.has(d.id));
-      groundTex.repeat.set(0.14, 0.14);
-
-      const topMat = new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.92 });
-      const sideMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.85 });
-
-      const districtMesh = new THREE.Mesh(extrudeGeo, [topMat, sideMat]);
-      districtMesh.position.y = -0.18;
-      districtMesh.receiveShadow = true;
-      districtMesh.userData = { districtId: d.id };
-      this.scene.add(districtMesh);
-      this.districtMeshes.set(d.id, districtMesh);
-      this.districtPlatforms.push(districtMesh);
-
-      const linePts = worldPts.map((p) => new THREE.Vector3(p.x, 0.42, p.z));
-      linePts.push(linePts[0].clone());
-      const lineMat = new THREE.LineBasicMaterial({ color: d.color, transparent: true, opacity: 0.72 });
-      this.scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(linePts), lineMat));
+      const lineMat = new THREE.LineBasicMaterial({ color: d.color, transparent: true, opacity: 0.72, depthTest: false });
+      polys.forEach((rings) => {
+        const pts = rings[0].map((p) => new THREE.Vector3(p.x, 0.5, p.z));
+        pts.push(pts[0].clone());
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat);
+        line.renderOrder = 5;
+        this.scene.add(line);
+      });
       this.districtBorders.set(d.id, lineMat);
     });
   }
 
-  _buildRiversAndLakes() {
+  _buildOverviewLayers() {
+    // Großflächige Gewässer und Grünflächen (vereinfacht) – sichtbar auf allen Zoomstufen
     this.waterTex = getWaterTexture();
-    const waterMat = new THREE.MeshStandardMaterial({
-      map: this.waterTex,
-      roughness: 0.25,
-      metalness: 0.2,
-      emissive: '#0c3554',
-      emissiveIntensity: 0.25
+    this.waterTex.repeat.set(1 / 40, 1 / 40);
+    const waterMat = new THREE.MeshStandardMaterial({ color: '#3d7fb5', roughness: 0.3, metalness: 0.1 });
+    const waterPolys = OSM_OVERVIEW.water.map((rings) => rings.map(flatToPts));
+    const water = new THREE.Mesh(flatGeometry(waterPolys, 0.05), waterMat);
+    water.receiveShadow = true;
+    this.scene.add(water);
+
+    const greenColors = ['#78ab62', '#4a8150', '#869f70', '#8cab70', '#b8b07a', '#8fa892'];
+    const byKind = new Map();
+    OSM_OVERVIEW.green.forEach(([kind, rings]) => {
+      if (!byKind.has(kind)) byKind.set(kind, []);
+      byKind.get(kind).push(rings.map(flatToPts));
     });
-    const bankMat = new THREE.MeshStandardMaterial({ color: '#c2b280', roughness: 0.95 });
-
-    const addRiver = (pathLatLon, width) => {
-      const pts = pathLatLon.map(([lat, lon]) => {
-        const p = geoToWorld(lat, lon);
-        return new THREE.Vector3(p.x, 0.41, p.z);
-      });
-      const curve = new THREE.CatmullRomCurve3(pts);
-      const sampled = curve.getPoints(64);
-      for (let i = 0; i < sampled.length - 1; i++) {
-        const a = sampled[i];
-        const b = sampled[i + 1];
-        const len = a.distanceTo(b) + 0.35;
-        this.streetSegments.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, pad: width * 0.8, name: null });
-
-        const bank = new THREE.Mesh(new THREE.BoxGeometry(width + 0.7, 0.1, len), bankMat);
-        bank.position.set((a.x + b.x) / 2, 0.39, (a.z + b.z) / 2);
-        bank.lookAt(b.x, 0.39, b.z);
-        this.scene.add(bank);
-
-        const seg = new THREE.Mesh(new THREE.BoxGeometry(width, 0.13, len), waterMat);
-        seg.position.set((a.x + b.x) / 2, 0.41, (a.z + b.z) / 2);
-        seg.lookAt(b.x, 0.41, b.z);
-        this.scene.add(seg);
-      }
-    };
-
-    addRiver(SPREE_PATH, 3.1);
-    addRiver(HAVEL_PATH, 3.6);
-    addRiver(LANDWEHRKANAL_PATH, 1.45);
-
-    BERLIN_LAKES.forEach((lake) => {
-      const p = geoToWorld(lake.lat, lake.lon);
-      const bankGeo = new THREE.CylinderGeometry(1, 1, 0.12, 16);
-      bankGeo.scale(lake.rx + 0.6, 1, lake.rz + 0.6);
-      const bankMesh = new THREE.Mesh(bankGeo, bankMat);
-      bankMesh.position.set(p.x, 0.39, p.z);
-      this.scene.add(bankMesh);
-
-      const geo = new THREE.CylinderGeometry(1, 1, 0.16, 16);
-      geo.scale(lake.rx, 1, lake.rz);
-      const mesh = new THREE.Mesh(geo, waterMat);
-      mesh.position.set(p.x, 0.42, p.z);
-      this.scene.add(mesh);
-    });
-  }
-
-  _buildRealBerlinStreets() {
-    const roadTex = getRoadTexture();
-    const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.85 });
-    const sidewalkMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.92 });
-    const crosswalkMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
-
-    BERLIN_STREETS.forEach((st) => {
-      const pts = st.pts.map(([lat, lon]) => {
-        const p = geoToWorld(lat, lon);
-        return new THREE.Vector3(p.x, 0.46, p.z);
-      });
-      const curve = new THREE.CatmullRomCurve3(pts);
-      this.streetCurves.push({
-        name: st.name,
-        curve,
-        width: st.width,
-        bus: st.bus,
-        tram: st.tram
-      });
-
-      const sampled = curve.getPoints(28);
-      for (let i = 0; i < sampled.length - 1; i++) {
-        const a = sampled[i];
-        const b = sampled[i + 1];
-        const len = a.distanceTo(b) + 0.2;
-        this.streetSegments.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, pad: st.width * 0.9 + 1.1, name: st.name });
-
-        // Raised SimCity/GTA sidewalk bed underneath the asphalt
-        const sw = new THREE.Mesh(new THREE.BoxGeometry(st.width + 1.6, 0.08, len), sidewalkMat);
-        sw.position.set((a.x + b.x) / 2, 0.43, (a.z + b.z) / 2);
-        sw.lookAt(b.x, 0.43, b.z);
-        sw.receiveShadow = true;
-        this.scene.add(sw);
-
-        // Asphalt street with lane markings
-        const road = new THREE.Mesh(new THREE.BoxGeometry(st.width, 0.09, len), roadMat);
-        road.position.set((a.x + b.x) / 2, 0.45, (a.z + b.z) / 2);
-        road.lookAt(b.x, 0.45, b.z);
-        road.receiveShadow = true;
-        this.scene.add(road);
-
-        // Periodic zebra crosswalks for pedestrians
-        if (i % 7 === 3) {
-          const cw = new THREE.Mesh(new THREE.BoxGeometry(st.width * 0.88, 0.1, 0.55), crosswalkMat);
-          cw.position.set((a.x + b.x) / 2, 0.46, (a.z + b.z) / 2);
-          cw.lookAt(b.x, 0.46, b.z);
-          this.scene.add(cw);
-        }
-      }
-    });
-  }
-
-  _buildRailNetworks() {
-    // S-Bahn Ringbahn ("Hundekopf")
-    const rPts = RINGBAHN_PATH.map(([lat, lon]) => {
-      const p = geoToWorld(lat, lon);
-      return new THREE.Vector3(p.x, 1.35, p.z);
-    });
-    this.ringbahnCurve = new THREE.CatmullRomCurve3(rPts, true);
-    const ringTrack = new THREE.Mesh(
-      new THREE.TubeGeometry(this.ringbahnCurve, 120, 0.24, 6, true),
-      new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.65 })
-    );
-    ringTrack.castShadow = true;
-    this.scene.add(ringTrack);
-
-    // U1 Hochbahn Viaduct (Kreuzberg / Warschauer Str.)
-    const uPts = U1_HOCHBAHN_PATH.map(([lat, lon]) => {
-      const p = geoToWorld(lat, lon);
-      return new THREE.Vector3(p.x, 2.15, p.z);
-    });
-    this.u1Curve = new THREE.CatmullRomCurve3(uPts, false);
-    const u1Track = new THREE.Mesh(
-      new THREE.TubeGeometry(this.u1Curve, 48, 0.22, 6, false),
-      new THREE.MeshStandardMaterial({ color: '#3b6e5c', roughness: 0.7 })
-    );
-    u1Track.castShadow = true;
-    this.scene.add(u1Track);
-  }
-
-  _populateInstancedCity() {
-    // High-performance InstancedMesh for 1,400+ dense Berlin Blockrandbebauung buildings + 700+ trees!
-    const altbauTex = getAltbauTexture('#e2d2bc', '#8f3f32', '#ffe999', 7);
-    const roofTex = getRoofTexture('#8f3f32');
-    const sideMat = new THREE.MeshStandardMaterial({ map: altbauTex, roughness: 0.82 });
-    const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.88 });
-
-    const bldgMatrices = [];
-    const bldgColors = [];
-    const treeTrunkMatrices = [];
-    const treeCrownMatrices = [];
-    const treeCrownColors = [];
-
-    const tfPos = geoToWorld(BERLIN_LANDMARKS.tempelhoferFeld.lat, BERLIN_LANDMARKS.tempelhoferFeld.lon);
-    const tgPos = geoToWorld(BERLIN_LANDMARKS.siegessaeule.lat, BERLIN_LANDMARKS.siegessaeule.lon);
-
-    const dummy = new THREE.Object3D();
-    const color = new THREE.Color();
-
-    const districtTints = {
-      mitte: '#e2d7c5',
-      friedrichshain_kreuzberg: '#e0a996',
-      neukoelln: '#e6b892',
-      charlottenburg_wilmersdorf: '#f5efe2',
-      tempelhof_schoeneberg: '#dec0ab',
-      pankow: '#e8d7be',
-      lichtenberg: '#cdd6e0',
-      reinickendorf: '#d9d2c5',
-      spandau: '#decab4',
-      steglitz_zehlendorf: '#f2ece0',
-      treptow_koepenick: '#dfd2be',
-      marzahn_hellersdorf: '#cbd5e1'
-    };
-
-    const outerGreen = new Set(['treptow_koepenick', 'steglitz_zehlendorf', 'spandau']);
-    const plattenbau = new Set(['marzahn_hellersdorf', 'lichtenberg']);
-
-    let rng = 133742;
-    const rand = () => {
-      rng = (rng * 16807) % 2147483647;
-      return (rng - 1) / 2147483646;
-    };
-
-    this.districts.forEach((d) => {
-      const poly = this.districtPolysWorld.get(d.id);
-      if (!poly) return;
-
-      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-      poly.forEach((p) => {
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-        if (p.z < minZ) minZ = p.z;
-        if (p.z > maxZ) maxZ = p.z;
-      });
-
-      const isGreen = outerGreen.has(d.id);
-      const isPlatte = plattenbau.has(d.id);
-      const step = isGreen ? 5.2 : 3.8;
-      let count = 0;
-
-      for (let x = Math.floor(minX) + 1.5; x < maxX - 1.5; x += step) {
-        for (let z = Math.floor(minZ) + 1.5; z < maxZ - 1.5; z += step) {
-          if (count > 140) continue;
-          if (!pointInPolygon(x, z, poly)) continue;
-          if (Math.hypot(x - tfPos.x, z - tfPos.z) < 7.2) continue;
-          if (Math.hypot(x - tgPos.x, z - tgPos.z) < 5.5) continue;
-
-          // Keep real Berlin streets & rivers completely clear!
-          let blocked = false;
-          for (let s = 0; s < this.streetSegments.length; s++) {
-            const seg = this.streetSegments[s];
-            if (distToSegment(x, z, seg.ax, seg.az, seg.bx, seg.bz) < seg.pad) {
-              blocked = true;
-              break;
-            }
-          }
-          if (blocked) continue;
-
-          if ((isGreen && rand() < 0.56) || rand() < 0.16) {
-            dummy.position.set(x, 0.72, z);
-            dummy.scale.set(0.32, 0.75, 0.32);
-            dummy.rotation.set(0, 0, 0);
-            dummy.updateMatrix();
-            treeTrunkMatrices.push(dummy.matrix.clone());
-
-            dummy.position.set(x, 1.55, z);
-            const cs = 1.1 + rand() * 0.6;
-            dummy.scale.set(cs, 1.25 + rand() * 0.6, cs);
-            dummy.updateMatrix();
-            treeCrownMatrices.push(dummy.matrix.clone());
-            treeCrownColors.push(new THREE.Color(rand() > 0.5 ? '#2d6a4f' : '#40916c'));
-            continue;
-          }
-
-          count++;
-          const bw = isPlatte ? 3.2 : (2.1 + rand() * 1.1);
-          const bd = isPlatte ? 1.6 : (2.1 + rand() * 1.1);
-          const bh = isPlatte ? (4.6 + rand() * 4.0) : (2.4 + rand() * 2.6);
-
-          dummy.position.set(x, 0.4 + bh / 2, z);
-          dummy.scale.set(bw, bh, bd);
-          dummy.rotation.set(0, 0, 0);
-          dummy.updateMatrix();
-          bldgMatrices.push(dummy.matrix.clone());
-
-          color.set(districtTints[d.id] || '#e2d2bc');
-          color.offsetHSL(0, 0, (rand() - 0.5) * 0.1);
-          bldgColors.push(color.clone());
-        }
-      }
-    });
-
-    // Create InstancedMesh for all Berlin buildings (1 draw call!)
-    const bldgGeo = new THREE.BoxGeometry(1, 1, 1);
-    const bldgInst = new THREE.InstancedMesh(bldgGeo, [sideMat, sideMat, roofMat, roofMat, sideMat, sideMat], bldgMatrices.length);
-    bldgInst.castShadow = true;
-    bldgInst.receiveShadow = true;
-    bldgMatrices.forEach((m, i) => {
-      bldgInst.setMatrixAt(i, m);
-      bldgInst.setColorAt(i, bldgColors[i]);
-    });
-    bldgInst.instanceMatrix.needsUpdate = true;
-    if (bldgInst.instanceColor) bldgInst.instanceColor.needsUpdate = true;
-    this.scene.add(bldgInst);
-
-    // Create InstancedMesh for all Berlin trees (2 draw calls!)
-    if (treeTrunkMatrices.length > 0) {
-      const trunkInst = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(1, 1, 1),
-        new THREE.MeshStandardMaterial({ color: '#5c4033', roughness: 0.9 }),
-        treeTrunkMatrices.length
+    byKind.forEach((polys, kind) => {
+      const m = new THREE.Mesh(
+        flatGeometry(polys, 0.02 + kind * 0.002),
+        new THREE.MeshStandardMaterial({ color: greenColors[kind] || greenColors[0], roughness: 1 })
       );
-      const crownInst = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(1, 1, 1),
-        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 }),
-        treeCrownMatrices.length
-      );
-      crownInst.castShadow = true;
-      treeTrunkMatrices.forEach((m, i) => trunkInst.setMatrixAt(i, m));
-      treeCrownMatrices.forEach((m, i) => {
-        crownInst.setMatrixAt(i, m);
-        crownInst.setColorAt(i, treeCrownColors[i]);
-      });
-      trunkInst.instanceMatrix.needsUpdate = true;
-      crownInst.instanceMatrix.needsUpdate = true;
-      if (crownInst.instanceColor) crownInst.instanceColor.needsUpdate = true;
-      this.scene.add(trunkInst);
-      this.scene.add(crownInst);
-    }
+      m.receiveShadow = true;
+      this.scene.add(m);
+    });
+
+    // Hauptstraßen und Bahnstrecken als Linien für die Stadtübersicht
+    const roadColors = ['#f59e0b', '#f97316', '#fbbf24', '#fde68a', '#f1f5f9'];
+    const roadVerts = new Map();
+    OSM_OVERVIEW.roads.forEach(([code, flat]) => {
+      if (!roadVerts.has(code)) roadVerts.set(code, []);
+      const arr = roadVerts.get(code);
+      for (let i = 0; i < flat.length - 2; i += 2) arr.push(flat[i], 1.0, flat[i + 1], flat[i + 2], 1.0, flat[i + 3]);
+    });
+    [...roadVerts.keys()].sort((a, b) => b - a).forEach((code) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(roadVerts.get(code), 3));
+      const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: roadColors[code] || '#ffffff', transparent: true, opacity: code <= 2 ? 0.95 : 0.6 }));
+      l.renderOrder = 4 - code;
+      this.scene.add(l);
+      this.overviewLines.push(l);
+    });
+    const railVerts = [];
+    OSM_OVERVIEW.rail.forEach(([, flat]) => {
+      for (let i = 0; i < flat.length - 2; i += 2) railVerts.push(flat[i], 1.0, flat[i + 1], flat[i + 2], 1.0, flat[i + 3]);
+    });
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(railVerts, 3));
+    const rl = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: '#7c3aed', transparent: true, opacity: 0.55 }));
+    this.scene.add(rl);
+    this.overviewLines.push(rl);
   }
 
   _buildRealLandmarks() {
-    // 1. Fernsehturm (Alexanderplatz)
+    // Fernsehturm (368 m, Kugel auf ~207 m) – maßstabsgetreu
     const tvPos = geoToWorld(BERLIN_LANDMARKS.fernsehturm.lat, BERLIN_LANDMARKS.fernsehturm.lon);
     const tvGroup = new THREE.Group();
-    tvGroup.position.set(tvPos.x, 0.42, tvPos.z);
+    tvGroup.position.set(tvPos.x, 0, tvPos.z);
     this.scene.add(tvGroup);
 
-    const shaftMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.5 });
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.15, 22, 8), shaftMat);
-    shaft.position.y = 11;
+    const shaftMat = new THREE.MeshStandardMaterial({ color: '#d4d8dd', roughness: 0.5 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 16, 250, 24), shaftMat);
+    shaft.position.y = 125;
     shaft.castShadow = true;
     tvGroup.add(shaft);
 
     const sphere = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(2.3, 1),
-      new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.2, metalness: 0.75 })
+      new THREE.SphereGeometry(16, 24, 16),
+      new THREE.MeshStandardMaterial({ color: '#c8ccd2', roughness: 0.25, metalness: 0.7 })
     );
-    sphere.position.y = 18.5;
+    sphere.position.y = 207;
     sphere.castShadow = true;
     tvGroup.add(sphere);
 
-    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.22, 10, 6), shaftMat);
-    antenna.position.y = 25.5;
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.6, 118, 10), new THREE.MeshStandardMaterial({ color: '#e5e7eb' }));
+    antenna.position.y = 250 + 59;
     tvGroup.add(antenna);
+    const redBand = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.8, 20, 10), new THREE.MeshStandardMaterial({ color: '#dc2626' }));
+    redBand.position.y = 340;
+    tvGroup.add(redBand);
 
     this.tvBeacon = new THREE.Mesh(
-      new THREE.BoxGeometry(0.65, 0.65, 0.65),
+      new THREE.SphereGeometry(2.5, 8, 6),
       new THREE.MeshBasicMaterial({ color: '#ff2a54' })
     );
-    this.tvBeacon.position.y = 30.8;
+    this.tvBeacon.position.y = 369;
     tvGroup.add(this.tvBeacon);
 
-    // 2. Brandenburger Tor
-    const btPos = geoToWorld(BERLIN_LANDMARKS.brandenburger.lat, BERLIN_LANDMARKS.brandenburger.lon);
-    const btGroup = new THREE.Group();
-    btGroup.position.set(btPos.x, 0.45, btPos.z);
-    const sandMat = new THREE.MeshStandardMaterial({ color: '#e5d5b5', roughness: 0.75 });
-    for (let x = -1.6; x <= 1.6; x += 0.8) {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.0, 0.55), sandMat);
-      col.position.set(x, 1.5, 0);
-      col.castShadow = true;
-      btGroup.add(col);
-    }
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.75, 0.9), sandMat);
-    lintel.position.y = 3.3;
-    btGroup.add(lintel);
-    const quadriga = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 0.75, 0.55),
-      new THREE.MeshStandardMaterial({ color: '#2a9d8f', metalness: 0.4 })
-    );
-    quadriga.position.y = 4.0;
-    btGroup.add(quadriga);
-    this.scene.add(btGroup);
-
-    // 3. Tiergarten + Goldene Siegessäule
+    // Siegessäule (67 m) mit goldener Viktoria
     const sgPos = geoToWorld(BERLIN_LANDMARKS.siegessaeule.lat, BERLIN_LANDMARKS.siegessaeule.lon);
-    const tgPark = new THREE.Mesh(
-      new THREE.BoxGeometry(10.5, 0.14, 5.2),
-      new THREE.MeshStandardMaterial({ color: '#387645', roughness: 0.95 })
-    );
-    tgPark.position.set(sgPos.x + 1.5, 0.44, sgPos.z);
-    this.scene.add(tgPark);
-
-    const colMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.35, 0.52, 5.5, 8),
-      new THREE.MeshStandardMaterial({ color: '#e2e8f0' })
-    );
-    colMesh.position.set(sgPos.x, 3.1, sgPos.z);
-    this.scene.add(colMesh);
-
-    const goldElse = new THREE.Mesh(
-      new THREE.BoxGeometry(0.65, 0.95, 0.65),
-      new THREE.MeshBasicMaterial({ color: '#facc15' })
-    );
-    goldElse.position.set(sgPos.x, 6.2, sgPos.z);
-    this.scene.add(goldElse);
-
-    // 4. Oberbaumbrücke
-    const obPos = geoToWorld(BERLIN_LANDMARKS.oberbaum.lat, BERLIN_LANDMARKS.oberbaum.lon);
-    const brickMat = new THREE.MeshStandardMaterial({ map: getBrickTexture(), roughness: 0.85 });
-    const obGroup = new THREE.Group();
-    obGroup.position.set(obPos.x, 0.5, obPos.z);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.8, 5.2), brickMat);
-    deck.position.y = 0.5;
-    obGroup.add(deck);
-    [-1.6, 1.6].forEach((tz) => {
-      const tw = new THREE.Mesh(new THREE.BoxGeometry(0.95, 3.8, 0.95), brickMat);
-      tw.position.set(0, 2.0, tz);
-      obGroup.add(tw);
-    });
-    this.scene.add(obGroup);
-
-    // 5. Tempelhofer Feld (Runways!)
-    const tfPos = geoToWorld(BERLIN_LANDMARKS.tempelhoferFeld.lat, BERLIN_LANDMARKS.tempelhoferFeld.lon);
-    const field = new THREE.Mesh(
-      new THREE.CylinderGeometry(6.8, 6.8, 0.12, 14),
-      new THREE.MeshStandardMaterial({ color: '#4d8b55', roughness: 0.95 })
-    );
-    field.position.set(tfPos.x, 0.43, tfPos.z);
-    this.scene.add(field);
-
-    const runwayMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.85 });
-    [-1.4, 1.4].forEach((rz) => {
-      const rw = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.15, 0.7), runwayMat);
-      rw.position.set(tfPos.x, 0.46, tfPos.z + rz);
-      this.scene.add(rw);
-    });
-
-    // 6. Gedächtniskirche, Olympiastadion, Zitadelle Spandau
-    const gdPos = geoToWorld(BERLIN_LANDMARKS.gedaechtnis.lat, BERLIN_LANDMARKS.gedaechtnis.lon);
-    const church = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 5.5, 1.5),
-      new THREE.MeshStandardMaterial({ color: '#9c8c78', roughness: 0.85 })
-    );
-    church.position.set(gdPos.x, 3.1, gdPos.z);
-    this.scene.add(church);
-    const blueCube = new THREE.Mesh(
-      new THREE.BoxGeometry(1.2, 3.4, 1.2),
-      new THREE.MeshStandardMaterial({ color: '#2563eb', emissive: '#1d4ed8', emissiveIntensity: 0.35 })
-    );
-    blueCube.position.set(gdPos.x + 1.8, 2.1, gdPos.z);
-    this.scene.add(blueCube);
-
-    const olPos = geoToWorld(BERLIN_LANDMARKS.olympiastadion.lat, BERLIN_LANDMARKS.olympiastadion.lon);
-    const stadium = new THREE.Mesh(
-      new THREE.TorusGeometry(2.5, 0.65, 6, 16),
-      new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.6 })
-    );
-    stadium.rotation.x = Math.PI / 2;
-    stadium.position.set(olPos.x, 1.1, olPos.z);
-    this.scene.add(stadium);
-
-    const ztPos = geoToWorld(BERLIN_LANDMARKS.zitadelle.lat, BERLIN_LANDMARKS.zitadelle.lon);
-    const fort = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.3, 2.2, 4), brickMat);
-    fort.position.set(ztPos.x, 1.5, ztPos.z);
-    this.scene.add(fort);
+    const sg = new THREE.Group();
+    sg.position.set(sgPos.x, 0, sgPos.z);
+    const stone = new THREE.MeshStandardMaterial({ color: '#b9a98f', roughness: 0.8 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(22, 8, 22), stone);
+    base.position.y = 4;
+    sg.add(base);
+    const hall = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 8, 16), stone);
+    hall.position.y = 12;
+    sg.add(hall);
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.4, 42, 16), new THREE.MeshStandardMaterial({ color: '#d6cbb5' }));
+    column.position.y = 16 + 21;
+    column.castShadow = true;
+    sg.add(column);
+    const victoria = new THREE.Mesh(new THREE.ConeGeometry(2.4, 9, 8), new THREE.MeshStandardMaterial({ color: '#e8b923', metalness: 0.8, roughness: 0.3, emissive: '#7a5a00', emissiveIntensity: 0.3 }));
+    victoria.position.y = 58 + 4.5;
+    victoria.castShadow = true;
+    sg.add(victoria);
+    this.scene.add(sg);
   }
 
   setMode(newMode) {
     this.mode = newMode === 'simcity' ? 'simcity' : 'gta';
     if (this.mode === 'gta') {
-      this.desiredZoom = 3.4;
+      this.desiredZoom = GTA_ZOOM;
       this.camDesiredTarget.set(this.player.pos.x, 0, this.player.pos.z);
     } else {
-      this.desiredZoom = 0.82;
+      this.desiredZoom = this._fitBerlinZoom();
+      this.camDesiredTarget.set((BERLIN_BOUNDS.minX + BERLIN_BOUNDS.maxX) / 2, 0, (BERLIN_BOUNDS.minZ + BERLIN_BOUNDS.maxZ) / 2);
     }
+  }
+
+  _fitBerlinZoom() {
+    const h = BERLIN_BOUNDS.maxZ - BERLIN_BOUNDS.minZ;
+    const w = BERLIN_BOUNDS.maxX - BERLIN_BOUNDS.minX;
+    const aspect = (this.container.clientWidth || window.innerWidth) / (this.container.clientHeight || window.innerHeight);
+    const needed = Math.max(h * 0.85, (w / aspect) * 0.85);
+    return Math.max(MIN_ZOOM, FRUSTUM / needed);
   }
 
   rotateCamera(deltaQuarterTurns) {
     this.camDesiredYaw += deltaQuarterTurns * (Math.PI / 2);
   }
 
+  getDistrictSpawn(districtId) {
+    const s = DISTRICT_SPAWNS[districtId];
+    if (s) return geoToWorld(s[0], s[1]);
+    return this.districtCentroids.get(districtId);
+  }
+
   teleportPlayerToDistrict(districtId) {
-    const c = this.districtCentroids.get(districtId);
+    const c = this.getDistrictSpawn(districtId);
     if (c) {
       this.player.teleport(c.x, c.z);
+      this.pendingSnap = true;
       this.camDesiredTarget.set(c.x, 0, c.z);
+      this.camTarget.set(c.x, 0, c.z);
     }
+  }
+
+  districtAt(x, z) {
+    for (const [id, polys] of this.districtPolysWorld.entries()) {
+      for (let i = 0; i < polys.length; i++) {
+        if (pointInRings(x, z, polys[i])) return id;
+      }
+    }
+    return null;
   }
 
   getPlayerLocationInfo() {
     const px = this.player.pos.x;
     const pz = this.player.pos.z;
-
-    let currentDistrict = this.selectedDistrictId;
-    for (const [id, poly] of this.districtPolysWorld.entries()) {
-      if (pointInPolygon(px, pz, poly)) {
-        currentDistrict = id;
-        break;
-      }
-    }
-
-    let nearestStreet = 'Berliner Kiezstraße';
-    let bestD = 9.0;
-    for (let i = 0; i < this.streetSegments.length; i++) {
-      const s = this.streetSegments[i];
-      if (!s.name) continue;
-      const d = distToSegment(px, pz, s.ax, s.az, s.bx, s.bz);
-      if (d < bestD) {
-        bestD = d;
-        nearestStreet = s.name;
-      }
-    }
-
-    return { districtId: currentDistrict, streetName: nearestStreet, x: px, z: pz };
+    const currentDistrict = this.districtAt(px, pz) || this.selectedDistrictId;
+    const st = this.tiles.nearestStreet(px, pz, 45);
+    return { districtId: currentDistrict, streetName: st ? st.name : 'Berliner Kiez', x: px, z: pz };
   }
 
   spawnPolicePatrol(districtId) {
     if (this.mode === 'gta') {
       this.traffic.spawnPoliceNear(this.player.pos.x, this.player.pos.z);
     } else {
-      const c = this.districtCentroids.get(districtId);
+      const c = this.getDistrictSpawn(districtId);
       if (c) this.traffic.spawnPoliceNear(c.x, c.z);
     }
   }
@@ -796,28 +642,36 @@ export class BerlinWorld {
   syncBusinesses(ownedBusinesses) {
     ownedBusinesses.forEach((biz) => {
       if (this.businessMeshes.has(biz.uid)) return;
-      const c = this.districtCentroids.get(biz.districtId);
-      const bx = biz.worldX !== undefined ? biz.worldX : (c ? c.x + (Math.random() - 0.5) * 10 : 0);
-      const bz = biz.worldZ !== undefined ? biz.worldZ : (c ? c.z + (Math.random() - 0.5) * 10 : 0);
+      let bx = biz.worldX;
+      let bz = biz.worldZ;
+      if (bx === undefined || bz === undefined) {
+        // Ohne Klickposition: in der Nähe des Bezirks-Spawns an einer Straße
+        const c = this.getDistrictSpawn(biz.districtId) || { x: 0, z: 0 };
+        const ang = Math.random() * Math.PI * 2;
+        const r = 40 + Math.random() * 160;
+        bx = c.x + Math.cos(ang) * r;
+        bz = c.z + Math.sin(ang) * r;
+      }
 
-      const h = 2.6 + biz.tier * 0.7;
-      const w = 2.6 + (biz.tier >= 4 ? 0.7 : 0);
+      const h = 9 + biz.tier * 3.5;
+      const w = 11 + (biz.tier >= 4 ? 4 : 0);
       const tex = getBusinessTexture(biz.typeId, biz.neonColor || '#00e5ff');
+      tex.repeat.set(1, 1);
       const sideMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 });
       const roofMat = new THREE.MeshStandardMaterial({ map: getRoofTexture('#334155'), roughness: 0.8 });
 
       const building = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), [
         sideMat, sideMat, roofMat, roofMat, sideMat, sideMat
       ]);
-      building.position.set(bx, 0.44 + h / 2, bz);
+      building.position.set(bx, h / 2, bz);
       building.castShadow = true;
       building.receiveShadow = true;
 
       const beacon = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.65, 0),
+        new THREE.OctahedronGeometry(3, 0),
         new THREE.MeshBasicMaterial({ color: biz.neonColor || '#facc15' })
       );
-      beacon.position.y = h / 2 + 1.1;
+      beacon.position.y = h / 2 + 6;
       building.add(beacon);
 
       building.scale.set(0.1, 0.1, 0.1);
@@ -830,13 +684,11 @@ export class BerlinWorld {
     this.selectedDistrictId = districtId;
     this._refreshDistrictHighlights();
     if (focusCamera) {
-      const c = this.districtCentroids.get(districtId);
-      if (c) {
-        if (this.mode === 'simcity') {
-          this.camDesiredTarget.set(c.x * 0.88, 0, c.z * 0.88);
-        } else {
-          this.teleportPlayerToDistrict(districtId);
-        }
+      if (this.mode === 'simcity') {
+        const c = this.districtCentroids.get(districtId);
+        if (c) this.camDesiredTarget.set(c.x, 0, c.z);
+      } else {
+        this.teleportPlayerToDistrict(districtId);
       }
     }
   }
@@ -845,8 +697,11 @@ export class BerlinWorld {
     this.districtBorders.forEach((mat, id) => {
       mat.opacity = id === this.selectedDistrictId ? 1.0 : (id === this.hoveredDistrictId ? 0.88 : 0.42);
     });
+    // Farbige Hervorhebung nur in der Stadtübersicht, nicht auf Straßenebene
+    const k = Math.max(0, Math.min(1, (this.viewExtent - 2500) / 3000));
+    this._highlightK = k;
     this.districtMeshes.forEach((mesh, id) => {
-      mesh.position.y = id === this.selectedDistrictId ? -0.06 : -0.18;
+      mesh.material.emissiveIntensity = k * (id === this.selectedDistrictId ? 0.14 : (id === this.hoveredDistrictId ? 0.07 : 0));
     });
   }
 
@@ -855,45 +710,67 @@ export class BerlinWorld {
     const isDusk = (hour >= 18 && hour <= 20) || (hour >= 5 && hour < 7);
 
     if (isDay) {
-      this.scene.background.set('#4a86c2');
-      this.scene.fog.color.set('#5d94cc');
+      this.scene.background.set('#8fb4d8');
+      this.scene.fog.color.set('#9fbcd9');
       this.sunLight.color.set('#fff2d4');
-      this.sunLight.intensity = 2.0;
-      this.hemiLight.intensity = 1.15;
+      this.sunLight.intensity = 2.1;
+      this.hemiLight.intensity = 1.25;
+      this.nightUniform.value = 0;
     } else if (isDusk) {
       this.scene.background.set('#3d2c54');
       this.scene.fog.color.set('#4c3563');
       this.sunLight.color.set('#ff9e64');
-      this.sunLight.intensity = 1.65;
+      this.sunLight.intensity = 1.55;
       this.hemiLight.intensity = 0.85;
+      this.nightUniform.value = 0.55;
     } else {
       this.scene.background.set('#141e36');
       this.scene.fog.color.set('#182442');
       this.sunLight.color.set('#7fa6e8');
-      this.sunLight.intensity = 1.1;
-      this.hemiLight.intensity = 0.65;
+      this.sunLight.intensity = 0.9;
+      this.hemiLight.intensity = 0.6;
+      this.nightUniform.value = 1;
     }
+    this._applyNight();
+  }
+
+  _applyNight() {
+    setVehicleLightLevel(this.nightUniform.value);
   }
 
   _updateCameraPosition() {
-    const dist = 160;
+    const E = this.viewExtent;
+    const dist = Math.max(700, E * 2.2);
     const x = this.camTarget.x + dist * Math.cos(this.camPitch) * Math.sin(this.camYaw);
     const y = this.camTarget.y + dist * Math.sin(this.camPitch);
     const z = this.camTarget.z + dist * Math.cos(this.camPitch) * Math.cos(this.camYaw);
     this.camera.position.set(x, y, z);
+    this.camera.near = 1;
+    this.camera.far = dist + E * 3 + 1000;
     this.camera.lookAt(this.camTarget);
+    if (this.scene.fog) {
+      this.scene.fog.near = dist + E * 0.9;
+      this.scene.fog.far = dist + E * 3.2;
+    }
   }
 
   _bindControls() {
     const dom = this.renderer.domElement;
 
     dom.addEventListener('mousedown', (e) => {
+      // Spielmodus: Linksklick = angreifen / schießen auf den Mauspunkt
+      if (this.mode === 'gta' && e.button === 0 && !e.shiftKey) {
+        this._updateAim(e);
+        this.fireHeld = true;
+        this.missions.attack(this.aimPoint);
+      }
       this.isDragging = true;
       this.dragMoved = false;
       this.lastMouse = { x: e.clientX, y: e.clientY };
     });
 
     window.addEventListener('mousemove', (e) => {
+      if (e.target === dom) this._updateAim(e);
       if (this.isDragging) {
         const dx = e.clientX - this.lastMouse.x;
         const dy = e.clientY - this.lastMouse.y;
@@ -902,11 +779,12 @@ export class BerlinWorld {
         if (e.buttons === 2 || e.shiftKey) {
           this.camDesiredYaw -= dx * 0.008;
         } else if (this.mode === 'simcity') {
-          const panScale = 0.14 / this.zoom;
+          // Meter pro Bildschirmpixel
+          const panScale = this.viewExtent / (this.container.clientHeight || window.innerHeight);
           const cos = Math.cos(this.camYaw);
           const sin = Math.sin(this.camYaw);
-          this.camDesiredTarget.x -= (dx * cos + dy * sin) * panScale;
-          this.camDesiredTarget.z -= (-dx * sin + dy * cos) * panScale;
+          this.camDesiredTarget.x -= (dx * cos + dy * sin * 1.6) * panScale;
+          this.camDesiredTarget.z -= (-dx * sin + dy * cos * 1.6) * panScale;
         }
         this.lastMouse = { x: e.clientX, y: e.clientY };
       } else if (e.target === dom) {
@@ -920,7 +798,8 @@ export class BerlinWorld {
     });
 
     window.addEventListener('mouseup', (e) => {
-      if (this.isDragging && !this.dragMoved && e.target === dom) {
+      this.fireHeld = false;
+      if (this.isDragging && !this.dragMoved && e.target === dom && (this.mode !== 'gta' || this.placementBizDef)) {
         const hit = this._raycastHit(e);
         if (hit && hit.object.userData.districtId) {
           const id = hit.object.userData.districtId;
@@ -940,19 +819,30 @@ export class BerlinWorld {
 
     dom.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const factor = e.deltaY > 0 ? 0.88 : 1.13;
-      this.desiredZoom = Math.max(0.55, Math.min(5.5, this.desiredZoom * factor));
+      const factor = e.deltaY > 0 ? 0.85 : 1.18;
+      const minZ = this.mode === 'gta' ? FRUSTUM / 900 : MIN_ZOOM;
+      this.desiredZoom = Math.max(minZ, Math.min(MAX_ZOOM, this.desiredZoom * factor));
     }, { passive: false });
 
     window.addEventListener('keydown', (e) => {
       if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
       const k = e.key.toLowerCase();
       if (k === 'q') this.rotateCamera(-1);
-      else if (k === 'e') this.rotateCamera(1);
-      else if (k === 'f' && this.mode === 'gta') {
-        const near = this.traffic.findNearestVehicle(this.player.pos.x, this.player.pos.z, 4.5);
-        const msg = this.player.toggleVehicle(near && near.type === 'scooter' ? 'scooter' : 'car');
-        if (this.cb.onPlayerToast) this.cb.onPlayerToast(msg);
+      else if (k === 'e') {
+        if (!this.streetLife.interact()) this.rotateCamera(1);
+      } else if (k === 'f' && this.mode === 'gta') {
+        const msg = this.missions.vehicleAction();
+        if (msg && this.cb.onPlayerToast) this.cb.onPlayerToast(msg);
+      } else if (k === 'r' && this.mode === 'gta') {
+        this.missions.reload();
+      } else if (/^[1-9]$/.test(k) && this.mode === 'gta') {
+        if (this.cb.onWeaponSlot) this.cb.onWeaponSlot(Number(k));
+      } else if (k === ' ') {
+        e.preventDefault();
+        if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+        this.missions.attack();
+      } else if (k === 'x' && this.mode === 'gta') {
+        this.missions.cancel();
       } else if (k === 'tab') {
         e.preventDefault();
         if (this.cb.onToggleMode) this.cb.onToggleMode();
@@ -965,6 +855,15 @@ export class BerlinWorld {
     });
   }
 
+  _updateAim(e) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    this.mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(this.mouseNdc, this.camera);
+    const hit = this.raycaster.ray.intersectPlane(this._aimPlane, this._aimV);
+    if (hit) this.aimPoint = { x: hit.x, z: hit.z };
+  }
+
   _raycastHit(e) {
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -975,33 +874,57 @@ export class BerlinWorld {
   }
 
   getProjectedDistrictLabels() {
-    // Only show all 12 district floating labels when zoomed out in SimCity mode (prevents clutter!)
-    if (this.zoom > 1.8) return [];
+    // Bezirkslabels nur in der weiten Stadtübersicht
+    if (this.viewExtent < LABEL_EXTENT) return [];
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     const result = [];
     this.districtAnchors.forEach((vec, id) => {
       const p = vec.clone().project(this.camera);
-      if (p.z < 1) {
+      if (p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1) {
         result.push({ id, x: (p.x * 0.5 + 0.5) * w, y: (-p.y * 0.5 + 0.5) * h });
       }
     });
     return result;
   }
 
+  // Weltpunkt -> Bildschirmpixel (null, wenn außerhalb)
+  projectPoint(x, y, z) {
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    _projV.set(x, y, z).project(this.camera);
+    if (_projV.z > 1 || Math.abs(_projV.x) > 1.05 || Math.abs(_projV.y) > 1.05) return null;
+    return { x: (_projV.x * 0.5 + 0.5) * w, y: (-_projV.y * 0.5 + 0.5) * h };
+  }
+
+  _canStandAt(x, z) {
+    return !this.tiles.insideBuilding(x, z);
+  }
+
   render(wantedStars = 0) {
     const dt = Math.min(0.05, this.clock.getDelta());
     const t = this.clock.elapsedTime;
 
+    // Spieler nach Teleport/Start auf die nächste echte Fahrbahn setzen, sobald die Kachel da ist
+    if (this.pendingSnap && this.tiles.isLoadedAt(this.player.pos.x, this.player.pos.z)) {
+      const p = this.tiles.nearestRoadPoint(this.player.pos.x, this.player.pos.z, 5);
+      if (p) this.player.teleport(p.x, p.z);
+      this.pendingSnap = false;
+      if (this.cb.onPlayerMove) this.cb.onPlayerMove(this.getPlayerLocationInfo());
+    }
+
     if (this.mode === 'gta') {
-      const moved = this.player.update(dt, t, this.keys, this.camYaw);
+      const moved = this.player.update(dt, t, this.keys, this.camYaw, (x, z) => this._canStandAt(x, z), BERLIN_BOUNDS);
       this.camDesiredTarget.set(this.player.pos.x, 0, this.player.pos.z);
       if (moved && this.cb.onPlayerMove) {
-        this.cb.onPlayerMove(this.getPlayerLocationInfo());
+        this._locTimer = (this._locTimer || 0) + dt;
+        if (this._locTimer > 0.25) {
+          this._locTimer = 0;
+          this.cb.onPlayerMove(this.getPlayerLocationInfo());
+        }
       }
     } else {
-      // SimCity WASD panning
-      const panStep = (44 / this.zoom) * dt;
+      const panStep = this.viewExtent * 0.7 * dt;
       const cos = Math.cos(this.camYaw);
       const sin = Math.sin(this.camYaw);
       if (this.keys.has('w') || this.keys.has('arrowup')) {
@@ -1022,20 +945,41 @@ export class BerlinWorld {
       }
     }
 
-    this.camDesiredTarget.x = Math.max(-92, Math.min(100, this.camDesiredTarget.x));
-    this.camDesiredTarget.z = Math.max(-72, Math.min(76, this.camDesiredTarget.z));
+    if (this.fireHeld && this.mode === 'gta') this.missions.holdFire(this.aimPoint);
+    this.missions.update(dt, t);
+    this.streetLife.update(dt, t);
+    this.renderer.domElement.style.cursor = this.mode === 'gta' ? 'crosshair' : '';
 
-    this.camTarget.lerp(this.camDesiredTarget, 0.14);
+    const B = BERLIN_BOUNDS;
+    this.camDesiredTarget.x = Math.max(B.minX - 2000, Math.min(B.maxX + 2000, this.camDesiredTarget.x));
+    this.camDesiredTarget.z = Math.max(B.minZ - 2000, Math.min(B.maxZ + 2000, this.camDesiredTarget.z));
+
+    this.camTarget.lerp(this.camDesiredTarget, this.mode === 'gta' ? 0.2 : 0.14);
     this.camYaw += (this.camDesiredYaw - this.camYaw) * 0.14;
-    this.zoom += (this.desiredZoom - this.zoom) * 0.14;
+    // Zoom logarithmisch interpolieren (große Spanne von Straße bis Stadt)
+    this.zoom = Math.exp(Math.log(this.zoom) + (Math.log(this.desiredZoom) - Math.log(this.zoom)) * 0.14);
     this.camera.zoom = this.zoom;
     this.camera.updateProjectionMatrix();
     this._updateCameraPosition();
+    this._updateSun();
 
-    if (this.waterTex) this.waterTex.offset.x += dt * 0.06;
+    // Detailkacheln streamen
+    const E = this.viewExtent;
+    this._streamTimer -= dt;
+    if (this._streamTimer <= 0) {
+      this._streamTimer = 0.25;
+      const radius = E < TILE_STREAM_EXTENT ? Math.min(2400, E * 0.95 + 200) : 0;
+      this.tiles.update(this.camTarget.x, this.camTarget.z, radius);
+      this.tiles.setVisible(E < TILE_STREAM_EXTENT * 1.2);
+    }
+    const hk = Math.max(0, Math.min(1, (E - 2500) / 3000));
+    if (hk !== this._highlightK) this._refreshDistrictHighlights();
+    const showLines = E > 1800;
+    this.overviewLines.forEach((l) => { l.visible = showLines; });
+
     if (this.tvBeacon) this.tvBeacon.visible = Math.floor(t * 2) % 2 === 0;
 
-    this.traffic.update(dt, t, this.player.pos, wantedStars);
+    this.traffic.update(dt, t, this.player.pos, wantedStars, this.mode === 'gta' || E < 1500);
 
     this.businessMeshes.forEach((item) => {
       if (item.mesh.scale.x < 1) {
@@ -1044,6 +988,11 @@ export class BerlinWorld {
       }
       item.beacon.rotation.y = t * 2.4;
     });
+
+    const cu = this.cutUniforms;
+    cu.uCutOn.value = this.mode === 'gta' && E < 600 ? 1 : 0;
+    cu.uCutPos.value.set(this.player.pos.x, 1.0, this.player.pos.z);
+    this.camera.getWorldDirection(cu.uCutDir.value).negate();
 
     this.renderer.setRenderTarget(this.hdrTarget);
     this.renderer.render(this.scene, this.camera);

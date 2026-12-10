@@ -1,10 +1,16 @@
 import {
-  TIERS, DISTRICTS, RIVALS, KIEZE, RIVAL_START_KIEZE, STREET_JOBS, CREW_ROLES, CREW_NAMES, CREW_NICKS,
+  TIERS, DISTRICTS, RIVALS, KIEZE, RIVAL_START_KIEZE, CREW_ROLES, CREW_NAMES, CREW_NICKS,
   CREW_OPS, RACKETS, RACKET_SLOTS, FRONTS, OFFICIALS, EVENTS, VICTORY
 } from '../data/gameCatalog.js';
+import {
+  ATTRS, ATTR_START, ATTR_MAX, BACKGROUNDS, WEAPONS, ARMOR, VEHICLE_STATS, CONTACTS, STREET_NPCS, MISSIONS,
+  TASKS, POLICE_LEVELS, RIVAL_TENSIONS, MERC_ROLES, BLACKMAIL_ROLES, DEFAULT_LOOK
+} from '../data/streetCatalog.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
 
-const SAVE_KEY = 'berlin_syndikat_save_v3';
+const SAVE_KEY = 'berlin_syndikat_save_v4';
+const TIER_UPKEEP = [0, 80, 350, 1400, 4500];   // Unterschlupf, Fahrzeuge, Handys, Anwälte pro Tag
+const CONTACT_BY_NPC = { dealer: 'lena_grosshandel', kiosk: 'kiosk_hassan', fahrer: 'mehmet_taxi', schrauber: 'dragan_hehler', informant: 'ivo_waffen' };
 const fmt = (v) => `${Math.round(v).toLocaleString('de-DE')} €`;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -25,13 +31,30 @@ export class GameEngine {
     this.activeEvent = null;
     this.jobCooldowns = {};
     this.activeJob = null;
-    this.state = this._fresh('Kiez-Kommando', 'Tarek', 'sonnenallee');
+    this.pendingStart = null;
+    this.state = this._fresh({});
   }
 
   // -------------------------------------------------------------------------
   // Spielstand
   // -------------------------------------------------------------------------
-  _fresh(orgName, bossName, homeKiezId) {
+  _fresh(opts = {}) {
+    const orgName = (opts.orgName || '').trim() || 'Kiez-Kommando';
+    const bossName = (opts.bossName || '').trim() || 'Tarek';
+    const homeKiezId = opts.homeKiezId || 'sonnenallee';
+    const bg = BACKGROUNDS.find((b) => b.id === opts.background) || BACKGROUNDS[1];
+    const attrs = {};
+    ATTRS.forEach((a) => { attrs[a.id] = clamp((opts.attrs && opts.attrs[a.id] !== undefined ? opts.attrs[a.id] : ATTR_START) + (bg.attrs[a.id] || 0), 1, ATTR_MAX); });
+    const weapons = { faust: 0 };
+    if (bg.weapon) {
+      const w = WEAPONS.find((x) => x.id === bg.weapon);
+      weapons[bg.weapon] = w && w.type === 'gun' ? w.mag * 3 : 0;
+    }
+    const contacts = { kiosk_hassan: { trust: 0, met: 1 } };
+    if (bg.contact) contacts[bg.contact] = { trust: 5, met: 1 };
+    const rivalRel = {};
+    RIVALS.forEach((a, i) => RIVALS.forEach((b, j) => { if (j > i) rivalRel[[a.id, b.id].sort().join('|')] = rint(-20, 20); }));
+    RIVAL_TENSIONS.forEach(([a, b, v]) => { const key = [a, b].sort().join('|'); if (key in rivalRel) rivalRel[key] = v; });
     const home = KIEZ_DEF.get(homeKiezId) || KIEZ_DEF.get('sonnenallee');
     const owners = {};
     Object.entries(RIVAL_START_KIEZE).forEach(([rid, list]) => list.forEach((kid) => { owners[kid] = rid; }));
@@ -39,7 +62,7 @@ export class GameEngine {
 
     const rivals = RIVALS.map((r) => ({
       id: r.id, name: r.name, type: r.type, leader: r.leader, district: r.district, color: r.color, bio: r.bio,
-      strength: r.strength, relation: Math.max(r.relation, -15), war: false, alive: true, tributeAt: 0
+      strength: r.strength, relation: Math.max(r.relation, -15), war: false, allied: false, alive: true, tributeAt: 0
     }));
     const kieze = KIEZE.map((k) => {
       const owner = owners[k.id] || null;
@@ -55,13 +78,13 @@ export class GameEngine {
     });
 
     const state = {
-      version: 3,
+      version: 4,
       orgName,
       bossName,
       tier: 1,
       day: 1,
       hour: 14,
-      dirtyCash: 400,
+      dirtyCash: bg.cash,
       cleanCash: 0,
       respect: 0,
       heat: 4,
@@ -75,29 +98,47 @@ export class GameEngine {
       kieze,
       rivals,
       crew: [{
-        uid: 'boss', name: bossName, role: 'boss', kampf: 12, geschick: 10, loyal: 100, lvl: 1, xp: 0, wage: 0, status: 'frei', until: 0, kiezId: null
+        uid: 'boss', name: bossName, role: 'boss', kampf: 6 + attrs.kampf * 2, geschick: 6 + attrs.knacken + attrs.charisma, loyal: 100, lvl: 1, xp: 0, wage: 0, status: 'frei', until: 0, kiezId: null, task: null, type: 'boss'
       }],
+      player: {
+        look: { ...DEFAULT_LOOK, ...(opts.look || {}) },
+        attrs,
+        attrXp: {},
+        background: bg.id,
+        armor: 0,
+        weapons,
+        equipped: bg.weapon || 'faust',
+        startVehicle: bg.vehicle || null,
+        weaponDiscount: bg.id === 'ex_soldat' ? 0.2 : 0
+      },
+      contacts,
+      offers: [],
+      rivalRel,
+      unpaidDays: 0,
+      today: { tasks: 0 },
+      yesterday: { tasks: 0 },
       recruits: [],
       recruitRefreshAt: 0,
       fronts: [],
       officials: {},
       officialCooldown: {},
       ops: [],
-      stats: { deals: 0, raub: 0, gewalt: 0, ops: 0, arrests: 0, kiezeTaken: 0 },
+      stats: { deal: 0, raub: 0, gewalt: 0, fahren: 0, klau: 0, training: 0, crew: 0, ops: 0, arrests: 0, kiezeTaken: 0, cars: 0, missions: 0 },
       jailUntil: 0,
       victory: false,
-      logs: [`${bossName} steht allein an der ${home.name}. Kein Geld, keine Leute – nur ein Ziel: Berlin.`]
+      logs: [`${bossName}, ${bg.name}, steht allein an der ${home.name}. Wenig Geld, keine Leute – nur ein Ziel: Berlin.`]
     };
     this._recalcControl(state);
     return state;
   }
 
-  startNewGame(orgName, bossName, homeKiezId) {
-    this.state = this._fresh(orgName.trim() || 'Kiez-Kommando', bossName.trim() || 'Tarek', homeKiezId || 'sonnenallee');
+  startNewGame(opts = {}) {
+    this.state = this._fresh(opts);
     this.jobCooldowns = {};
     this.activeEvent = null;
     this.activeJob = null;
     this.refreshRecruits(true);
+    this._ensureOffers(true);
     this.save();
     this._emit();
   }
@@ -113,7 +154,7 @@ export class GameEngine {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
       const parsed = JSON.parse(raw);
-      if (!parsed || parsed.version !== 3) return false;
+      if (!parsed || parsed.version !== 4) return false;
       // Bezirksdaten aus dem Katalog nachziehen (Texte können sich geändert haben)
       parsed.districts = DISTRICTS.map((d) => ({ ...d, control: 0 }));
       this.state = parsed;
@@ -255,9 +296,11 @@ export class GameEngine {
     }, 0);
     let heatGrowth = (racketHeat + frontHeat * (1 + m.frontHeat)) * (1 + m.policeMult) * (1 + m.heatGrowth);
     const heatDelta = heatGrowth - 2.5 + m.heatDaily;
+    const tasks = Math.round(this.state.crew.reduce((sum, c) => sum + (c.status === 'aufgabe' ? this.taskIncome(c) * 24 : 0), 0));
     return {
-      racket, clean, launderCap,
+      racket, clean, launderCap, tasks,
       crewWages: Math.round(crewWages), officialWages: Math.round(officialWages),
+      upkeep: this.upkeepCost(), overhead: this.overheadCost(),
       heatDelta, respectDaily: m.respectDaily
     };
   }
@@ -283,12 +326,15 @@ export class GameEngine {
     return list;
   }
 
-  // Bis Stufe 2 darf eine Crew schon vor dem Aufstieg rekrutiert werden
-  maxCrew() {
-    const t = this.tier();
-    if (t.id === 1) return 3;
-    return t.maxCrew;
+  // Keine harte Grenze: jede Stufe hat eine Kernmannschaft, darüber kostet Organisation extra
+  maxCrew() { return Infinity; }
+  coreCrew() { return this.tier().maxCrew + (this.state.tier === 1 ? 3 : 0); }
+  overheadCost() {
+    const over = Math.max(0, this.state.crew.length - this.coreCrew());
+    return Math.round(over * 45 * this.state.tier);
   }
+  upkeepCost() { return TIER_UPKEEP[this.state.tier - 1] || 0; }
+  policeLevel() { return POLICE_LEVELS[this.state.tier] || POLICE_LEVELS[1]; }
 
   upgradeTier() {
     const next = this.nextTier();
@@ -305,89 +351,390 @@ export class GameEngine {
   }
 
   // -------------------------------------------------------------------------
-  // Straßenjobs (in der 3D-Welt gespielt)
+  // Spielfigur: Eigenschaften, Waffen, Fahrzeuge
   // -------------------------------------------------------------------------
-  jobCooldownLeft(jobId) {
-    return Math.max(0, Math.ceil((this.jobCooldowns[jobId] || 0) - performance.now() / 1000));
+  attr(id) { return this.state.player.attrs[id] || ATTR_START; }
+  background() { return BACKGROUNDS.find((b) => b.id === this.state.player.background) || BACKGROUNDS[1]; }
+  maxHp() { return 100 + (this.attr('ausdauer') - 3) * 8; }
+  meleeMult() { return 1 + (this.attr('kampf') - 3) * 0.07; }
+  driveMult() { return 1 + (this.attr('fahren') - 3) * 0.03; }
+  footMult() { return 1 + (this.attr('ausdauer') - 3) * 0.015; }
+  crackMult() { return Math.max(0.3, 1 - (this.attr('knacken') - 3) * 0.06); }
+  alarmChance() { return clamp(0.55 - this.attr('knacken') * 0.035, 0.05, 0.6); }
+  charismaDiscount() {
+    return clamp((this.attr('charisma') - 3) * 0.02 + (this.state.player.background === 'betrueger' ? 0.15 : 0), 0, 0.4);
+  }
+  attrXpNeed(id) { return 60 + this.attr(id) * 25; }
+
+  gainAttrXp(id, xp) {
+    const p = this.state.player;
+    if (!(id in p.attrs)) return;
+    p.attrXp[id] = (p.attrXp[id] || 0) + xp;
+    while (p.attrs[id] < ATTR_MAX && p.attrXp[id] >= this.attrXpNeed(id)) {
+      p.attrXp[id] -= this.attrXpNeed(id);
+      p.attrs[id] += 1;
+      const name = ATTRS.find((a) => a.id === id)?.name || id;
+      this.log(`Du wirst besser: ${name} jetzt ${p.attrs[id]}.`);
+      if (this.cb.onToast) this.cb.onToast(`${name} steigt auf ${p.attrs[id]}!`, 'success');
+      if (id === 'kampf') { const b = this.member('boss'); if (b) b.kampf += 2; }
+    }
   }
 
-  canStartJob(jobId) {
-    const job = STREET_JOBS.find((j) => j.id === jobId);
-    if (!job) return { ok: false, msg: 'Unbekannter Job' };
-    if (this.state.tier < job.minTier) return { ok: false, msg: `Erst ab Stufe ${job.minTier}` };
-    if (this.activeJob) return { ok: false, msg: 'Du bist schon auf einem Job.' };
+  weaponDef(id) { return WEAPONS.find((w) => w.id === id); }
+  equippedWeapon() { return this.weaponDef(this.state.player.equipped) || WEAPONS[0]; }
+  ownedWeapons() { return WEAPONS.filter((w) => w.id in this.state.player.weapons); }
+  ammo(id) { return this.state.player.weapons[id] || 0; }
+  canBuyGuns() { return Boolean(this.state.contacts.ivo_waffen); }
+  weaponPrice(def) { return Math.round(def.price * (1 - this.state.player.weaponDiscount)); }
+  ammoPrice(def) { return Math.round(def.ammoPrice * (1 - this.state.player.weaponDiscount)); }
+
+  equip(id) {
+    if (!(id in this.state.player.weapons)) return { ok: false, msg: 'Diese Waffe hast du nicht.' };
+    this.state.player.equipped = id;
+    this._emit();
+    return { ok: true, msg: `${this.weaponDef(id).name} gezogen.` };
+  }
+
+  cycleWeapon(dir = 1) {
+    const list = this.ownedWeapons();
+    const i = list.findIndex((w) => w.id === this.state.player.equipped);
+    const next = list[(i + dir + list.length) % list.length];
+    return this.equip(next.id);
+  }
+
+  buyWeapon(id) {
+    const s = this.state;
+    const def = this.weaponDef(id);
+    if (!def) return { ok: false, msg: 'Unbekannt' };
+    if (id in s.player.weapons) return { ok: false, msg: 'Hast du schon.' };
+    if (s.tier < def.minTier) return { ok: false, msg: `Erst ab Stufe ${def.minTier}` };
+    if (def.type === 'gun' && !this.canBuyGuns()) return { ok: false, msg: 'Für Schusswaffen brauchst du Kontakt zu Ivo (Waffenhändler).' };
+    const price = this.weaponPrice(def);
+    if (s.dirtyCash < price) return { ok: false, msg: `Du brauchst ${fmt(price)}.` };
+    s.dirtyCash -= price;
+    s.player.weapons[id] = def.type === 'gun' ? def.mag * 2 : 0;
+    s.player.equipped = id;
+    this.log(`${def.name} gekauft.`);
+    this._emit();
+    return { ok: true, msg: `${def.name} gekauft und gezogen.` };
+  }
+
+  buyAmmo(id) {
+    const s = this.state;
+    const def = this.weaponDef(id);
+    if (!def || def.type !== 'gun' || !(id in s.player.weapons)) return { ok: false, msg: 'Nicht möglich.' };
+    const price = this.ammoPrice(def);
+    if (s.dirtyCash < price) return { ok: false, msg: `Du brauchst ${fmt(price)}.` };
+    s.dirtyCash -= price;
+    s.player.weapons[id] += def.mag * 2;
+    this._emit();
+    return { ok: true, msg: `+${def.mag * 2} Schuss für ${def.name}.` };
+  }
+
+  spendAmmo(id, n = 1) {
+    const w = this.state.player.weapons;
+    if (id in w) w[id] = Math.max(0, w[id] - n);
+  }
+
+  buyGear(id) {
+    const s = this.state;
+    const def = ARMOR.find((a) => a.id === id);
+    if (!def) return { ok: false, msg: 'Unbekannt' };
+    if (s.tier < def.minTier) return { ok: false, msg: `Erst ab Stufe ${def.minTier}` };
+    if (s.dirtyCash < def.price) return { ok: false, msg: `Du brauchst ${fmt(def.price)}.` };
+    if (def.armor && s.player.armor >= def.armor) return { ok: false, msg: 'Deine Weste ist noch intakt.' };
+    s.dirtyCash -= def.price;
+    if (def.armor) s.player.armor = def.armor;
+    this._emit();
+    return { ok: true, msg: `${def.name} gekauft.`, heal: def.heal || 0 };
+  }
+
+  vehicleStolen(type, police = false) {
+    const s = this.state;
+    s.stats.cars += 1;
+    this.gainAttrXp('knacken', type === 'sports' || type === 'police' ? 22 : (type === 'bike' || type === 'scooter' ? 4 : 10));
+    this.addHeat(0.3);
+    if (police) this.addWanted(2);
+  }
+
+  vehicleValue(type) {
+    const v = VEHICLE_STATS[type];
+    if (!v) return 0;
+    const bg = this.state.player.background === 'autoknacker' ? 1.25 : 1;
+    return Math.round(v.value * bg * (1 + (this.attr('knacken') - 3) * 0.03) * (1 + (this.state.tier - 1) * 0.1));
+  }
+
+  sellVehicle(type) {
+    const val = this.vehicleValue(type);
+    if (!val) return { ok: false, msg: 'Das nimmt dir keiner ab.' };
+    this.state.dirtyCash += val;
+    this.state.respect += 2;
+    this.gainAttrXp('knacken', 6);
+    const msg = `${VEHICLE_STATS[type].name} beim Hehler verkauft: +${fmt(val)}`;
+    this.log(msg);
+    this._emit();
+    return { ok: true, msg };
+  }
+
+  // -------------------------------------------------------------------------
+  // Aufträge: Kontakte, Leute auf der Straße, Auftragsliste
+  // -------------------------------------------------------------------------
+  missionTpl(id) { return MISSIONS.find((m) => m.id === id); }
+  contactDef(id) { return CONTACTS.find((c) => c.id === id); }
+  offer(uid) { return this.state.offers.find((o) => o.uid === uid); }
+  openOffers() { return this.state.offers.filter((o) => o.status === 'neu' || o.status === 'angenommen'); }
+
+  meetContact(id, quiet = false) {
+    const s = this.state;
+    if (!id || s.contacts[id]) return false;
+    const def = this.contactDef(id);
+    if (!def) return false;
+    s.contacts[id] = { trust: 0, met: s.day };
+    if (!quiet) {
+      this.log(`Neuer Kontakt: ${def.name} (${def.role}).`);
+      if (this.cb.onToast) this.cb.onToast(`Neuer Kontakt: ${def.name}, ${def.role}`, 'success');
+    }
+    return true;
+  }
+
+  _makeOffer(tpl, source, kiezId) {
+    const s = this.state;
+    const o = {
+      uid: `o_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e5)}`,
+      tplId: tpl.id,
+      sourceKind: source.kind,
+      sourceId: source.id,
+      sourceName: source.name,
+      kiezId: kiezId || s.homeKiezId,
+      status: 'neu',
+      createdAt: this.now,
+      expiresAt: this.now + rint(30, 60),
+      payMult: Math.round(rnd(0.85, 1.3) * 100) / 100,
+      result: ''
+    };
+    s.offers.unshift(o);
+    // Liste begrenzen: alte, abgeschlossene Einträge zuerst entfernen
+    const finished = s.offers.filter((x) => !['neu', 'angenommen', 'aktiv'].includes(x.status));
+    if (finished.length > 40) {
+      const drop = new Set(finished.slice(40).map((x) => x.uid));
+      s.offers = s.offers.filter((x) => !drop.has(x.uid));
+    }
+    return o;
+  }
+
+  _pickTpl(pool) {
+    const open = new Set(this.openOffers().map((o) => o.tplId));
+    const ok = pool.map((id) => this.missionTpl(id)).filter((t) => t && t.minTier <= this.state.tier && !open.has(t.id));
+    if (ok.some((t) => t.steps.some((st) => st.toKiez === 'rival')) && !this.state.kieze.some((k) => k.owner && k.owner !== 'player')) {
+      return pick(ok.filter((t) => !t.steps.some((st) => st.toKiez === 'rival'))) || null;
+    }
+    return ok.length ? pick(ok) : null;
+  }
+
+  // Kontakte melden sich mit neuen Aufträgen
+  _ensureOffers(force = false) {
+    const s = this.state;
+    Object.keys(s.contacts).forEach((cid) => {
+      const def = this.contactDef(cid);
+      if (!def || def.minTier > s.tier) return;
+      if (def.needsOfficial && !s.officials[def.needsOfficial]) return;
+      const mine = this.openOffers().filter((o) => o.sourceId === cid).length;
+      if (mine >= 2) return;
+      if (!force && Math.random() > (mine === 0 ? 0.1 : 0.03)) return;
+      const tpl = this._pickTpl(def.pool);
+      if (!tpl) return;
+      this._makeOffer(tpl, { kind: 'kontakt', id: cid, name: `${def.name} (${def.role})` }, s.homeKiezId);
+      if (!force && this.cb.onToast) this.cb.onToast(`📱 ${def.name}: neuer Auftrag „${tpl.name}“`, 'info');
+    });
+  }
+
+  // Jemand auf der Straße spricht dich an
+  streetOffer(npcId, kiezId) {
+    const npc = STREET_NPCS.find((n) => n.id === npcId);
+    if (!npc) return null;
+    const tpl = this._pickTpl(npc.pool);
+    if (!tpl) return null;
+    const o = this._makeOffer(tpl, { kind: 'strasse', id: npc.id, name: npc.name }, kiezId);
+    const introduce = CONTACT_BY_NPC[npc.id];
+    const kd = KIEZ_DEF.get(o.kiezId);
+    this._openEvent({
+      id: 'angebot', tag: 'ANGEBOT', title: `${npc.name}: „${tpl.name}“`,
+      desc: `${tpl.desc}\n\nOrt: ${kd ? kd.name : 'hier'} · Belohnung etwa ${fmt(this.offerPay(o))}${tpl.reward.respect ? ` · +${tpl.reward.respect} Respekt` : ''}${tpl.timeLimit ? ` · Zeitlimit ${tpl.timeLimit} s` : ''}`,
+      choices: [
+        { label: 'Annehmen und sofort los', canUse: (e) => !e.activeJob && !e.isJailed(), effect: (e) => { o.status = 'angenommen'; e.meetContact(introduce); e.pendingStart = o.uid; return `Auftrag angenommen: ${tpl.name}.`; } },
+        { label: 'Annehmen, später erledigen', effect: (e) => { o.status = 'angenommen'; e.meetContact(introduce); return `„${tpl.name}“ steht in deiner Auftragsliste.`; } },
+        { label: 'Ablehnen', effect: () => { o.status = 'abgelehnt'; return `Du lässt ${npc.name} stehen.`; } }
+      ]
+    });
+    return o;
+  }
+
+  offerPay(o) {
+    const tpl = this.missionTpl(o.tplId);
+    if (!tpl) return 0;
+    const kd = KIEZ_DEF.get(o.kiezId);
+    const wf = kd ? wealthFactor(kd.wealth) : 1;
+    let mult = 1;
+    const bgId = this.state.player.background;
+    if (bgId === 'dealer' && tpl.cat === 'deal') mult += 0.25;
+    return Math.round(((tpl.reward.dirty || 0) + (tpl.reward.clean || 0)) * wf * o.payMult * mult * (1 + (this.state.tier - 1) * 0.12));
+  }
+
+  acceptOffer(uid) {
+    const o = this.offer(uid);
+    if (!o || o.status !== 'neu') return { ok: false, msg: 'Nicht mehr verfügbar.' };
+    o.status = 'angenommen';
+    o.expiresAt = Math.max(o.expiresAt, this.now + 24);
+    this._emit();
+    return { ok: true, msg: `Angenommen: ${this.missionTpl(o.tplId).name}` };
+  }
+
+  declineOffer(uid) {
+    const o = this.offer(uid);
+    if (!o || (o.status !== 'neu' && o.status !== 'angenommen')) return { ok: false, msg: 'Nicht möglich.' };
+    const was = o.status;
+    o.status = 'abgelehnt';
+    const c = this.state.contacts[o.sourceId];
+    if (c && was === 'angenommen') c.trust = Math.max(0, c.trust - 2);
+    this._emit();
+    return { ok: true, msg: 'Auftrag abgelehnt.' };
+  }
+
+  canStartMission(uid) {
+    const o = this.offer(uid);
+    if (!o || (o.status !== 'neu' && o.status !== 'angenommen')) return { ok: false, msg: 'Auftrag nicht verfügbar.' };
+    const tpl = this.missionTpl(o.tplId);
+    if (!tpl) return { ok: false, msg: 'Unbekannter Auftrag' };
+    if (this.activeJob) return { ok: false, msg: 'Du bist schon auf einem Auftrag.' };
     if (this.isJailed()) return { ok: false, msg: 'Du sitzt in U-Haft.' };
-    if (this.jobCooldownLeft(jobId) > 0) return { ok: false, msg: `Noch ${this.jobCooldownLeft(jobId)} s warten` };
-    if (job.steps.some((s) => s.toKiez === 'rival') && !this.state.kieze.some((k) => k.owner && k.owner !== 'player')) {
+    if (tpl.steps.some((st) => st.toKiez === 'rival') && !this.state.kieze.some((k) => k.owner && k.owner !== 'player')) {
       return { ok: false, msg: 'Kein feindliches Revier mehr übrig.' };
     }
-    return { ok: true, job };
+    return { ok: true, offer: o, tpl };
   }
 
-  startJob(jobId) {
-    const c = this.canStartJob(jobId);
+  startMission(uid) {
+    const c = this.canStartMission(uid);
     if (!c.ok) return c;
-    this.activeJob = { id: jobId, started: performance.now() };
-    return { ok: true, job: c.job };
+    c.offer.status = 'aktiv';
+    const job = { ...c.tpl, uid, name: c.tpl.name };
+    this.activeJob = { uid, job, started: performance.now() };
+    this._emit();
+    return { ok: true, job, offer: c.offer };
   }
 
-  // Crew, die den Boss auf Gewalt-Jobs begleitet
+  // Überfall durch Rivalen auf offener Straße (kein Listeneintrag)
+  ambushJob(rivalId) {
+    const r = this.rival(rivalId);
+    if (!r || this.activeJob || this.isJailed()) return null;
+    const t = this.state.tier;
+    const job = {
+      id: 'ambush', uid: 'ambush', cat: 'gewalt', name: `Überfall: ${r.name}`, desc: '',
+      steps: [{ type: 'fight', enemies: { count: 1 + t, hp: 55 + t * 12, weapon: t >= 3 ? 'pistole' : (t >= 2 ? 'messer' : 'faust') }, rival: true, text: `Leute von ${r.name} greifen dich an!` }],
+      reward: { dirty: 250 * t, respect: 12, rivalHit: 3 }
+    };
+    this.activeJob = { uid: 'ambush', job, rivalId, started: performance.now() };
+    return job;
+  }
+
+  // Crew, die den Boss begleitet: Leibwache zuerst, dann freie Leute (ab Stufe 2)
   escortsFor(job) {
-    if (this.state.tier < 2 || !job.steps.some((s) => s.type === 'fight')) return [];
-    const max = this.state.tier >= 4 ? 4 : (this.state.tier >= 3 ? 3 : 2);
-    return this.state.crew
-      .filter((m) => m.uid !== 'boss' && m.status === 'frei')
-      .sort((a, b) => b.kampf - a.kampf)
+    if (!job.steps.some((st) => st.type === 'fight')) return [];
+    const max = Math.min(4, 1 + this.state.tier);
+    const guards = this.state.crew.filter((m) => m.status === 'aufgabe' && m.task === 'leibwache');
+    const free = this.state.tier >= 2 ? this.state.crew.filter((m) => m.uid !== 'boss' && m.status === 'frei') : [];
+    return guards.concat(free.sort((a, b) => b.kampf - a.kampf))
       .slice(0, max)
-      .map((m) => ({ uid: m.uid, name: m.name, kampf: m.kampf }));
+      .map((m) => ({ uid: m.uid, name: m.name, kampf: m.kampf, weapon: this.state.tier >= 3 || m.role === 'vollstrecker' ? 'pistole' : 'faust' }));
   }
 
-  completeJob(jobId, kiezId, escorts = []) {
-    const job = STREET_JOBS.find((j) => j.id === jobId);
+  completeMission(uid, kiezId, escorts = []) {
+    const run = this.activeJob;
     this.activeJob = null;
-    if (!job) return null;
-    this.jobCooldowns[jobId] = performance.now() / 1000 + job.cooldown;
+    if (!run) return null;
+    const job = run.job;
     const s = this.state;
+    const o = uid === 'ambush' ? null : this.offer(uid);
     const k = kiezId ? this.kiez(kiezId) : null;
     const kd = kiezId ? KIEZ_DEF.get(kiezId) : null;
-    const wf = kd ? wealthFactor(kd.wealth) : 1;
-    let dirty = Math.round(job.reward.dirty * wf * (1 + (s.tier - 1) * 0.08));
+    const r = job.reward;
+    let dirty = o ? this.offerPay(o) - Math.round((r.clean || 0) * (kd ? wealthFactor(kd.wealth) : 1) * o.payMult) : (r.dirty || 0);
     if (job.cat === 'raub' && s.nextRaubBonus > 1) {
       dirty = Math.round(dirty * s.nextRaubBonus);
       s.nextRaubBonus = 1;
     }
+    dirty = Math.max(0, dirty);
+    const clean = r.clean ? Math.round(r.clean * (o ? o.payMult : 1)) : 0;
+    let respect = r.respect || 0;
+    if (s.player.background === 'schlaeger' && job.cat === 'gewalt') respect = Math.round(respect * 1.2);
     s.dirtyCash += dirty;
-    s.respect += job.reward.respect;
+    s.cleanCash += clean;
+    s.respect += respect;
     s.stats[job.cat] = (s.stats[job.cat] || 0) + 1;
+    s.stats.missions += 1;
     const dist = kd ? s.districts.find((d) => d.id === kd.districtId) : null;
-    this.addHeat((job.cat === 'raub' ? 3 : (job.cat === 'gewalt' ? 2.2 : 1.2)) * (dist ? dist.policeIntensity : 1));
+    const heatBase = { raub: 3, gewalt: 2.2, klau: 1.5, deal: 1.2, fahren: 0.6, training: 0, crew: 1.5 }[job.cat] ?? 1;
+    this.addHeat(heatBase * (dist ? dist.policeIntensity : 1));
+    if (r.heat) this.addHeat(r.heat);
 
-    const parts = [`+${fmt(dirty)}`, `+${job.reward.respect} Respekt`];
+    const parts = [];
+    if (dirty) parts.push(`+${fmt(dirty)}`);
+    if (clean) parts.push(`+${fmt(clean)} sauber`);
+    if (respect) parts.push(`+${respect} Respekt`);
+    if (r.heat) parts.push(`Akte ${r.heat}`);
+    if (r.kompromat) { s.kompromat += r.kompromat; parts.push('+1 Kompromat'); }
+    if (r.attr) Object.entries(r.attr).forEach(([a, v]) => { s.player.attrs[a] = Math.min(ATTR_MAX, s.player.attrs[a] + v); parts.push(`${ATTRS.find((x) => x.id === a).name} +${v}`); });
+    if (r.xp) Object.entries(r.xp).forEach(([a, v]) => this.gainAttrXp(a, v));
+    if (r.weaponDiscount) { s.player.weaponDiscount = Math.min(0.4, s.player.weaponDiscount + 0.1); parts.push('Ivo gibt dir Rabatt'); }
+    if (r.recruits && (!r.recruits.chance || Math.random() < r.recruits.chance)) {
+      for (let i = 0; i < r.recruits.count; i++) {
+        const m = this._addMember(r.recruits.role, { type: job.cat === 'crew' ? 'uebernommen' : 'normal', loyal: rint(55, 75) });
+        parts.push(`${m.name} schließt sich an`);
+      }
+    }
     if (k) {
       if (k.owner === null || k.owner === 'player') {
         const before = k.inf;
-        k.inf = clamp(k.inf + (job.reward.inf || 0), 0, 100);
+        k.inf = clamp(k.inf + (r.inf || 0), 0, 100);
         if (k.inf > before) parts.push(`Einfluss ${kd.name} ${Math.round(k.inf)}%`);
       } else {
-        const r = this.rival(k.owner);
-        const hit = (job.reward.inf || 0) * 0.6 + (job.reward.rivalHit || 0);
+        const rv = this.rival(k.owner);
+        const hit = (r.inf || 0) * 0.6 + (r.rivalHit || 0);
         k.defense = Math.max(0, k.defense - hit);
-        if (job.reward.breakDefense) k.defense = Math.round(k.defense * 0.35);
-        if (r) {
-          r.strength = Math.max(10, r.strength - (job.reward.rivalHit || 0) * 0.5);
-          r.relation = Math.max(-100, r.relation - 8);
+        if (r.breakDefense) k.defense = Math.round(k.defense * 0.35);
+        if (rv) {
+          rv.strength = Math.max(10, rv.strength - (r.rivalHit || 0) * 0.5);
+          rv.relation = Math.max(-100, rv.relation - 8);
         }
         parts.push(`Verteidigung ${kd.name} ↓ ${Math.round(k.defense)}`);
         if (k.defense <= 2 && s.tier >= 2) {
-          this._takeKiez(k, r);
+          this._takeKiez(k, rv);
           parts.push(`${kd.name} erobert!`);
         }
       }
+    }
+    if (run.rivalId) {
+      const rv = this.rival(run.rivalId);
+      if (rv) rv.strength = Math.max(10, rv.strength - 2);
     }
     escorts.forEach((e) => {
       const m = this.member(e.uid);
       if (m) this._gainXp(m, 15);
     });
+    if (o) {
+      o.status = 'erledigt';
+      o.doneAt = this.now;
+      o.result = parts.join(' · ');
+      const c = s.contacts[o.sourceId];
+      if (c) {
+        c.trust += 3;
+        // Zufriedene Kontakte stellen dich anderen vor
+        if (Math.random() < 0.35) {
+          const unmet = CONTACTS.filter((x) => !s.contacts[x.id] && x.minTier <= s.tier && !x.needsOfficial);
+          if (unmet.length) this.meetContact(pick(unmet).id);
+        }
+      }
+    }
     const msg = `${job.name}: ${parts.join(' · ')}`;
     this.log(msg);
     this._recalcControl(s);
@@ -395,15 +742,31 @@ export class GameEngine {
     return msg;
   }
 
-  failJob(jobId, reason) {
-    const job = STREET_JOBS.find((j) => j.id === jobId);
+  failMission(uid, reason) {
+    const run = this.activeJob;
     this.activeJob = null;
-    if (job) this.jobCooldowns[jobId] = performance.now() / 1000 + job.cooldown * 0.5;
-    this.state.respect = Math.max(0, this.state.respect - 3);
-    const msg = `${job ? job.name : 'Job'} gescheitert: ${reason}`;
+    const job = run ? run.job : null;
+    const o = uid && uid !== 'ambush' ? this.offer(uid) : null;
+    if (o) {
+      if (reason === 'abgebrochen') o.status = 'angenommen';
+      else { o.status = 'gescheitert'; o.result = reason; o.doneAt = this.now; }
+      const c = this.state.contacts[o.sourceId];
+      if (c && reason !== 'abgebrochen') c.trust = Math.max(0, c.trust - 1);
+    }
+    this.state.respect = Math.max(0, this.state.respect - (reason === 'abgebrochen' ? 1 : 3));
+    const msg = `${job ? job.name : 'Auftrag'} ${reason === 'abgebrochen' ? 'abgebrochen' : `gescheitert: ${reason}`}`;
     this.log(msg);
     this._emit();
     return msg;
+  }
+
+  _expireOffers() {
+    this.state.offers.forEach((o) => {
+      if ((o.status === 'neu' || o.status === 'angenommen') && o.expiresAt <= this.now) {
+        o.status = 'abgelaufen';
+        o.doneAt = this.now;
+      }
+    });
   }
 
   addWanted(stars) {
@@ -414,12 +777,12 @@ export class GameEngine {
   decayWanted(amount) {
     if (this.state.wanted <= 0) return;
     const m = this.mods();
-    this.state.wanted = Math.max(0, this.state.wanted - amount * (1 + m.wantedDecay));
+    this.state.wanted = Math.max(0, this.state.wanted - amount * (1 + m.wantedDecay) * this.policeLevel().decay);
   }
 
   addHeat(v) {
     const m = this.mods();
-    const val = v > 0 ? v * (1 + m.heatGrowth) : v;
+    const val = v > 0 ? v * (1 + m.heatGrowth) * this.policeLevel().heatMult : v;
     this.state.heat = clamp(this.state.heat + val, 0, 100);
   }
 
@@ -433,7 +796,7 @@ export class GameEngine {
     this.addHeat(8);
     const hours = Math.round(24 * (1 + m.jailMult));
     s.jailUntil = this.now + hours;
-    if (this.activeJob) this.failJob(this.activeJob.id, 'Festnahme');
+    if (this.activeJob) this.failMission(this.activeJob.uid, 'Festnahme');
     const msg = `FESTNAHME! ${fmt(seized)} Schwarzgeld beschlagnahmt, ${hours} h U-Haft.`;
     this.log(msg);
     this._emit();
@@ -446,7 +809,7 @@ export class GameEngine {
     s.dirtyCash -= lost;
     s.respect = Math.max(0, s.respect - 8);
     s.wanted = 0;
-    if (this.activeJob) this.failJob(this.activeJob.id, 'Du wurdest niedergeschlagen');
+    if (this.activeJob) this.failMission(this.activeJob.uid, 'Du wurdest niedergeschlagen');
     const msg = `Im Krankenhaus aufgewacht. ${fmt(lost)} sind weg.`;
     this.log(msg);
     this._emit();
@@ -456,8 +819,10 @@ export class GameEngine {
   injureMember(uid, hours = 24) {
     const m = this.member(uid);
     if (!m || m.uid === 'boss') return;
+    if (m.task) { m.lastTask = m.task; m.lastKiez = m.kiezId; }
     this._releaseGuard(m);
     m.status = 'verletzt';
+    m.task = null;
     m.until = this.now + hours;
   }
 
@@ -477,8 +842,211 @@ export class GameEngine {
       loyal: rint(55, 85), lvl: 1, xp: 0,
       wage: Math.round(role.wage * (0.8 + quality * 0.4)),
       cost: Math.round(role.cost * (0.7 + quality * 0.6)),
-      status: 'frei', until: 0, kiezId: null
+      status: 'frei', until: 0, kiezId: null, task: null, type: 'normal'
     };
+  }
+
+  _addMember(roleId, opts = {}) {
+    const m = this.makeRecruit(roleId);
+    delete m.cost;
+    m.type = opts.type || 'normal';
+    if (opts.loyal !== undefined) m.loyal = opts.loyal;
+    if (opts.wageMult) m.wage = Math.round(m.wage * opts.wageMult);
+    if (opts.boost) { m.kampf += opts.boost; m.geschick += Math.round(opts.boost / 2); }
+    if (this.state.player.background === 'tuersteher') m.loyal = Math.min(100, m.loyal + 10);
+    this.state.crew.push(m);
+    return m;
+  }
+
+  recruitCost(r) { return Math.round(r.cost * (1 - this.charismaDiscount())); }
+
+  // Söldner: sofort einsatzbereit und stark, aber teuer und nur dem Geld treu
+  mercCost(roleId) {
+    const role = CREW_ROLES.find((r) => r.id === roleId);
+    return { upfront: Math.round(role.cost * 0.5 * (1 + (this.state.tier - 1) * 0.3)), wage: Math.round(role.wage * 2.6 * (1 + (this.state.tier - 1) * 0.2)) };
+  }
+
+  hireMerc(roleId) {
+    const s = this.state;
+    const role = CREW_ROLES.find((r) => r.id === roleId);
+    if (!role || !MERC_ROLES.includes(roleId)) return { ok: false, msg: 'Nicht verfügbar.' };
+    if (s.tier < role.minTier) return { ok: false, msg: `Erst ab Stufe ${role.minTier}` };
+    const c = this.mercCost(roleId);
+    if (s.dirtyCash < c.upfront) return { ok: false, msg: `Handgeld: ${fmt(c.upfront)}` };
+    s.dirtyCash -= c.upfront;
+    const m = this._addMember(roleId, { type: 'soeldner', loyal: 40, boost: 6 + s.tier * 2 });
+    m.wage = c.wage;
+    m.name = `${m.name.split(' ')[0]} „Söldner“`;
+    const msg = `${m.name} (${role.name}) arbeitet für dich – solange das Geld stimmt (${fmt(c.wage)}/Tag).`;
+    this.log(msg);
+    this._emit();
+    return { ok: true, msg };
+  }
+
+  // Erpressung: Spezialisten mit Kompromat zwingen
+  blackmailRecruit(roleId) {
+    const s = this.state;
+    const role = CREW_ROLES.find((r) => r.id === roleId);
+    if (!role || !BLACKMAIL_ROLES.includes(roleId)) return { ok: false, msg: 'Nicht verfügbar.' };
+    if (s.kompromat < 1) return { ok: false, msg: 'Du brauchst Kompromat (Aufträge, Spionage-Aufgabe, Ereignisse).' };
+    s.kompromat -= 1;
+    const m = this._addMember(roleId, { type: 'erpresst', loyal: 30, wageMult: 0.3, boost: 2 });
+    const msg = `${m.name} (${role.name}) arbeitet jetzt für dich – nicht freiwillig. Behalte ihn im Auge.`;
+    this.log(msg);
+    this._emit();
+    return { ok: true, msg };
+  }
+
+  // Übernahme einer geschwächten Gruppe: Reviere und Leute wechseln die Seite
+  myPower() {
+    return this.crewPower(this.state.crew.filter((m) => m.status !== 'haft').map((m) => m.uid)) + this.ownedKieze().length * 8;
+  }
+
+  absorbCost(r) { return Math.round(r.strength * 180 * this.state.tier); }
+  canAbsorb(r) { return this.state.tier >= 3 && r.alive && this.myPower() >= r.strength * 1.6; }
+
+  absorbRival(rid) {
+    const s = this.state;
+    const r = this.rival(rid);
+    if (!r || !r.alive) return { ok: false, msg: 'Diese Gruppe gibt es nicht mehr.' };
+    if (s.tier < 3) return { ok: false, msg: 'Übernahmen erst als Straßenbande (Stufe 3).' };
+    if (!this.canAbsorb(r)) return { ok: false, msg: `Zu schwach: Stärke ${Math.round(this.myPower())}, nötig ${Math.round(r.strength * 1.6)}.` };
+    const cost = this.absorbCost(r);
+    if (s.dirtyCash < cost) return { ok: false, msg: `Abfindungen für die Anführer: ${fmt(cost)}` };
+    s.dirtyCash -= cost;
+    const n = clamp(Math.round(r.strength / 12), 2, 8);
+    const roles = ['schlaeger', 'dealer', 'laeufer', 'fahrer', 'vollstrecker'].filter((id) => CREW_ROLES.find((x) => x.id === id).minTier <= s.tier);
+    for (let i = 0; i < n; i++) this._addMember(pick(roles), { type: 'uebernommen', loyal: rint(40, 60) });
+    let taken = 0;
+    s.kieze.filter((k) => k.owner === r.id).forEach((k) => {
+      k.owner = 'player'; k.inf = 70; k.guards = []; k.defense = 0; taken += 1;
+    });
+    r.alive = false;
+    r.war = false;
+    r.allied = false;
+    s.respect += 80 + r.strength;
+    s.stats.kiezeTaken += taken;
+    // Verbündete der übernommenen Gruppe sind empört
+    s.rivals.forEach((x) => { if (x.alive && this.rivalRel(x.id, r.id) >= 45) x.relation -= 25; });
+    this._recalcControl(s);
+    const msg = `ÜBERNAHME: ${r.name} gehört jetzt zu ${s.orgName}. ${n} Leute laufen über${taken ? `, ${taken} Kieze wechseln die Seite` : ''}.`;
+    this.log(msg);
+    this._emit();
+    return { ok: true, msg };
+  }
+
+  // -------------------------------------------------------------------------
+  // Dauer-Aufgaben der Crew
+  // -------------------------------------------------------------------------
+  taskDef(id) { return TASKS.find((t) => t.id === id); }
+
+  assignTask(uid, taskId, kiezId) {
+    const s = this.state;
+    const m = this.member(uid);
+    const def = this.taskDef(taskId);
+    if (!m || !def || m.uid === 'boss') return { ok: false, msg: 'Nicht möglich.' };
+    if (m.status === 'haft' || m.status === 'verletzt' || m.status === 'einsatz') return { ok: false, msg: `${m.name} ist nicht verfügbar.` };
+    if (s.tier < def.minTier) return { ok: false, msg: `${def.name} erst ab Stufe ${def.minTier}` };
+    const kid = def.noKiez ? null : (kiezId || m.kiezId || s.selectedKiezId);
+    const k = kid ? this.kiez(kid) : null;
+    if (def.ownOnly && (!k || k.owner !== 'player')) return { ok: false, msg: `${def.name} nur in eigenen Revieren.` };
+    this.clearTask(uid, true);
+    if (taskId === 'wache') return this.assignGuard(uid, kid);
+    m.status = 'aufgabe';
+    m.task = taskId;
+    m.kiezId = kid;
+    this._emit();
+    return { ok: true, msg: `${m.name}: ${def.name}${k ? ` in ${KIEZ_DEF.get(kid).name}` : ''}.` };
+  }
+
+  clearTask(uid, quiet = false) {
+    const m = this.member(uid);
+    if (!m) return { ok: false, msg: 'Nicht möglich.' };
+    if (m.status === 'wache') this._releaseGuard(m);
+    if (m.status === 'wache' || m.status === 'aufgabe') m.status = 'frei';
+    m.task = null;
+    if (m.status === 'frei') m.kiezId = null;
+    if (!quiet) this._emit();
+    return { ok: true, msg: `${m.name} ist wieder frei.` };
+  }
+
+  // Erwartetes Einkommen einer Aufgabe pro Stunde
+  taskIncome(m) {
+    const def = this.taskDef(m.task);
+    if (!def || !def.income) return 0;
+    const sk = m[def.skill] * (1 + (m.lvl - 1) * 0.1);
+    let mult = 0.6 + sk / 25;
+    if (m.kiezId) {
+      const k = this.kiez(m.kiezId);
+      const kd = KIEZ_DEF.get(m.kiezId);
+      mult *= wealthFactor(kd.wealth);
+      if (k.owner === 'player') mult *= 1.25;
+      else if (k.owner) mult *= 0.75;
+      if (def.racket && k.rackets.includes(def.racket)) mult *= 1.4;
+      const dist = this.state.districts.find((d) => d.id === kd.districtId);
+      if (dist) mult *= dist.dirtyYield || 1;
+    }
+    return (def.income * mult) / 4;
+  }
+
+  _runTasks() {
+    const s = this.state;
+    const pl = this.policeLevel();
+    let income = 0;
+    s.crew.forEach((m) => {
+      if (m.status !== 'aufgabe') return;
+      const def = this.taskDef(m.task);
+      if (!def) return;
+      const k = m.kiezId ? this.kiez(m.kiezId) : null;
+      const kd = m.kiezId ? KIEZ_DEF.get(m.kiezId) : null;
+      const dist = kd ? s.districts.find((d) => d.id === kd.districtId) : null;
+      const pol = dist ? dist.policeIntensity : 1;
+      const inc = this.taskIncome(m);
+      income += inc;
+      if (def.heat) this.addHeat(def.heat * 0.5 * pol);
+      this._gainXp(m, m.task === 'training' ? 4 : 1);
+      // Einfluss im Kiez wächst durch Präsenz
+      if (k && !k.owner && (m.task === 'dealen' || m.task === 'schutzgeld')) k.inf = clamp(k.inf + 0.15, 0, 100);
+      // Ärger in fremden Revieren
+      if (k && k.owner && k.owner !== 'player') {
+        const r = this.rival(k.owner);
+        if (r) r.relation = Math.max(-100, r.relation - 0.15);
+        if (Math.random() < 0.012) {
+          this.injureMember(m.uid, 24);
+          this.log(`${m.name} wurde in ${kd.name} von Leuten von ${r ? r.name : 'Rivalen'} zusammengeschlagen.`);
+          return;
+        }
+      }
+      // Festnahme / Verletzung
+      const risk = def.risk * 0.35 * pol * pl.raidMult * Math.max(0.3, 1 - m.geschick / 60);
+      if (Math.random() < risk) {
+        m.lastTask = m.task;
+        m.lastKiez = m.kiezId;
+        this._releaseGuard(m);
+        m.status = 'haft';
+        m.task = null;
+        m.until = this.now + Math.round(48 * (1 + this.mods().jailMult));
+        this.log(`${m.name} wurde bei „${def.name}“ festgenommen.`);
+        if (this.cb.onToast) this.cb.onToast(`${m.name} festgenommen!`, 'error');
+        return;
+      }
+      if (def.injury && Math.random() < def.injury) {
+        this.injureMember(m.uid, 24);
+        this.log(`${m.name} wurde bei „${def.name}“ verletzt.`);
+        return;
+      }
+      if (m.task === 'anwerben' && Math.random() < 0.03 && s.recruits.length < 8) {
+        const roles = CREW_ROLES.filter((r) => r.minTier <= Math.max(2, s.tier));
+        s.recruits.push(this.makeRecruit(pick(roles).id));
+        this.log(`${m.name} hat jemanden gefunden, der mitmachen will.`);
+      }
+      if (m.task === 'spionage' && Math.random() < 0.012) {
+        s.kompromat += 1;
+        this.log(`${m.name} hat Kompromat beschafft.`);
+      }
+    });
+    s.dirtyCash += income;
+    s.today.tasks = (s.today.tasks || 0) + income;
   }
 
   refreshRecruits(free = false) {
@@ -498,12 +1066,13 @@ export class GameEngine {
     const s = this.state;
     const r = s.recruits.find((x) => x.uid === uid);
     if (!r) return { ok: false, msg: 'Nicht mehr verfügbar.' };
-    if (s.crew.length >= this.maxCrew()) return { ok: false, msg: `Crew-Limit (${this.maxCrew()}) erreicht – steig erst auf.` };
-    if (s.dirtyCash < r.cost) return { ok: false, msg: `Du brauchst ${fmt(r.cost)} Schwarzgeld.` };
-    s.dirtyCash -= r.cost;
+    const cost = this.recruitCost(r);
+    if (s.dirtyCash < cost) return { ok: false, msg: `Du brauchst ${fmt(cost)} Schwarzgeld.` };
+    s.dirtyCash -= cost;
     s.recruits = s.recruits.filter((x) => x.uid !== uid);
     const m = { ...r };
     delete m.cost;
+    if (s.player.background === 'tuersteher') m.loyal = Math.min(100, m.loyal + 10);
     s.crew.push(m);
     s.respect += 4;
     const role = CREW_ROLES.find((x) => x.id === m.role);
@@ -526,6 +1095,7 @@ export class GameEngine {
     if (!m || m.uid === 'boss') return { ok: false, msg: 'Nicht möglich.' };
     if (m.status === 'einsatz') return { ok: false, msg: 'Ist gerade im Einsatz.' };
     this.removeMember(uid);
+    if (m.type === 'erpresst') { this.addHeat(10); this.log(`${m.name} geht direkt zur Polizei.`); }
     if (m.loyal < 40) this.addHeat(6);
     const msg = `${m.name} wurde rausgeworfen.`;
     this.log(msg);
@@ -559,6 +1129,7 @@ export class GameEngine {
     if (k.owner !== 'player') return { ok: false, msg: 'Nur in eigenen Kiezen.' };
     if (m.status !== 'frei') return { ok: false, msg: `${m.name} ist nicht verfügbar.` };
     m.status = 'wache';
+    m.task = 'wache';
     m.kiezId = kiezId;
     k.guards.push(uid);
     this._emit();
@@ -570,6 +1141,7 @@ export class GameEngine {
     if (!m || m.status !== 'wache') return { ok: false, msg: 'Nicht möglich.' };
     this._releaseGuard(m);
     m.status = 'frei';
+    m.task = null;
     this._emit();
     return { ok: true, msg: `${m.name} ist abgezogen.` };
   }
@@ -872,7 +1444,14 @@ export class GameEngine {
     const def = OFFICIALS.find((o) => o.id === id);
     const s = this.state;
     const extra = (s.respect - def.minRespect) / (def.minRespect * 3);
-    return clamp(0.45 + extra + (useKompromat ? 0.35 : 0), 0.1, 0.97);
+    const scrutiny = (s.tier - 1) * 0.04;
+    const charm = (this.attr('charisma') - 3) * 0.02;
+    return clamp(0.45 + extra + charm - scrutiny + (useKompromat ? 0.35 : 0), 0.1, 0.97);
+  }
+
+  officialCost(def, useKompromat = false) {
+    const s = this.state;
+    return Math.round(def.cost * (useKompromat ? 0.5 : 1) * (1 + Math.max(0, s.tier - def.minTier) * 0.15) * (1 - this.charismaDiscount()));
   }
 
   approachOfficial(id, useKompromat = false) {
@@ -884,7 +1463,7 @@ export class GameEngine {
     if (s.respect < def.minRespect) return { ok: false, msg: `Du brauchst ${def.minRespect} Respekt, damit man dich ernst nimmt.` };
     if ((s.officialCooldown[id] || 0) > this.now) return { ok: false, msg: 'Nach dem letzten Versuch ist er/sie noch misstrauisch.' };
     if (useKompromat && s.kompromat < 1) return { ok: false, msg: 'Kein Kompromat vorhanden.' };
-    const cost = Math.round(def.cost * (useKompromat ? 0.5 : 1));
+    const cost = this.officialCost(def, useKompromat);
     if (s.dirtyCash < cost) return { ok: false, msg: `Du brauchst ${fmt(cost)} in bar.` };
     const chance = this.officialChance(id, useKompromat);
     if (useKompromat) s.kompromat -= 1;
@@ -892,6 +1471,7 @@ export class GameEngine {
       s.dirtyCash -= cost;
       s.officials[id] = { loyal: useKompromat ? 55 : 75, wageMult: useKompromat ? 0.6 : 1, since: this.now };
       s.respect += 10 * def.minTier;
+      this.gainAttrXp('charisma', 15 + def.minTier * 5);
       const msg = `${def.person} (${def.name}) steht jetzt auf deiner Gehaltsliste.`;
       this.log(msg);
       this._emit();
@@ -949,9 +1529,35 @@ export class GameEngine {
     }
     if (mode === 'war') {
       r.war = true;
+      r.allied = false;
+      // Verbündete der Gruppe stehen zu ihr
+      s.rivals.forEach((x) => { if (x.alive && x.id !== r.id && this.rivalRel(x.id, r.id) >= 45) { x.relation -= 30; if (x.relation <= -50) x.war = true; } });
       r.relation = Math.min(r.relation, -60);
       s.respect += 20;
       const msg = `Krieg gegen ${r.name}!`;
+      this.log(msg);
+      this._emit();
+      return { ok: true, msg };
+    }
+    if (mode === 'alliance') {
+      if (r.war) return { ok: false, msg: 'Erst Waffenstillstand schließen.' };
+      if (r.relation < 40) return { ok: false, msg: `Beziehung zu schlecht (${Math.round(r.relation)}, nötig 40).` };
+      const cost = Math.round(this.truceCost(r) * 1.5);
+      if (s.dirtyCash < cost) return { ok: false, msg: `Gastgeschenke und Hochzeitsgeld: ${fmt(cost)}` };
+      s.dirtyCash -= cost;
+      r.allied = true;
+      r.relation = Math.max(r.relation, 65);
+      s.respect += 25;
+      const msg = `Bündnis mit ${r.name} geschlossen. Ihre Feinde sind jetzt auch deine.`;
+      s.rivals.forEach((x) => { if (x.alive && x.id !== r.id && this.rivalRel(x.id, r.id) <= -50) x.relation -= 20; });
+      this.log(msg);
+      this._emit();
+      return { ok: true, msg };
+    }
+    if (mode === 'breakAlliance') {
+      r.allied = false;
+      r.relation -= 40;
+      const msg = `Bündnis mit ${r.name} aufgekündigt.`;
       this.log(msg);
       this._emit();
       return { ok: true, msg };
@@ -981,7 +1587,9 @@ export class GameEngine {
         r.alive = false;
         r.war = false;
         this.state.respect += 100;
-        this.log(`${r.name} ist zerschlagen. Ihre Leute laufen über oder verschwinden aus Berlin.`);
+        const n = 2;
+        for (let i = 0; i < n; i++) this._addMember(pick(['schlaeger', 'dealer', 'laeufer']), { type: 'uebernommen', loyal: rint(35, 55) });
+        this.log(`${r.name} ist zerschlagen. ${n} ihrer Leute laufen zu dir über, der Rest verschwindet aus Berlin.`);
       }
     });
   }
@@ -997,10 +1605,14 @@ export class GameEngine {
         const base = r.strength * 0.45 + 12 * KIEZ_DEF.get(k.id).wealth;
         if (daily) k.defense = Math.min(base, k.defense + 3);
       });
-      if (daily && !r.war && r.relation > -10) r.relation -= 1;
+      if (daily && !r.war && !r.allied && r.relation > -10) r.relation -= 1;
+      if (daily && r.allied) {
+        s.respect += 1;
+        if (r.relation < 20) { r.allied = false; this.log(`Das Bündnis mit ${r.name} ist zerbrochen.`); }
+      }
 
       // Angriff auf ein Revier des Spielers
-      const hostile = r.war || r.relation <= -25;
+      const hostile = !r.allied && (r.war || r.relation <= -25);
       const mine = this.ownedKieze();
       if (!daily && hostile && mine.length && Math.random() < (r.war ? 0.4 : 0.18)) {
         const homeDistricts = new Set(owned.map((k) => KIEZ_DEF.get(k.id).districtId).concat([r.district]));
@@ -1044,7 +1656,102 @@ export class GameEngine {
         }
       }
     });
+    this._rivalWorld(daily);
     this._recalcControl(s);
+  }
+
+  // Beziehungen der Rivalen untereinander: Kriege und Bündnisse
+  rivalRel(a, b) {
+    if (a === b) return 100;
+    const v = this.state.rivalRel[[a, b].sort().join('|')];
+    return v === undefined ? 0 : v;
+  }
+
+  _setRivalRel(a, b, v) {
+    this.state.rivalRel[[a, b].sort().join('|')] = clamp(v, -100, 100);
+  }
+
+  rivalWars() {
+    const out = [];
+    const alive = this.state.rivals.filter((r) => r.alive);
+    alive.forEach((a, i) => alive.slice(i + 1).forEach((b) => {
+      const v = this.rivalRel(a.id, b.id);
+      if (v <= -50) out.push({ a: a.id, b: b.id, kind: 'krieg', v });
+      else if (v >= 45) out.push({ a: a.id, b: b.id, kind: 'bund', v });
+    }));
+    return out;
+  }
+
+  _rivalWorld(daily) {
+    const s = this.state;
+    const alive = s.rivals.filter((r) => r.alive);
+    const distOf = (r) => new Set(s.kieze.filter((k) => k.owner === r.id).map((k) => KIEZ_DEF.get(k.id).districtId).concat([r.district]));
+    if (daily) {
+      alive.forEach((a, i) => alive.slice(i + 1).forEach((b) => {
+        const before = this.rivalRel(a.id, b.id);
+        let v = before + rnd(-4, 4);
+        // Kriege und Bündnisse festigen sich – bis zu Friedensgesprächen oder Verrat
+        if (before <= -50) v = Math.random() < 0.04 ? -30 : v - 1.5;
+        else if (before >= 45) v = Math.random() < 0.03 ? 20 : v + 1.5;
+        // Gemeinsame Bezirke = Reibung
+        const da = distOf(a);
+        if ([...distOf(b)].some((d) => da.has(d))) v -= 2.5;
+        // Gemeinsamer Feind (der Spieler) schweißt zusammen
+        if (a.war && b.war) v += 2;
+        this._setRivalRel(a.id, b.id, v);
+        const after = this.rivalRel(a.id, b.id);
+        if (before > -50 && after <= -50) this.log(`KRIEG in der Unterwelt: ${a.name} gegen ${b.name}.`);
+        if (before <= -50 && after > -50) this.log(`${a.name} und ${b.name} beenden ihren Krieg.`);
+        if (before < 45 && after >= 45) this.log(`BÜNDNIS: ${a.name} und ${b.name} arbeiten jetzt zusammen.`);
+        if (before >= 45 && after < 45) this.log(`Das Bündnis zwischen ${a.name} und ${b.name} ist zerbrochen.`);
+      }));
+      // Verbündete deiner Feinde mögen dich nicht – deine Verbündeten helfen dir
+      alive.forEach((r) => {
+        alive.forEach((x) => {
+          if (x.id === r.id) return;
+          if (x.war && this.rivalRel(r.id, x.id) >= 45 && !r.allied) r.relation = Math.max(-100, r.relation - 2);
+        });
+        if (r.allied) {
+          alive.filter((x) => x.war && x.id !== r.id).forEach((enemy) => {
+            if (Math.random() < 0.3) {
+              enemy.strength = Math.max(10, enemy.strength - 3);
+              const ek = s.kieze.filter((k) => k.owner === enemy.id);
+              if (ek.length) { const k = pick(ek); k.defense = Math.max(0, k.defense - 10); }
+              this.log(`Deine Verbündeten von ${r.name} schlagen gegen ${enemy.name} los.`);
+            }
+          });
+        }
+      });
+      return;
+    }
+    // Mittag: Kämpfe zwischen verfeindeten Gruppen
+    alive.forEach((a, i) => alive.slice(i + 1).forEach((b) => {
+      if (this.rivalRel(a.id, b.id) > -50 || Math.random() > 0.35) return;
+      const [atk, def] = Math.random() < a.strength / (a.strength + b.strength) ? [a, b] : [b, a];
+      const targets = s.kieze.filter((k) => k.owner === def.id);
+      // Verbündete helfen mit
+      const helpers = alive.filter((x) => x.id !== atk.id && x.id !== def.id && this.rivalRel(x.id, atk.id) >= 45);
+      const power = atk.strength * rnd(0.5, 1.1) + helpers.reduce((sum, h) => sum + h.strength * 0.2, 0);
+      if (!targets.length) { def.strength = Math.max(10, def.strength - 4); return; }
+      const ad = distOf(atk);
+      const near = targets.filter((k) => ad.has(KIEZ_DEF.get(k.id).districtId));
+      const k = pick(near.length ? near : targets);
+      const kd = KIEZ_DEF.get(k.id);
+      if (power > k.defense + def.strength * 0.25) {
+        k.owner = atk.id;
+        k.defense = Math.round(atk.strength * 0.3);
+        k.rackets = [];
+        atk.strength = Math.max(10, atk.strength - 2);
+        def.strength = Math.max(10, def.strength - 5);
+        this.log(`${atk.name} entreißt ${def.name} den Kiez ${kd.name}.`);
+      } else {
+        atk.strength = Math.max(10, atk.strength - 3);
+        def.strength = Math.max(10, def.strength - 1);
+        this._setRivalRel(atk.id, def.id, this.rivalRel(atk.id, def.id) - 3);
+        this.log(`${atk.name} greift ${def.name} in ${kd.name} an – ohne Erfolg.`);
+      }
+    }));
+    this._checkRivalCollapse();
   }
 
   // -------------------------------------------------------------------------
@@ -1056,15 +1763,31 @@ export class GameEngine {
     // Razzia
     const racketKieze = this.ownedKieze().filter((k) => k.rackets.length);
     if (s.heat >= 35 && racketKieze.length) {
-      const p = ((s.heat - 25) / 110) * (1 + m.policeMult);
+      const p = ((s.heat - 25) / 110) * (1 + m.policeMult) * this.policeLevel().raidMult;
       if (Math.random() < p) {
         const k = pick(racketKieze);
         if (Math.random() < m.raidWarn) this._raidWarning(k);
         else this._executeRaid(k);
       }
     }
+    // Staatsanwaltschaft: Verfahren gegen einzelne Leute
+    const pl = this.policeLevel();
+    const onStreet = s.crew.filter((c) => c.status === 'aufgabe' || c.status === 'wache');
+    if (s.heat > 30 && onStreet.length && Math.random() < pl.caseChance * (s.heat / 60)) {
+      if (m.blocksIndictment && Math.random() < 0.6) {
+        this.log('Dein Mann in der Justiz lässt ein Verfahren gegen deine Leute versanden.');
+      } else {
+        const c = pick(onStreet);
+        this._releaseGuard(c);
+        c.status = 'haft';
+        c.task = null;
+        c.until = this.now + Math.round(96 * (1 + m.jailMult));
+        this.log(`STAATSANWALTSCHAFT: Haftbefehl gegen ${c.name} (${pl.name}).`);
+        if (this.cb.onToast) this.cb.onToast(`Haftbefehl gegen ${c.name}!`, 'error');
+      }
+    }
     // Haftbefehl gegen den Boss
-    if (s.heat >= 85 && !this.activeEvent) {
+    if (s.heat >= pl.indict && !this.activeEvent) {
       if (m.blocksIndictment) {
         this.addHeat(-30);
         this.log('Dein Richter lässt den Haftbefehl gegen dich platzen. Akte –30.');
@@ -1167,10 +1890,21 @@ export class GameEngine {
       if ((m.status === 'verletzt' || m.status === 'haft') && m.until <= now) {
         const was = m.status;
         m.status = 'frei';
-        this.log(`${m.name} ist wieder da (${was === 'haft' ? 'aus der U-Haft entlassen' : 'genesen'}).`);
+        let back = '';
+        if (m.lastTask) {
+          const r = this.assignTask(m.uid, m.lastTask, m.lastKiez);
+          if (r.ok) back = ` und macht weiter: ${this.taskDef(m.lastTask).name}`;
+          m.lastTask = null;
+        }
+        this.log(`${m.name} ist wieder da (${was === 'haft' ? 'aus der U-Haft entlassen' : 'genesen'})${back}.`);
       }
     });
     if (s.jailUntil && s.jailUntil === now) this.log(`${s.bossName} ist wieder auf freiem Fuß.`);
+
+    // Crew-Aufgaben, Kontakte, Auftragsliste
+    this._runTasks();
+    this._ensureOffers(false);
+    this._expireOffers();
 
     // Aufträge
     const done = s.ops.filter((o) => o.endsAt <= now);
@@ -1186,22 +1920,20 @@ export class GameEngine {
 
   _newDay(daily) {
     const s = this.state;
-    // Löhne
-    const wages = daily.crewWages;
-    if (wages > 0) {
-      if (s.dirtyCash + s.cleanCash >= wages) {
-        this._pay(wages, false);
-        s.crew.forEach((m) => { if (m.uid !== 'boss') m.loyal = Math.min(100, m.loyal + 1); });
+    s.yesterday = { tasks: Math.round(s.today.tasks || 0) };
+    s.today = { tasks: 0 };
+    // Löhne + laufende Kosten (Unterschlupf, Fahrzeuge, Organisation)
+    const costs = daily.crewWages + daily.upkeep + daily.overhead;
+    if (costs > 0) {
+      if (s.dirtyCash + s.cleanCash >= costs) {
+        this._pay(costs, false);
+        s.unpaidDays = 0;
+        s.crew.forEach((m) => { if (m.uid !== 'boss' && m.type !== 'soeldner' && m.type !== 'erpresst') m.loyal = Math.min(100, m.loyal + 1); });
       } else {
-        s.crew.forEach((m) => { if (m.uid !== 'boss') m.loyal = Math.max(0, m.loyal - 15); });
-        this.log('Kein Geld für Löhne! Die Loyalität deiner Leute sinkt.');
-        // Wer gar nicht mehr loyal ist, geht
-        s.crew.filter((m) => m.uid !== 'boss' && m.loyal <= 0 && m.status !== 'einsatz').forEach((m) => {
-          this.removeMember(m.uid);
-          this.log(`${m.name} hat die Organisation verlassen.`);
-        });
+        this._unpaid();
       }
     }
+    this._loyaltyChecks();
     // Beamte
     Object.entries(s.officials).forEach(([id, o]) => {
       const def = OFFICIALS.find((x) => x.id === id);
@@ -1226,6 +1958,78 @@ export class GameEngine {
     this._policeDaily();
     this._checkVictory();
     this.save();
+  }
+
+  // Folgen, wenn die Kasse leer ist
+  _unpaid() {
+    const s = this.state;
+    s.unpaidDays += 1;
+    const paid = Math.max(0, s.dirtyCash + s.cleanCash);
+    s.dirtyCash = 0;
+    s.cleanCash = 0;
+    this.log(`KASSE LEER! Nur ${fmt(paid)} für Löhne und Kosten da (${s.unpaidDays}. Tag in Folge).`);
+    if (this.cb.onToast) this.cb.onToast('Die Kasse ist leer – deine Leute bekommen keinen Lohn!', 'error');
+    // Söldner gehen sofort
+    s.crew.filter((m) => m.type === 'soeldner' && m.status !== 'einsatz').forEach((m) => {
+      this.removeMember(m.uid);
+      this.log(`${m.name} arbeitet nicht umsonst und ist weg.`);
+    });
+    s.crew.forEach((m) => { if (m.uid !== 'boss') m.loyal = Math.max(0, m.loyal - 15); });
+    s.respect = Math.max(0, s.respect - 5 * s.unpaidDays);
+    s.crew.filter((m) => m.uid !== 'boss' && m.loyal <= 0 && m.status !== 'einsatz').forEach((m) => {
+      this.removeMember(m.uid);
+      this.log(`${m.name} hat die Organisation verlassen.`);
+    });
+    if (s.unpaidDays >= 2) {
+      const snitch = s.crew.filter((m) => m.uid !== 'boss' && m.loyal < 35);
+      if (snitch.length) {
+        const m = pick(snitch);
+        this.addHeat(12);
+        this.log(`${m.name} redet mit den Ermittlern, weil kein Geld kommt. Akte +12.`);
+      }
+    }
+    if (s.unpaidDays >= 3) {
+      const mine = this.ownedKieze();
+      if (mine.length) {
+        const k = pick(mine);
+        const g = k.guards.map((u) => this.member(u)).filter(Boolean);
+        const r = s.rivals.filter((x) => x.alive && !x.allied).sort((a, b) => b.strength - a.strength)[0];
+        if (r && g.length) {
+          const m = pick(g);
+          this.removeMember(m.uid);
+          r.strength += 4;
+          this.log(`${m.name} läuft mit Wissen über ${KIEZ_DEF.get(k.id).name} zu ${r.name} über.`);
+        }
+        if (k.rackets.length) this._executeRaid(k);
+      }
+    }
+  }
+
+  // Illoyale Leute klauen, petzen oder laufen über
+  _loyaltyChecks() {
+    const s = this.state;
+    s.crew.slice().forEach((m) => {
+      if (m.uid === 'boss' || m.status === 'haft') return;
+      const shaky = m.loyal < 25 || (m.type === 'erpresst' && m.loyal < 40);
+      if (!shaky || Math.random() > (m.type === 'erpresst' ? 0.05 : 0.06)) return;
+      const x = Math.random();
+      if (x < 0.4) {
+        const stolen = Math.round(s.dirtyCash * 0.06);
+        s.dirtyCash -= stolen;
+        this.log(`${m.name} hat ${fmt(stolen)} aus der Kasse abgezweigt.`);
+      } else if (x < 0.75) {
+        this.addHeat(8);
+        this.log(`${m.name} hat bei der Polizei geplaudert. Akte +8.`);
+      } else {
+        const r = s.rivals.filter((y) => y.alive).sort(() => Math.random() - 0.5)[0];
+        this.removeMember(m.uid);
+        if (r) r.strength += 2;
+        this.log(`${m.name} ist zu ${r ? r.name : 'der Konkurrenz'} übergelaufen.`);
+        if (this.cb.onToast) this.cb.onToast(`${m.name} ist übergelaufen!`, 'error');
+      }
+    });
+    // Gute Stimmung: Leute mit Aufgabe und Respekt der Organisation werden treuer
+    if (s.respect > 200) s.crew.forEach((m) => { if (m.uid !== 'boss' && m.type === 'uebernommen') m.loyal = Math.min(100, m.loyal + 0.5); });
   }
 
   _pay(amount, preferClean) {

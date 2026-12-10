@@ -1,14 +1,20 @@
 import { OSM_OVERVIEW } from '../data/berlinMapGeo.js';
 import {
-  TIERS, KIEZE, STREET_JOBS, JOB_CATEGORIES, CREW_ROLES, CREW_OPS, RACKETS, RACKET_SLOTS, FRONTS, OFFICIALS, VICTORY
+  TIERS, KIEZE, CREW_ROLES, CREW_OPS, RACKETS, RACKET_SLOTS, FRONTS, OFFICIALS, VICTORY
 } from '../data/gameCatalog.js';
+import {
+  ATTRS, ATTR_START, ATTR_FREE_POINTS, ATTR_CREATE_MAX, ATTR_MAX, LOOK_OPTIONS, DEFAULT_LOOK, BACKGROUNDS, WEAPONS, ARMOR,
+  CONTACTS, MISSION_CATS, TASKS, MERC_ROLES, BLACKMAIL_ROLES, VEHICLE_STATS
+} from '../data/streetCatalog.js';
 import { wealthFactor } from '../engine/gameState.js';
 import { sfx } from '../engine/sound.js';
 
 const fmtEur = (v) => `${Math.round(v).toLocaleString('de-DE')} €`;
 const KDEF = new Map(KIEZE.map((k) => [k.id, k]));
 const ROLE = new Map(CREW_ROLES.map((r) => [r.id, r]));
-const STATUS_TXT = { frei: 'FREI', wache: 'WACHE', einsatz: 'IM EINSATZ', verletzt: 'VERLETZT', haft: 'U-HAFT' };
+const STATUS_TXT = { frei: 'FREI', wache: 'WACHE', aufgabe: 'AUFGABE', einsatz: 'IM EINSATZ', verletzt: 'VERLETZT', haft: 'U-HAFT' };
+const TYPE_TXT = { soeldner: 'Söldner', erpresst: 'erpresst', uebernommen: 'übergelaufen' };
+const OFFER_TXT = { neu: 'NEU', angenommen: 'ANGENOMMEN', aktiv: 'LÄUFT', erledigt: 'ERLEDIGT', gescheitert: 'GESCHEITERT', abgelehnt: 'ABGELEHNT', abgelaufen: 'ABGELAUFEN' };
 const PLAYER_COLOR = '#facc15';
 const NEUTRAL_COLOR = '#64748b';
 
@@ -16,7 +22,8 @@ export class UIController {
   constructor(engine, world) {
     this.engine = engine;
     this.world = world;
-    this.activeTab = 'street';
+    this.activeTab = 'missions';
+    this.offerFilter = 'offen';
     this.labelEls = new Map();
     this.kiezEls = new Map();
     this.panelHover = false;
@@ -27,7 +34,119 @@ export class UIController {
     this._bindStaticControls();
     this._initFloatingLabels();
     this._fillStartSelect();
+    this._initCreator();
   }
+
+  // -------------------------------------------------------------------------
+  // Figur erstellen
+  // -------------------------------------------------------------------------
+  _initCreator() {
+    this.creator = {
+      look: { ...DEFAULT_LOOK },
+      bg: 'dealer',
+      attrs: Object.fromEntries(ATTRS.map((a) => [a.id, ATTR_START]))
+    };
+    const lookEl = document.getElementById('creator-look');
+    const bgEl = document.getElementById('creator-bg');
+    const attrEl = document.getElementById('creator-attrs');
+    if (!lookEl) return;
+    lookEl.addEventListener('click', (ev) => {
+      const sw = ev.target.closest('[data-look]');
+      if (sw) {
+        sfx.click();
+        this.creator.look[sw.dataset.look] = sw.dataset.val;
+        if (sw.dataset.look === 'hair') this.creator.look.bald = false;
+      }
+      const b = ev.target.closest('[data-build]');
+      if (b) { sfx.click(); this.creator.look.build = Number(b.dataset.build); }
+      const bald = ev.target.closest('[data-bald]');
+      if (bald) { sfx.click(); this.creator.look.bald = !this.creator.look.bald; }
+      const rnd = ev.target.closest('[data-random]');
+      if (rnd) {
+        sfx.click();
+        Object.entries(LOOK_OPTIONS).forEach(([k, arr]) => { this.creator.look[k] = arr[Math.floor(Math.random() * arr.length)]; });
+        this.creator.look.bald = Math.random() < 0.12;
+        this.creator.look.build = [0.94, 1, 1.07][Math.floor(Math.random() * 3)];
+      }
+      this._renderCreator();
+    });
+    bgEl.addEventListener('click', (ev) => {
+      const c = ev.target.closest('[data-bg]');
+      if (!c) return;
+      sfx.click();
+      this.creator.bg = c.dataset.bg;
+      this._renderCreator();
+    });
+    attrEl.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-attr]');
+      if (!b) return;
+      const id = b.dataset.attr;
+      const d = Number(b.dataset.d);
+      const used = this._creatorUsed();
+      const v = this.creator.attrs[id] + d;
+      if (v < ATTR_START || v > ATTR_CREATE_MAX || (d > 0 && used >= ATTR_FREE_POINTS)) { sfx.error(); return; }
+      sfx.click();
+      this.creator.attrs[id] = v;
+      this._renderCreator();
+    });
+    this._renderCreator();
+  }
+
+  _creatorUsed() {
+    return Object.values(this.creator.attrs).reduce((s, v) => s + (v - ATTR_START), 0);
+  }
+
+  _renderCreator() {
+    const c = this.creator;
+    const names = { skin: 'Haut', hair: 'Haare', top: 'Oberteil', accent: 'Jacke/Kappe', pants: 'Hose', shoes: 'Schuhe' };
+    const rows = Object.entries(names).map(([k, label]) => `<div class="look-row"><span>${label}</span><div class="swatches">${LOOK_OPTIONS[k].map((col) => `<button class="swatch ${c.look[k] === col && !(k === 'hair' && c.look.bald) ? 'sel' : ''}" style="background:${col}" data-look="${k}" data-val="${col}"></button>`).join('')}</div></div>`).join('');
+    document.getElementById('creator-look').innerHTML = `${rows}
+      <div class="look-row"><span>Statur</span>${[[0.94, 'schmal'], [1, 'normal'], [1.07, 'kräftig']].map(([v, l]) => `<button class="px-btn xs ${c.look.build === v ? 'primary' : ''}" data-build="${v}">${l}</button>`).join('')}</div>
+      <div class="look-row"><span></span><button class="px-btn xs ${c.look.bald ? 'primary' : ''}" data-bald="1">GLATZE</button><button class="px-btn xs" data-random="1">ZUFALL</button></div>`;
+    document.getElementById('creator-bg').innerHTML = BACKGROUNDS.map((b) => {
+      const bonus = Object.entries(b.attrs).map(([a, v]) => `${ATTRS.find((x) => x.id === a).name} +${v}`).join(', ');
+      return `<div class="bg-card ${c.bg === b.id ? 'sel' : ''}" data-bg="${b.id}"><b>${b.name}</b>${b.desc}<br><i>${bonus}</i><br>${b.perk}<br>Startgeld ${fmtEur(b.cash)}</div>`;
+    }).join('');
+    const bg = BACKGROUNDS.find((b) => b.id === c.bg);
+    const used = this._creatorUsed();
+    document.getElementById('creator-points').textContent = `${ATTR_FREE_POINTS - used} PUNKTE`;
+    document.getElementById('creator-attrs').innerHTML = ATTRS.map((a) => {
+      const v = c.attrs[a.id];
+      const bonus = bg.attrs[a.id] || 0;
+      return `<div class="attr-row" title="${a.desc}"><span>${a.name}</span>
+        <button class="px-btn xs" data-attr="${a.id}" data-d="-1">−</button>
+        <div class="bar"><div style="width:${((v + bonus) / ATTR_CREATE_MAX) * 100}%;background:var(--gold)"></div></div>
+        <button class="px-btn xs" data-attr="${a.id}" data-d="1">+</button>
+        <span class="val">${v}${bonus ? `<span class="bonus">+${bonus}</span>` : ''}</span></div>`;
+    }).join('');
+    this._drawPreview();
+  }
+
+  // Einfache Vorschau der Figur (Pixel-Stil, gleiche Farben wie das 3D-Modell)
+  _drawPreview() {
+    const cv = document.getElementById('creator-preview');
+    if (!cv) return;
+    const g = cv.getContext('2d');
+    const l = this.creator.look;
+    const w = cv.width, h = cv.height;
+    g.clearRect(0, 0, w, h);
+    const sx = l.build || 1;
+    const cx = w / 2;
+    const box = (x, y, bw, bh, col) => { g.fillStyle = col; g.fillRect(Math.round(cx + (x - bw / 2) * sx), y, Math.round(bw * sx), bh); };
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.beginPath(); g.ellipse(cx, 166, 30 * sx, 6, 0, 0, Math.PI * 2); g.fill();
+    box(-10, 150, 14, 10, l.shoes); box(10, 150, 14, 10, l.shoes);
+    box(-9, 104, 13, 48, l.pants); box(9, 104, 13, 48, l.pants);
+    box(0, 58, 40, 50, l.top);
+    box(0, 58, 40, 12, l.accent);
+    box(-25, 62, 10, 40, l.top); box(25, 62, 10, 40, l.top);
+    box(-25, 100, 9, 9, l.skin); box(25, 100, 9, 9, l.skin);
+    box(0, 50, 10, 9, l.skin);
+    box(0, 24, 24, 28, l.skin);
+    if (!l.bald) { box(0, 20, 26, 10, l.hair); box(-11, 26, 5, 12, l.hair); box(11, 26, 5, 12, l.hair); }
+    box(-5, 36, 3, 3, '#111'); box(5, 36, 3, 3, '#111');
+  }
+
 
   _cacheDom() {
     const $ = (id) => document.getElementById(id);
@@ -61,6 +180,12 @@ export class UIController {
     this.elEventDesc = $('event-desc');
     this.elEventChoices = $('event-choices');
     this.elHealth = $('health-fill');
+    this.elArmor = $('armor-fill');
+    this.elWeaponName = $('wh-name');
+    this.elWeaponAmmo = $('wh-ammo');
+    this.elActionHud = $('action-hud');
+    this.elActionText = $('ah-text');
+    this.elActionProg = $('ah-prog');
     this.elMissionHud = $('mission-hud');
     this.mh = {
       cat: $('mh-cat'), title: $('mh-title'), step: $('mh-step'), text: $('mh-text'),
@@ -141,9 +266,9 @@ export class UIController {
       const orgName = document.getElementById('input-org-name').value;
       const bossName = document.getElementById('input-boss-name').value;
       const startKiez = document.getElementById('input-start-district').value;
-      this.engine.startNewGame(orgName, bossName, startKiez);
+      this.engine.startNewGame({ orgName, bossName, homeKiezId: startKiez, look: this.creator.look, attrs: this.creator.attrs, background: this.creator.bg });
       this._afterLoad();
-      this.toast(`${this.engine.state.bossName} ist allein auf der Straße. Hol dir deinen ersten Job!`, 'success');
+      this.toast(`${this.engine.state.bossName} ist allein auf der Straße. Schau in deine Aufträge oder sprich Leute mit gelbem ! an.`, 'success');
     });
 
     btnLoad.addEventListener('click', () => {
@@ -170,6 +295,16 @@ export class UIController {
       this.world.pendingSnap = true;
       this.world.camTarget.set(p.x, 0, p.z);
       this.world.camDesiredTarget.set(p.x, 0, p.z);
+    }
+    this.world.player.setLook(s.player.look);
+    this.world.player.dropVehicle();
+    this.world.player.clearParked();
+    this.world.missions.health = this.engine.maxHp();
+    this.world.missions.mag = {};
+    // Taxifahrer: eigenes Taxi steht bereit
+    if (s.player.startVehicle && p) {
+      this.world.player.enterVehicle(s.player.startVehicle, '#ece3c6');
+      this.world.player.stolen = false;
     }
     this.elStartModal.classList.add('hidden');
     this.setViewMode('gta', true);
@@ -206,7 +341,7 @@ export class UIController {
     this.world.setMode(mode);
     if (this.btnModeGta) this.btnModeGta.classList.toggle('active', mode === 'gta');
     if (this.btnModeSim) this.btnModeSim.classList.toggle('active', mode === 'simcity');
-    if (!silent) this.toast(mode === 'gta' ? 'Straße: WASD laufen, F Fahrzeug, LEERTASTE Angriff' : 'Stadtübersicht: Kieze anklicken, Reviere verwalten', 'info');
+    if (!silent) this.toast(mode === 'gta' ? 'Straße: WASD laufen, F Fahrzeug knacken, E ansprechen, Klick angreifen' : 'Stadtübersicht: Kieze anklicken, Reviere verwalten', 'info');
   }
 
   selectKiez(id, openTab = false) {
@@ -238,6 +373,7 @@ export class UIController {
     this.elEventTitle.textContent = ev.title;
     this.elEventTag.textContent = ev.tag || 'BERLIN';
     this.elEventDesc.textContent = ev.desc;
+    this.elEventDesc.style.whiteSpace = 'pre-line';
     this.elEventChoices.innerHTML = '';
     ev.choices.forEach((ch, idx) => {
       const btn = document.createElement('button');
@@ -249,6 +385,12 @@ export class UIController {
         const res = this.engine.resolveEventChoice(idx);
         this.elEventModal.classList.add('hidden');
         if (res) this.toast(res, 'info');
+        if (this.engine.pendingStart) {
+          const uid = this.engine.pendingStart;
+          this.engine.pendingStart = null;
+          this.startMission(uid);
+          return;
+        }
         this.renderAll();
       });
       this.elEventChoices.appendChild(btn);
@@ -280,28 +422,67 @@ export class UIController {
     this.renderAll();
   }
 
+  startMission(uid) {
+    const e = this.engine;
+    const res = e.startMission(uid);
+    if (!res.ok) { this._result(res); return; }
+    const job = res.job;
+    const ctx = { escorts: e.escortsFor(job) };
+    const p = this.world.player.pos;
+    const k = e.nearestKiezOf(p.x, p.z, (x) => x.owner && x.owner !== 'player');
+    if (k) {
+      ctx.rivalColor = e.rival(k.owner)?.color;
+      if (job.steps.some((st) => st.toKiez === 'rival')) ctx.rivalKiez = e.kiezPos(k.id);
+    }
+    if (this.world.mode !== 'gta') this.setViewMode('gta', true);
+    this.world.missions.start(job, ctx);
+    sfx.alert();
+    this.toast(`AUFTRAG: ${job.name}${ctx.escorts.length ? ` – ${ctx.escorts.length} Leute begleiten dich` : ''}`, 'info');
+    this.renderAll();
+  }
+
+  // Überfall durch Rivalen auf offener Straße
+  startAmbush(rivalId) {
+    const e = this.engine;
+    const job = e.ambushJob(rivalId);
+    if (!job) return;
+    const r = e.rival(rivalId);
+    this.world.missions.start(job, { escorts: e.escortsFor(job), rivalColor: r?.color });
+    sfx.alert();
+    this.toast(job.steps[0].text, 'error');
+    this.renderAll();
+  }
+
   _handleAction(act, d) {
     const e = this.engine;
     const s = e.state;
     switch (act) {
-      case 'job': {
-        const res = e.startJob(d.id);
-        if (!res.ok) { this._result(res); return; }
-        const job = res.job;
-        const ctx = { escorts: e.escortsFor(job) };
-        const p = this.world.player.pos;
-        const k = e.nearestKiezOf(p.x, p.z, (x) => x.owner && x.owner !== 'player');
-        if (k) {
-          ctx.rivalColor = e.rival(k.owner)?.color;
-          if (job.steps.some((st) => st.toKiez === 'rival')) ctx.rivalKiez = e.kiezPos(k.id);
-        }
-        if (this.world.mode !== 'gta') this.setViewMode('gta', true);
-        this.world.missions.start(job, ctx);
-        sfx.alert();
-        this.toast(`JOB: ${job.name}${ctx.escorts.length ? ` – ${ctx.escorts.length} Leute begleiten dich` : ''}`, 'info');
-        this.renderAll();
+      case 'mission': this.startMission(d.uid); return;
+      case 'accept': this._result(e.acceptOffer(d.uid), 'click'); return;
+      case 'decline': this._result(e.declineOffer(d.uid), 'click'); return;
+      case 'filter': this.offerFilter = d.f; this.renderRightPanel(true); return;
+      case 'buy-weapon': this._result(e.buyWeapon(d.id), 'build'); return;
+      case 'buy-ammo': this._result(e.buyAmmo(d.id), 'click'); return;
+      case 'equip': this._result(e.equip(d.id), 'click'); return;
+      case 'buy-gear': {
+        const res = e.buyGear(d.id);
+        if (res.ok && res.heal) this.world.missions.heal(res.heal);
+        this._result(res, 'click');
         return;
       }
+      case 'task': {
+        const sel = this.elTabContent.querySelector(`select[data-task-for="${d.uid}"]`);
+        const val = sel ? sel.value : '';
+        if (!val) { this._result(e.clearTask(d.uid), 'click'); return; }
+        this._result(e.assignTask(d.uid, val, s.selectedKiezId), 'build');
+        return;
+      }
+      case 'untask': this._result(e.clearTask(d.uid), 'click'); return;
+      case 'merc': this._result(e.hireMerc(d.id), 'build'); return;
+      case 'blackmail-recruit': this._result(e.blackmailRecruit(d.id), 'build'); return;
+      case 'absorb': this._result(e.absorbRival(d.id), 'levelUp'); return;
+      case 'alliance': this._result(e.rivalAction(d.id, 'alliance'), 'levelUp'); return;
+      case 'break-alliance': this._result(e.rivalAction(d.id, 'breakAlliance'), 'click'); return;
       case 'cancel-job': this.world.missions.cancel(); return;
       case 'upgrade': this._result(e.upgradeTier(), 'levelUp'); return;
       case 'hire': this._result(e.hireRecruit(d.uid), 'build'); return;
@@ -338,10 +519,12 @@ export class UIController {
       case 'tribute': this._result(e.rivalAction(d.id, 'tribute')); return;
       case 'war': this._result(e.rivalAction(d.id, 'war'), 'alert'); return;
       case 'taxi': {
-        if (this.world.missions.active) { this._result({ ok: false, msg: 'Nicht während eines Jobs.' }); return; }
+        const fare = s.player.background === 'taxifahrer' ? 0 : 40;
+        if (this.world.missions.active) { this._result({ ok: false, msg: 'Nicht während eines Auftrags.' }); return; }
         if (s.wanted > 0) { this._result({ ok: false, msg: 'Kein Taxi hält, solange die Polizei dich sucht.' }); return; }
-        if (s.dirtyCash < 40) { this._result({ ok: false, msg: 'Kein Geld fürs Taxi.' }); return; }
-        s.dirtyCash -= 40;
+        if (s.dirtyCash < fare) { this._result({ ok: false, msg: 'Kein Geld fürs Taxi.' }); return; }
+        s.dirtyCash -= fare;
+        this.world.player.dropVehicle();
         const p = e.kiezPos(s.selectedKiezId);
         this.world.player.teleport(p.x, p.z);
         this.world.pendingSnap = true;
@@ -373,7 +556,7 @@ export class UIController {
     this.elDirty.textContent = fmtEur(s.dirtyCash);
     this.elClean.textContent = fmtEur(s.cleanCash);
     this.elRespect.textContent = Math.round(s.respect).toLocaleString('de-DE');
-    this.elCrew.textContent = `${s.crew.length} / ${e.maxCrew()}`;
+    this.elCrew.textContent = `${s.crew.length}`;
     this.elTurf.textContent = `${e.ownedKieze().length} / ${s.kieze.length}`;
     const heat = Math.round(s.heat);
     this.elHeat.textContent = `LKA-AKTE ${heat}%`;
@@ -392,14 +575,31 @@ export class UIController {
     const stars = e.getWantedStars();
     const st = '★'.repeat(stars) + '☆'.repeat(5 - stars);
     if (this.elWantedStars.textContent !== st) this.elWantedStars.textContent = st;
-    const hp = Math.round(this.world.missions.health);
-    this.elHealth.style.width = `${hp}%`;
-    this.elHealth.classList.toggle('low', hp < 35);
+    const ms = this.world.missions;
+    const hpPct = Math.round((ms.health / (ms.maxHp || 100)) * 100);
+    this.elHealth.style.width = `${hpPct}%`;
+    this.elHealth.classList.toggle('low', hpPct < 35);
+    if (this.elArmor) this.elArmor.style.width = `${Math.min(100, e.state.player.armor)}%`;
+    const wh = ms.getWeaponHud();
+    if (this.elWeaponName.textContent !== wh.name) this.elWeaponName.textContent = wh.name;
+    const ammoTxt = wh.gun ? (wh.reloading ? 'LÄDT…' : `${wh.mag} | ${wh.reserve}`) : '';
+    if (this.elWeaponAmmo.textContent !== ammoTxt) this.elWeaponAmmo.textContent = ammoTxt;
+    this.elWeaponAmmo.classList.toggle('empty', wh.gun && wh.mag === 0);
 
-    const hud = this.world.missions.getHud();
+    // Aktionshinweis: Knacken, Ansprechen, Hehler
+    const crack = ms.getCrackHud();
+    const hint = crack ? `${crack.name} knacken… (F = abbrechen)` : this.world.streetLife.hint();
+    this.elActionHud.classList.toggle('hidden', !hint || this.world.mode !== 'gta');
+    if (hint) {
+      if (this.elActionText.textContent !== hint) this.elActionText.textContent = hint;
+      this.elActionHud.classList.toggle('noprog', !crack);
+      if (crack) this.elActionProg.style.width = `${Math.round(crack.progress * 100)}%`;
+    }
+
+    const hud = ms.getHud();
     this.elMissionHud.classList.toggle('hidden', !hud);
     if (hud) {
-      const cat = JOB_CATEGORIES[hud.cat];
+      const cat = MISSION_CATS[hud.cat] || MISSION_CATS.deal;
       this.mh.cat.textContent = cat.name;
       this.mh.cat.style.color = cat.color;
       this.mh.title.textContent = hud.title;
@@ -464,7 +664,8 @@ export class UIController {
     const scroll = this.elTabContent.scrollTop;
     const t = this.activeTab;
     let html = '';
-    if (t === 'street') html = this._streetTab();
+    if (t === 'missions') html = this._missionsTab();
+    else if (t === 'me') html = this._meTab();
     else if (t === 'crew') html = this._crewTab();
     else if (t === 'turf') html = this._turfTab();
     else if (t === 'fronts') html = this._frontsTab();
@@ -507,7 +708,7 @@ export class UIController {
     });
   }
 
-  _streetTab() {
+  _missionsTab() {
     const e = this.engine;
     const s = e.state;
     let html = '';
@@ -515,7 +716,7 @@ export class UIController {
     if (e.isJailed()) {
       const d = Math.floor(s.jailUntil / 24) + 1;
       const h = s.jailUntil % 24;
-      html += this._card({ title: 'IN U-HAFT', tag: 'JVA MOABIT', tagClass: 'red', cls: 'highlight', desc: `Du kommst an Tag ${d} um ${String(h).padStart(2, '0')}:00 frei. Deine Leute, Rackets und Firmen laufen weiter.` });
+      html += this._card({ title: 'IN U-HAFT', tag: 'JVA MOABIT', tagClass: 'red', cls: 'highlight', desc: `Du kommst an Tag ${d} um ${String(h).padStart(2, '0')}:00 frei. Deine Leute, Aufgaben, Rackets und Firmen laufen weiter.` });
     }
     if (hud) {
       html += this._card({
@@ -526,44 +727,141 @@ export class UIController {
     html += this._tierCard();
 
     const daily = e.getDailySummary();
+    const income = daily.racket + daily.clean + daily.tasks;
+    const costs = daily.crewWages + daily.officialWages + daily.upkeep + daily.overhead;
     html += this._card({
-      title: 'TAGESBILANZ',
+      title: 'KASSE PRO TAG', tag: `${income - costs >= 0 ? '+' : ''}${fmtEur(income - costs)}`, tagClass: income - costs >= 0 ? 'green' : 'red',
+      desc: s.unpaidDays ? `<b style="color:var(--dirty)">Seit ${s.unpaidDays} Tag(en) kein Lohn bezahlt – Leute laufen weg, reden mit der Polizei oder laufen über!</b>` : 'Löhne und laufende Kosten werden um Mitternacht fällig. Wer nicht bezahlt wird, wird illoyal.',
       body: `<div class="card-stats">
+        <span class="pill dirty">Crew-Aufgaben +${fmtEur(daily.tasks)}</span>
         <span class="pill dirty">Rackets +${fmtEur(daily.racket)}</span>
         <span class="pill clean">Firmen +${fmtEur(daily.clean)}</span>
-        <span class="pill gold">Wäsche bis ${fmtEur(daily.launderCap)}</span>
         <span class="pill">Löhne −${fmtEur(daily.crewWages)}</span>
         ${daily.officialWages ? `<span class="pill">Beamte −${fmtEur(daily.officialWages)}</span>` : ''}
+        ${daily.upkeep ? `<span class="pill">Unterhalt −${fmtEur(daily.upkeep)}</span>` : ''}
+        ${daily.overhead ? `<span class="pill heat">Große Crew −${fmtEur(daily.overhead)}</span>` : ''}
         <span class="pill heat">Akte ${daily.heatDelta >= 0 ? '+' : ''}${daily.heatDelta.toFixed(1)}/Tag</span>
       </div>`
     });
 
-    const p = this.world.player.pos;
-    const here = e.kiezAt(p.x, p.z);
-    const wf = here ? wealthFactor(KDEF.get(here).wealth) : 1;
-    html += `<div class="card-desc" style="padding:0 2px">Jobs starten an deiner Position in der Stadt${here ? ` (nächster Kiez: <b>${KDEF.get(here).name}</b>)` : ''}. Reiche Kieze zahlen mehr; Einfluss gibt es dort, wo du den Job abschließt.</div>`;
-
-    Object.entries(JOB_CATEGORIES).forEach(([cat, info]) => {
-      html += `<div class="section-title" style="color:${info.color}">${info.name}</div>`;
-      STREET_JOBS.filter((j) => j.cat === cat).forEach((j) => {
-        const locked = s.tier < j.minTier;
-        const cd = e.jobCooldownLeft(j.id);
-        const busy = !!hud || e.isJailed();
-        const dirty = Math.round(j.reward.dirty * wf * (1 + (s.tier - 1) * 0.08));
-        const maxStars = Math.max(...j.steps.map((st) => st.wantedOnStart || 0));
-        html += this._card({
-          title: j.name, tag: `STUFE ${j.minTier}`, tagClass: locked ? 'red' : '', cls: locked ? 'locked' : '',
-          desc: j.desc,
-          body: `<div class="card-stats">
-            <span class="pill dirty">~${fmtEur(dirty)}</span>
-            <span class="pill gold">+${j.reward.respect} Respekt</span>
-            ${j.reward.inf ? `<span class="pill clean">+${j.reward.inf}% Einfluss</span>` : ''}
-            ${maxStars ? `<span class="pill heat">${'★'.repeat(maxStars)} Fahndung</span>` : ''}
-            ${j.timeLimit ? `<span class="pill">${j.timeLimit} s Zeit</span>` : ''}
-          </div>`,
-          actions: `<button class="px-btn primary" data-act="job" data-id="${j.id}" ${locked || cd > 0 || busy ? 'disabled' : ''}>${locked ? `AB STUFE ${j.minTier}` : (e.isJailed() ? 'IN U-HAFT' : (cd > 0 ? `WARTEN (${cd} s)` : 'JOB ANNEHMEN'))}</button>`
-        });
+    const filters = { offen: 'OFFEN', erledigt: 'ERLEDIGT', gescheitert: 'GESCHEITERT', alle: 'ALLE' };
+    const open = s.offers.filter((o) => ['neu', 'angenommen', 'aktiv'].includes(o.status));
+    html += `<div class="section-title">AUFTRAGSLISTE (${open.length} offen)</div>
+      <div class="filter-row">${Object.entries(filters).map(([f, l]) => `<button class="px-btn xs ${this.offerFilter === f ? 'active' : ''}" data-act="filter" data-f="${f}">${l}</button>`).join('')}</div>`;
+    let list = s.offers;
+    if (this.offerFilter === 'offen') list = open;
+    else if (this.offerFilter === 'erledigt') list = s.offers.filter((o) => o.status === 'erledigt');
+    else if (this.offerFilter === 'gescheitert') list = s.offers.filter((o) => ['gescheitert', 'abgelehnt', 'abgelaufen'].includes(o.status));
+    if (!list.length) {
+      html += `<div class="card-desc">${this.offerFilter === 'offen' ? 'Gerade keine Aufträge. Kontakte melden sich regelmäßig per Handy – oder sprich Leute mit gelbem <b style="color:#facc15">!</b> auf der Straße an (Taste E).' : 'Noch nichts.'}</div>`;
+    }
+    const busy = !!hud || e.isJailed();
+    list.slice(0, 30).forEach((o) => {
+      const tpl = e.missionTpl(o.tplId);
+      if (!tpl) return;
+      const cat = MISSION_CATS[tpl.cat];
+      const kd = KDEF.get(o.kiezId);
+      const left = o.expiresAt - e.now;
+      const maxStars = Math.max(0, ...tpl.steps.map((st) => st.wantedOnStart || 0));
+      const fights = tpl.steps.filter((st) => st.type === 'fight');
+      const armed = fights.some((st) => st.enemies && ['pistole', 'revolver', 'schrot', 'mp'].includes(st.enemies.weapon));
+      const pay = e.offerPay(o);
+      const r = tpl.reward;
+      const extras = [];
+      if (r.recruits) extras.push(`+${r.recruits.count} Leute`);
+      if (r.attr) extras.push(Object.keys(r.attr).map((a) => `${ATTRS.find((x) => x.id === a).name} +1`).join(', '));
+      if (r.heat) extras.push(`Akte ${r.heat}`);
+      if (r.weaponDiscount) extras.push('Waffenrabatt');
+      let actions = '';
+      if (o.status === 'neu') {
+        actions = `<button class="px-btn primary" data-act="mission" data-uid="${o.uid}" ${busy ? 'disabled' : ''}>LOS</button>
+          <button class="px-btn" data-act="accept" data-uid="${o.uid}">ANNEHMEN</button>
+          <button class="px-btn danger" data-act="decline" data-uid="${o.uid}">ABLEHNEN</button>`;
+      } else if (o.status === 'angenommen') {
+        actions = `<button class="px-btn primary" data-act="mission" data-uid="${o.uid}" ${busy ? 'disabled' : ''}>${e.isJailed() ? 'IN U-HAFT' : 'STARTEN'}</button>
+          <button class="px-btn danger" data-act="decline" data-uid="${o.uid}">ZURÜCKGEBEN</button>`;
+      }
+      const done = !['neu', 'angenommen', 'aktiv'].includes(o.status);
+      html += this._card({
+        cls: done ? 'compact' : (o.status === 'aktiv' ? 'highlight' : ''),
+        title: tpl.name, titleColor: cat.color,
+        tag: OFFER_TXT[o.status], tagClass: { erledigt: 'green', gescheitert: 'red', abgelehnt: 'red', abgelaufen: 'red', aktiv: 'gold', neu: 'gold' }[o.status] || '',
+        desc: `<span class="offer-src">${o.sourceKind === 'kontakt' ? '📱' : '🗣'} ${o.sourceName} · ${kd ? kd.name : ''}${!done ? ` · noch ${left} h` : ''}</span><br>${done ? (o.result || '') : tpl.desc}`,
+        body: done ? '' : `<div class="card-stats">
+          <span class="pill" style="color:${cat.color}">${cat.name}</span>
+          ${pay ? `<span class="pill dirty">~${fmtEur(pay)}</span>` : ''}
+          ${r.respect ? `<span class="pill gold">+${r.respect} Respekt</span>` : ''}
+          ${r.inf ? `<span class="pill clean">+${r.inf}% Einfluss</span>` : ''}
+          ${extras.map((x) => `<span class="pill clean">${x}</span>`).join('')}
+          ${maxStars ? `<span class="pill heat">${'★'.repeat(maxStars)}</span>` : ''}
+          ${armed ? '<span class="pill heat">bewaffnete Gegner</span>' : ''}
+          ${tpl.timeLimit ? `<span class="pill">${tpl.timeLimit} s</span>` : ''}
+        </div>`,
+        actions
       });
+    });
+    return html;
+  }
+
+  _meTab() {
+    const e = this.engine;
+    const s = e.state;
+    const pl = s.player;
+    const bg = e.background();
+    let html = this._card({
+      title: s.bossName.toUpperCase(), tag: bg.name.toUpperCase(), tagClass: 'gold', cls: 'highlight',
+      desc: `${bg.perk}<br>Gesundheit ${Math.round(this.world.missions.health)}/${e.maxHp()} · Weste ${Math.round(pl.armor)} · Fahrzeuge geklaut: ${s.stats.cars}`,
+      actions: `<button class="px-btn" data-act="taxi">${pl.background === 'taxifahrer' ? 'TAXI-KOLLEGEN RUFEN (GRATIS)' : 'TAXI (40 €)'} → ${KDEF.get(s.selectedKiezId).name.toUpperCase()}</button>`
+    });
+    html += '<div class="section-title">EIGENSCHAFTEN (TRAINIERT DURCH TUN UND TRAINING-AUFTRÄGE)</div>';
+    html += '<div class="card compact">' + ATTRS.map((a) => {
+      const v = e.attr(a.id);
+      const xp = pl.attrXp[a.id] || 0;
+      const need = e.attrXpNeed(a.id);
+      return `<div class="attr-row" style="grid-template-columns:90px 1fr 40px" title="${a.desc}"><span>${a.name}</span>
+        <div><div class="bar"><div style="width:${(v / ATTR_MAX) * 100}%;background:var(--gold)"></div></div><div class="bar" style="height:3px;margin-top:1px"><div style="width:${v >= ATTR_MAX ? 100 : (xp / need) * 100}%;background:var(--cyan)"></div></div></div>
+        <span class="val">${v}</span></div>`;
+    }).join('') + '<div class="card-desc">Kämpfen trainiert Nahkampf, Treffer trainieren Schießen, Knacken trainiert Knacken, Aufträge mit Fahrzeugen trainieren Fahren.</div></div>';
+
+    html += '<div class="section-title">WAFFEN (1–9 WECHSELN · R NACHLADEN)</div>';
+    WEAPONS.forEach((w, i) => {
+      const owned = w.id in pl.weapons;
+      const eq = pl.equipped === w.id;
+      const locked = s.tier < w.minTier;
+      const gunLock = w.type === 'gun' && !e.canBuyGuns();
+      let actions = '';
+      if (owned) {
+        actions = eq ? '<span class="pill gold">GEZOGEN</span>' : `<button class="px-btn xs" data-act="equip" data-id="${w.id}">ZIEHEN</button>`;
+        if (w.type === 'gun') actions += ` <button class="px-btn xs" data-act="buy-ammo" data-id="${w.id}" ${s.dirtyCash < e.ammoPrice(w) ? 'disabled' : ''}>+${w.mag * 2} SCHUSS ${fmtEur(e.ammoPrice(w))}</button>`;
+      } else if (w.price) {
+        actions = `<button class="px-btn xs primary" data-act="buy-weapon" data-id="${w.id}" ${locked || gunLock || s.dirtyCash < e.weaponPrice(w) ? 'disabled' : ''}>${locked ? `AB STUFE ${w.minTier}` : (gunLock ? 'NUR ÜBER IVO' : `KAUFEN ${fmtEur(e.weaponPrice(w))}`)}</button>`;
+      }
+      html += `<div class="card compact ${owned ? '' : 'locked'}" style="${owned ? '' : 'opacity:.85'}">
+        <div class="member-row"><span class="card-title">${i + 1}. ${w.name}</span><span class="status ${owned ? 'aufgabe' : ''}">${owned ? (w.type === 'gun' ? `${e.ammo(w.id)} Schuss` : 'dabei') : (w.type === 'gun' ? 'Schusswaffe' : 'Nahkampf')}</span></div>
+        <div class="member-stats">Schaden ${w.dmg} · Reichweite ${w.range} m${w.mag ? ` · Magazin ${w.mag}` : ''}</div>
+        ${actions ? `<div class="card-actions">${actions}</div>` : ''}</div>`;
+    });
+    html += '<div class="section-title">AUSRÜSTUNG</div>';
+    ARMOR.forEach((a) => {
+      const locked = s.tier < a.minTier;
+      html += this._card({
+        cls: `compact ${locked ? 'locked' : ''}`, title: a.name, tag: locked ? `STUFE ${a.minTier}` : '', tagClass: 'red',
+        actions: `<button class="px-btn xs primary" data-act="buy-gear" data-id="${a.id}" ${locked || s.dirtyCash < a.price ? 'disabled' : ''}>KAUFEN ${fmtEur(a.price)}</button>`
+      });
+    });
+
+    html += '<div class="section-title">KONTAKTE</div><div class="card compact">';
+    CONTACTS.forEach((c) => {
+      const met = s.contacts[c.id];
+      html += `<div class="contact-row"><span>${met ? `<b>${c.name}</b> · ${c.role}` : `<span style="opacity:.5">??? · ${c.role}</span>`}</span><span>${met ? `Vertrauen ${met.trust}` : (c.minTier > s.tier ? `ab Stufe ${c.minTier}` : 'unbekannt')}</span></div>`;
+    });
+    html += '<div class="card-desc">Neue Kontakte lernst du kennen, wenn du Aufträge gut erledigst oder Leute auf der Straße ansprichst.</div></div>';
+
+    html += '<div class="section-title">FAHRZEUGE</div>';
+    html += this._card({
+      cls: 'compact',
+      desc: `Stell dich neben ein Fahrzeug und drück <b>F</b>, um es zu knacken (Dauer und Alarmrisiko hängen von „Knacken“ ab). Geklaute Wagen bringst du zu einem Hehler (gelbes Quadrat auf der Minimap) und verkaufst sie mit <b>E</b>.`,
+      body: `<div class="card-stats">${Object.entries(VEHICLE_STATS).filter(([id]) => id !== 'bike' && id !== 'scooter').map(([id, v]) => `<span class="pill">${v.name} ~${fmtEur(e.vehicleValue(id))}</span>`).join('')}</div>`
     });
     return html;
   }
@@ -575,14 +873,13 @@ export class UIController {
     const k = e.getSelectedKiez();
     const kd = KDEF.get(k.id);
     let html = this._card({
-      title: `CREW ${s.crew.length} / ${e.maxCrew()}`, tag: `LÖHNE ${fmtEur(daily.crewWages)}/TAG`, tagClass: 'gold',
-      desc: s.tier === 1
-        ? 'Allein bist du ein Niemand. Hol dir zwei Leute, um als Clique aufzusteigen. Löhne werden jeden Tag um Mitternacht fällig – wer nicht bezahlt wird, verliert die Loyalität.'
-        : `Freie Leute begleiten dich auf Gewalt-Jobs, erledigen Aufträge oder bewachen Reviere. Gewählter Kiez: <b>${kd.name}</b>.`
+      title: `CREW: ${s.crew.length} LEUTE`, tag: `KERN ${e.coreCrew()} · LÖHNE ${fmtEur(daily.crewWages)}/TAG`, tagClass: 'gold',
+      desc: `Keine Obergrenze – aber jede Person über der Kernmannschaft deiner Stufe kostet ${fmtEur(45 * s.tier)} Organisation pro Tag. Gib deinen Leuten Aufgaben: Das Geld fließt stündlich in die Kasse. Aufgaben mit Ort laufen im gewählten Kiez: <b>${kd.name}</b>.`,
+      body: `<div class="card-stats"><span class="pill dirty">Aufgaben ~${fmtEur(daily.tasks)}/Tag</span><span class="pill">gestern ${fmtEur(s.yesterday.tasks || 0)}</span>${daily.overhead ? `<span class="pill heat">Organisation −${fmtEur(daily.overhead)}</span>` : ''}</div>`
     });
 
     if (s.ops.length) {
-      html += '<div class="section-title">LAUFENDE AUFTRÄGE</div>';
+      html += '<div class="section-title">LAUFENDE EINSÄTZE</div>';
       s.ops.forEach((run) => {
         const op = CREW_OPS.find((o) => o.id === run.opId);
         const names = run.members.map((u) => e.member(u)?.name.split(' ')[0]).filter(Boolean).join(', ');
@@ -591,25 +888,37 @@ export class UIController {
     }
 
     html += '<div class="section-title">DEINE LEUTE</div>';
+    const taskOpts = (m) => `<option value="">– frei –</option>` + TASKS.filter((t) => t.minTier <= s.tier).map((t) => `<option value="${t.id}" ${m.task === t.id ? 'selected' : ''}>${t.name}</option>`).join('');
     s.crew.forEach((m) => {
       const role = m.role === 'boss' ? 'Boss' : ROLE.get(m.role)?.name;
       let actions = '';
       if (m.uid !== 'boss') {
         if (m.status === 'haft') actions += `<button class="px-btn xs" data-act="bail" data-uid="${m.uid}">KAUTION ${fmtEur(e.bailCost())}</button>`;
-        if (m.status === 'frei' && k.owner === 'player') actions += `<button class="px-btn xs" data-act="guard" data-uid="${m.uid}">WACHE IN ${kd.name.toUpperCase()}</button>`;
-        if (m.status === 'wache') actions += `<button class="px-btn xs" data-act="unguard" data-uid="${m.uid}">ABZIEHEN</button>`;
+        if (['frei', 'wache', 'aufgabe'].includes(m.status)) {
+          actions += `<select class="task-select" data-task-for="${m.uid}">${taskOpts(m)}</select><button class="px-btn xs primary" data-act="task" data-uid="${m.uid}">ZUWEISEN</button>`;
+          if (m.status !== 'frei') actions += `<button class="px-btn xs" data-act="untask" data-uid="${m.uid}">ABZIEHEN</button>`;
+        }
         if (m.status !== 'einsatz') actions += `<button class="px-btn xs danger" data-act="fire" data-uid="${m.uid}">RAUS</button>`;
       }
       const status = m.uid === 'boss' && e.isJailed() ? 'haft' : m.status;
-      const where = m.status === 'wache' && m.kiezId ? ` · ${KDEF.get(m.kiezId).name}` : '';
+      const tdef = m.task ? e.taskDef(m.task) : null;
+      const where = m.kiezId && (m.status === 'wache' || m.status === 'aufgabe') ? ` · ${KDEF.get(m.kiezId).name}` : '';
+      const label = status === 'aufgabe' && tdef ? tdef.name.toUpperCase() : STATUS_TXT[status];
+      const inc = m.status === 'aufgabe' ? e.taskIncome(m) * 24 : 0;
       html += `<div class="card compact">
-        <div class="member-row"><span class="card-title">${m.name}</span><span class="status ${status}">${STATUS_TXT[status]}${where}</span></div>
-        <div class="member-stats">${role} · Lvl ${m.lvl} · Kampf ${m.kampf} · Geschick ${m.geschick} · Loyalität ${Math.round(m.loyal)}%${m.wage ? ` · ${fmtEur(m.wage)}/Tag` : ''}</div>
+        <div class="member-row"><span class="card-title">${m.name}</span><span class="status ${status}">${label}${where}</span></div>
+        <div class="member-stats">${role}${TYPE_TXT[m.type] ? ` (${TYPE_TXT[m.type]})` : ''} · Lvl ${m.lvl} · Kampf ${m.kampf} · Geschick ${m.geschick} · Loyalität <span style="color:${m.loyal < 30 ? 'var(--dirty)' : 'inherit'}">${Math.round(m.loyal)}%</span>${m.wage ? ` · ${fmtEur(m.wage)}/Tag` : ''}${inc ? ` · bringt ~${fmtEur(inc)}/Tag` : ''}</div>
         ${actions ? `<div class="card-actions">${actions}</div>` : ''}
       </div>`;
     });
 
-    html += '<div class="section-title">AUFTRÄGE FÜR DIE CREW</div>';
+    html += '<div class="section-title">AUFGABEN – ÜBERSICHT</div><div class="card compact">';
+    TASKS.forEach((t) => {
+      html += `<div class="contact-row" style="${t.minTier > s.tier ? 'opacity:.5' : ''}"><span><b>${t.name}</b> – ${t.desc}</span><span>${t.minTier > s.tier ? `Stufe ${t.minTier}` : (t.income ? `Einnahmen ${'€'.repeat(Math.ceil(t.income / 40))}` : '')}</span></div>`;
+    });
+    html += '</div>';
+
+    html += '<div class="section-title">EINSÄTZE FÜR DIE CREW</div>';
     CREW_OPS.forEach((op) => {
       const locked = s.tier < op.minTier;
       const team = e.autoTeam(op.id);
@@ -617,7 +926,7 @@ export class UIController {
       const chance = enough ? e.opChance(op.id, team) : 0;
       const needRival = op.targetRival && (!k.owner || k.owner === 'player');
       html += this._card({
-        title: op.name, tag: `STUFE ${op.minTier}`, tagClass: locked ? 'red' : '', cls: locked ? 'locked' : '',
+        cls: `compact ${locked ? 'locked' : ''}`, title: op.name, tag: `STUFE ${op.minTier}`, tagClass: locked ? 'red' : '',
         desc: op.desc,
         body: `<div class="card-stats">
           <span class="pill">${op.members} Leute · ${op.hours} h</span>
@@ -630,17 +939,31 @@ export class UIController {
       });
     });
 
-    html += '<div class="section-title">NEUE LEUTE</div>';
-    const full = s.crew.length >= e.maxCrew();
+    html += '<div class="section-title">LEUTE ANWERBEN</div>';
     s.recruits.forEach((r) => {
       const role = ROLE.get(r.role);
+      const cost = e.recruitCost(r);
       html += this._card({
         cls: 'compact', title: r.name, tag: role.name.toUpperCase(),
         desc: `${role.desc}<br>Kampf ${r.kampf} · Geschick ${r.geschick} · Loyalität ${r.loyal}% · Lohn ${fmtEur(r.wage)}/Tag`,
-        actions: `<button class="px-btn primary" data-act="hire" data-uid="${r.uid}" ${full || s.dirtyCash < r.cost ? 'disabled' : ''}>${full ? 'CREW VOLL' : `ANWERBEN ${fmtEur(r.cost)}`}</button>`
+        actions: `<button class="px-btn primary" data-act="hire" data-uid="${r.uid}" ${s.dirtyCash < cost ? 'disabled' : ''}>ANWERBEN ${fmtEur(cost)}</button>`
       });
     });
     html += '<div class="card-actions"><button class="px-btn" data-act="recruits">IM KIEZ UMHÖREN (300 €)</button></div>';
+
+    html += '<div class="section-title">SÖLDNER (SOFORT, STARK, TEUER – GEHEN OHNE LOHN SOFORT)</div><div class="card compact"><div class="card-actions">';
+    MERC_ROLES.forEach((rid) => {
+      const role = ROLE.get(rid);
+      const c = e.mercCost(rid);
+      html += `<button class="px-btn xs" data-act="merc" data-id="${rid}" ${s.tier < role.minTier || s.dirtyCash < c.upfront ? 'disabled' : ''}>${role.name}: ${fmtEur(c.upfront)} + ${fmtEur(c.wage)}/Tag</button>`;
+    });
+    html += '</div></div>';
+    html += `<div class="section-title">ERPRESSEN (1 KOMPROMAT · DU HAST ${s.kompromat})</div><div class="card compact"><div class="card-desc">Spezialisten arbeiten fast umsonst für dich, bleiben aber unzuverlässig – bei niedriger Loyalität gehen sie zur Polizei.</div><div class="card-actions">`;
+    BLACKMAIL_ROLES.forEach((rid) => {
+      const role = ROLE.get(rid);
+      html += `<button class="px-btn xs" data-act="blackmail-recruit" data-id="${rid}" ${s.kompromat < 1 ? 'disabled' : ''}>${role.name}</button>`;
+    });
+    html += '</div></div><div class="card-desc">Weitere Wege: fremde Crews auf der Straße besiegen (Aufträge „Crew übernehmen“), geschwächte Rivalen übernehmen (Tab FRAKTIONEN), Aufgabe „Leute anwerben“.</div>';
     return html;
   }
 
@@ -768,9 +1091,11 @@ export class UIController {
   _rivalsTab() {
     const e = this.engine;
     const s = e.state;
+    const wars = e.rivalWars();
     let html = this._card({
       title: 'BERLINER UNTERWELT', tag: `${s.rivals.filter((r) => r.alive).length} AKTIV`, tagClass: 'gold',
-      desc: 'Rivalen greifen deine Reviere an, wenn sie dich hassen oder ihr im Krieg seid, und breiten sich in unorganisierte Kieze aus. Ein Friedensrichter vermittelt Waffenstillstände; wer stark genug ist, kassiert Tribut. Gruppen ohne Revier und mit wenig Stärke zerfallen.'
+      desc: 'Die Gruppen bekämpfen sich auch gegenseitig und schließen Bündnisse. Verbündete greifen deine Feinde an; Feinde deiner Verbündeten werden deine Feinde. Geschwächte Gruppen kannst du ab Stufe 3 komplett übernehmen – mit Revieren und Leuten.',
+      body: wars.length ? `<div>${wars.map((w) => `<span class="rel-chip ${w.kind === 'krieg' ? 'war' : 'ally'}">${w.kind === 'krieg' ? '⚔' : '🤝'} ${e.rival(w.a).name} – ${e.rival(w.b).name}</span>`).join('')}</div>` : '<div class="card-desc">Gerade herrscht ein brüchiger Frieden zwischen den anderen Gruppen.</div>'
     });
     s.rivals.forEach((r) => {
       const kz = s.kieze.filter((k) => k.owner === r.id);
@@ -778,16 +1103,21 @@ export class UIController {
         html += this._card({ cls: 'compact locked', title: r.name, tag: 'ZERSCHLAGEN', tagClass: 'green' });
         return;
       }
-      const rel = r.war ? 'KRIEG' : (r.relation >= 25 ? 'WAFFENSTILLSTAND' : (r.relation <= -25 ? 'FEINDLICH' : 'ANGESPANNT'));
-      const relCls = r.war || r.relation <= -25 ? 'red' : (r.relation >= 25 ? 'green' : 'gold');
+      const rel = r.allied ? 'VERBÜNDET' : (r.war ? 'KRIEG' : (r.relation >= 25 ? 'WAFFENSTILLSTAND' : (r.relation <= -25 ? 'FEINDLICH' : 'ANGESPANNT')));
+      const relCls = r.allied ? 'green' : (r.war || r.relation <= -25 ? 'red' : (r.relation >= 25 ? 'green' : 'gold'));
+      const others = s.rivals.filter((x) => x.alive && x.id !== r.id).map((x) => ({ x, v: e.rivalRel(r.id, x.id) })).filter((o) => o.v <= -50 || o.v >= 45);
+      const absorb = e.canAbsorb(r);
       html += this._card({
         title: r.name, titleColor: r.color, tag: rel, tagClass: relCls,
         desc: `<b>${r.type}</b> · ${r.leader}<br>${r.bio}`,
-        body: `<div class="card-stats"><span class="pill heat">Stärke ${Math.round(r.strength)}</span><span class="pill">Beziehung ${Math.round(r.relation)}</span></div>
+        body: `<div class="card-stats"><span class="pill heat">Stärke ${Math.round(r.strength)}</span><span class="pill">Beziehung zu dir ${Math.round(r.relation)}</span></div>
+          ${others.length ? `<div>${others.map((o) => `<span class="rel-chip ${o.v <= -50 ? 'war' : 'ally'}">${o.v <= -50 ? 'Krieg mit' : 'verbündet mit'} ${o.x.name}</span>`).join('')}</div>` : ''}
           <div class="kiez-chips">${kz.map((k) => `<span class="kiez-chip" data-act="select-kiez" data-kiez="${k.id}"><i style="background:${r.color}"></i>${KDEF.get(k.id).name} (${Math.round(k.defense)})</span>`).join('') || '<span class="card-desc">kein Revier</span>'}</div>`,
-        actions: `<button class="px-btn success" data-act="truce" data-id="${r.id}" ${s.tier < 2 ? 'disabled' : ''}>FRIEDEN ${fmtEur(e.truceCost(r))}</button>
-          <button class="px-btn" data-act="tribute" data-id="${r.id}" ${s.tier < 3 ? 'disabled' : ''}>TRIBUT</button>
-          <button class="px-btn danger" data-act="war" data-id="${r.id}" ${s.tier < 3 || r.war ? 'disabled' : ''}>KRIEG</button>`
+        actions: `<button class="px-btn success" data-act="truce" data-id="${r.id}" ${s.tier < 2 || r.allied ? 'disabled' : ''}>FRIEDEN ${fmtEur(e.truceCost(r))}</button>
+          ${r.allied ? `<button class="px-btn" data-act="break-alliance" data-id="${r.id}">BÜNDNIS LÖSEN</button>` : `<button class="px-btn" data-act="alliance" data-id="${r.id}" ${s.tier < 2 || r.war || r.relation < 40 ? 'disabled' : ''}>BÜNDNIS ${fmtEur(Math.round(e.truceCost(r) * 1.5))}</button>`}
+          <button class="px-btn" data-act="tribute" data-id="${r.id}" ${s.tier < 3 || r.allied ? 'disabled' : ''}>TRIBUT</button>
+          <button class="px-btn danger" data-act="war" data-id="${r.id}" ${s.tier < 3 || r.war ? 'disabled' : ''}>KRIEG</button>
+          <button class="px-btn danger" data-act="absorb" data-id="${r.id}" ${absorb ? '' : 'disabled'} title="Deine Stärke ${Math.round(e.myPower())}, nötig ${Math.round(r.strength * 1.6)}">ÜBERNEHMEN ${fmtEur(e.absorbCost(r))}</button>`
       });
     });
     return html;
@@ -798,8 +1128,8 @@ export class UIController {
     let html = this._card({
       title: 'BILANZ',
       body: `<div class="card-stats">
-        <span class="pill">Deals ${s.stats.deal || 0}</span><span class="pill">Überfälle ${s.stats.raub || 0}</span><span class="pill">Gewalt ${s.stats.gewalt || 0}</span>
-        <span class="pill">Aufträge ${s.stats.ops}</span><span class="pill">Reviere erobert ${s.stats.kiezeTaken}</span><span class="pill">Festnahmen ${s.stats.arrests}</span></div>`
+        <span class="pill">Aufträge ${s.stats.missions || 0}</span><span class="pill">Deals ${s.stats.deal || 0}</span><span class="pill">Überfälle ${s.stats.raub || 0}</span><span class="pill">Gewalt ${s.stats.gewalt || 0}</span>
+        <span class="pill">Autos geklaut ${s.stats.cars || 0}</span><span class="pill">Crew-Einsätze ${s.stats.ops}</span><span class="pill">Reviere erobert ${s.stats.kiezeTaken}</span><span class="pill">Festnahmen ${s.stats.arrests}</span></div>`
     });
     html += '<div class="section-title">AUFSTIEG</div>';
     TIERS.forEach((t) => {
@@ -811,17 +1141,19 @@ export class UIController {
   }
 
   _helpTab() {
+    const pl = this.engine.policeLevel();
     return this._card({
       title: 'SO SPIELST DU',
       body: `<ul class="help-list">
-        <li><b>Straße:</b> Jobs im Tab STRASSE annehmen. WASD laufen, SHIFT rennen, F Auto/Roller, LEERTASTE zuschlagen, X Job abbrechen. Folge dem Lichtstrahl und dem Punkt auf der Minimap.</li>
-        <li><b>Fahndung:</b> Sterne holen Streifenwagen. Ohne Sichtkontakt (über 55 m) sinkt die Fahndung – im Auto entkommst du leichter. Stehen sie neben dir, wirst du verhaftet.</li>
-        <li><b>LKA-Akte:</b> wächst mit Rackets, Firmen und Verbrechen. Ab 35 % drohen Razzien, ab 85 % ein Haftbefehl. Anwälte und Beamte drücken sie.</li>
-        <li><b>Crew:</b> mit 3 Leuten wirst du zur Clique. Freie Leute begleiten dich auf Gewalt-Jobs, erledigen Aufträge und bewachen Reviere.</li>
-        <li><b>Reviere:</b> Einfluss in einem neutralen Kiez auf 100 % bringen, dann übernehmen. Rivalen-Kieze schwächst du mit Gewalt oder greifst sie direkt an (ab Straßenbande).</li>
-        <li><b>Geld:</b> Rackets bringen Schwarzgeld, Tarnfirmen waschen es. Löhne und Bestechungen werden täglich fällig.</li>
-        <li><b>Gehaltsliste:</b> vom Streifenpolizisten bis zur Senatsverwaltung. Ziel: ${VICTORY.kieze} Kieze und der Staatssekretär für Inneres – dann regiert deine Familie die Unterwelt.</li>
-        <li><b>Übersicht (TAB):</b> ganze Stadt, Kieze anklicken.</li>
+        <li><b>Aufträge:</b> kommen von deinen Kontakten (📱) und von Leuten auf der Straße mit gelbem <b>!</b> – hingehen und <b>E</b> drücken. Du kannst annehmen, später erledigen oder ablehnen. Alle neuen und erledigten Aufträge stehen im Tab AUFTRÄGE.</li>
+        <li><b>Steuerung:</b> WASD laufen/fahren, SHIFT rennen/Gas, <b>F</b> Fahrzeug knacken bzw. aussteigen, <b>E</b> ansprechen / beim Hehler verkaufen, <b>Linksklick</b> oder LEERTASTE angreifen bzw. schießen (Maus zielt), <b>R</b> nachladen, <b>1–9</b> Waffe wechseln, X Auftrag abbrechen, Q/E Kamera.</li>
+        <li><b>Fahrzeuge:</b> jedes Auto, Taxi, Transporter, SUV, Sportwagen, Bus, Fahrrad, E-Scooter – sogar Streifenwagen. Knacken dauert je nach Fähigkeit; Alarmanlagen rufen die Polizei. Hehler (gelbe Quadrate) kaufen geklaute Wagen.</li>
+        <li><b>Eigenschaften:</b> steigen durch Tun (Kämpfen, Schießen, Knacken, Fahren) und durch Training-Aufträge.</li>
+        <li><b>Fahndung:</b> Sterne holen Streifen. Außer Sicht (über 55 m) sinkt die Fahndung. Aktuelle Polizei: <b>${pl.name}</b> – schießt ab ${pl.gunStars} Sternen, SEK ab ${pl.sekStars}. Mit jeder Stufe wird die Polizei härter, schneller und die Staatsanwaltschaft hartnäckiger.</li>
+        <li><b>Crew:</b> unbegrenzt – durch Anwerben, Söldner, Erpressung, Übernahme fremder Crews und Rivalen. Weise Aufgaben zu (Dealen, Schutzgeld, Rotlicht, Überfälle, Autoklau …): Das Geld fließt in die Kasse.</li>
+        <li><b>Kosten:</b> Löhne, Unterhalt, Organisation großer Crews und Beamte werden täglich fällig. Leere Kasse: Söldner gehen sofort, andere werden illoyal, reden mit der Polizei oder laufen über – Razzien folgen.</li>
+        <li><b>Reviere & Fraktionen:</b> Einfluss auf 100 % bringen und übernehmen; Rivalen bekämpfen sich gegenseitig und verbünden sich – du auch.</li>
+        <li><b>Ziel:</b> ${VICTORY.kieze} Kieze und der Staatssekretär für Inneres auf der Gehaltsliste.</li>
       </ul>`
     });
   }
@@ -936,7 +1268,36 @@ export class UIController {
       ctx.fillRect(mx - 3, my - 3, 6, 6);
     });
 
-    // Job-Ziel (am Rand, wenn außerhalb) und Gegner
+    // Leute mit Angeboten (!) und Hehler-Werkstätten
+    if (mode === 'gta') {
+      this.world.streetLife.markers().forEach((m) => {
+        const [mx, my] = toMap(m.x, m.z);
+        if (mx < -10 || my < -10 || mx > w + 10 || my > h + 10) return;
+        if (m.kind === 'npc') {
+          ctx.fillStyle = '#facc15';
+          ctx.font = 'bold 11px monospace';
+          ctx.fillText('!', mx - 3, my + 4);
+        } else {
+          ctx.fillStyle = '#f4c430';
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 1;
+          ctx.fillRect(mx - 4, my - 4, 8, 8);
+          ctx.strokeRect(mx - 4, my - 4, 8, 8);
+        }
+      });
+      if (this.world.player.inVehicle && this.world.player.stolen) {
+        const c = this.world.streetLife.nearestChop();
+        if (c) {
+          let [mx, my] = toMap(c.x, c.z);
+          const dx = mx - cx, dy = my - cy;
+          const r = Math.hypot(dx, dy);
+          const maxR = w / 2 - 8;
+          if (r > maxR) { mx = cx + (dx / r) * maxR; my = cy + (dy / r) * maxR; ctx.fillStyle = '#f4c430'; ctx.fillRect(mx - 3, my - 3, 6, 6); }
+        }
+      }
+    }
+
+    // Auftragsziel (am Rand, wenn außerhalb) und Gegner
     const ms = this.world.missions;
     if (ms.active && mode === 'gta') {
       ms.enemies.forEach((en) => {
@@ -953,7 +1314,7 @@ export class UIController {
         const r = Math.hypot(dx, dy);
         const maxR = w / 2 - 8;
         if (r > maxR) { mx = cx + (dx / r) * maxR; my = cy + (dy / r) * maxR; }
-        ctx.fillStyle = JOB_CATEGORIES[ms.active.job.cat].color;
+        ctx.fillStyle = (MISSION_CATS[ms.active.job.cat] || MISSION_CATS.deal).color;
         ctx.strokeStyle = '#000';
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(mx, my, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

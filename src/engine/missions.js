@@ -1,0 +1,937 @@
+import * as THREE from 'three';
+import { Crowd } from './models.js';
+import { geoToWorld } from '../data/berlinMapGeo.js';
+import { MISSION_CATS, WEAPONS, VEHICLE_STATS, VEHICLE_CLASSES } from '../data/streetCatalog.js';
+import { sfx } from './sound.js';
+
+// ---------------------------------------------------------------------------
+// Aufträge in der 3D-Stadt: Zielmarker, Nah- und Fernkampf, Begleitschutz,
+// Fahrzeugklau, Fahndung (Polizei abschütteln, ab Stufe X wird geschossen),
+// Festnahme und Krankenhaus. Belohnungen verwaltet die GameEngine.
+// ---------------------------------------------------------------------------
+
+const MAX_ENEMIES = 10;
+const MAX_ESCORTS = 4;
+const MAX_TRACERS = 16;
+const HOSPITAL = geoToWorld(52.5262, 13.3770);   // Charité
+const PRECINCT = geoToWorld(52.4766, 13.3853);   // Polizeigewahrsam Tempelhofer Damm
+const SEEN_RADIUS = 55;
+const ARREST_RADIUS = 5;
+const W = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
+
+const ENEMY_LOOKS = {
+  thug: { skin: '#c68e5f', hair: '#1a1410', top: '#2b2d31', pants: '#1f2937', shoes: '#111111' },
+  guard: { skin: '#e0b08a', hair: '#3b2a1a', top: '#1e3a5f', pants: '#111827', shoes: '#111111', accent: '#facc15' },
+  debtor: { skin: '#e8c19c', hair: '#6b4f2a', top: '#8b5e34', pants: '#3f3f46', shoes: '#78350f' },
+  dummy: { skin: '#c8a26a', hair: '#c8a26a', top: '#d6c3a0', pants: '#a8916b', shoes: '#7a6a50', accent: '#b91c1c' }
+};
+
+const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+
+export class MissionRunner {
+  constructor(world, cb = {}) {
+    this.world = world;
+    this.cb = cb;
+    this.active = null;
+    this.health = 100;
+    this.maxHp = 100;
+    this.lastHurt = -99;
+    this.attackCd = 0;
+    this.reloadT = 0;
+    this.mag = {};
+    this.tempWeapon = null;
+    this.arrestT = 0;
+    this.spawnT = 0;
+    this.time = 0;
+    this.crack = null;
+
+    const scene = world.scene;
+    this.root = new THREE.Group();
+    scene.add(this.root);
+
+    // Zielmarker: Lichtsäule + Bodenring
+    this.markerMat = new THREE.MeshBasicMaterial({ color: '#38d9a9', transparent: true, opacity: 0.35, depthWrite: false });
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 60, 20, 1, true), this.markerMat);
+    this.beam.position.y = 30;
+    const ringGeo = new THREE.RingGeometry(3.2, 4, 40);
+    ringGeo.rotateX(-Math.PI / 2);
+    this.ringMat = new THREE.MeshBasicMaterial({ color: '#38d9a9', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+    this.ring = new THREE.Mesh(ringGeo, this.ringMat);
+    this.ring.position.y = 0.35;
+    this.marker = new THREE.Group();
+    this.marker.add(this.beam, this.ring);
+    this.marker.visible = false;
+    this.root.add(this.marker);
+
+    // Gegner und Begleiter als instanzierte Figuren
+    this.enemyCrowd = new Crowd(this.root, MAX_ENEMIES);
+    this.escortCrowd = new Crowd(this.root, MAX_ESCORTS);
+    this.enemies = [];
+    this.escorts = [];
+    this.enemyRings = [];
+    const hpGeo = new THREE.RingGeometry(0.55, 0.75, 20);
+    hpGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < MAX_ENEMIES; i++) {
+      const m = new THREE.Mesh(hpGeo, new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0.9, depthWrite: false }));
+      m.visible = false;
+      this.root.add(m);
+      this.enemyRings.push(m);
+    }
+    this.hitFlash = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff7cc' }));
+    this.hitFlash.visible = false;
+    this.root.add(this.hitFlash);
+    this.flashT = 0;
+    this._proxy = new THREE.Object3D();
+
+    // Mündungsfeuer & Leuchtspuren
+    this.tracers = [];
+    for (let i = 0; i < MAX_TRACERS; i++) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: '#ffe7a0', transparent: true, opacity: 0.95, depthWrite: false }));
+      line.visible = false;
+      line.frustumCulled = false;
+      this.root.add(line);
+      this.tracers.push({ line, t: 0 });
+    }
+    this.muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffd166' }));
+    this.muzzle.visible = false;
+    this.muzzleT = 0;
+    this.root.add(this.muzzle);
+  }
+
+  get player() { return this.world.player; }
+
+  // -------------------------------------------------------------------------
+  start(job, ctx = {}) {
+    this.cancel(true);
+    const color = MISSION_CATS[job.cat]?.color || '#facc15';
+    this.markerMat.color.set(color);
+    this.ringMat.color.set(color);
+    this.active = {
+      job,
+      stepIdx: -1,
+      step: null,
+      target: null,
+      holdT: 0,
+      timeLeft: job.timeLimit || 0,
+      kiezId: null,
+      rivalColor: ctx.rivalColor || null,
+      rivalKiez: ctx.rivalKiez || null,
+      escortsPending: ctx.escorts || []
+    };
+    this._nextStep();
+  }
+
+  cancel(silent = false) {
+    if (!this.active) return;
+    const job = this.active.job;
+    this._endMission();
+    if (!silent && this.cb.onFail) this.cb.onFail(job.uid, 'abgebrochen');
+  }
+
+  _endMission(reportEscorts = false) {
+    this._clearEnemies();
+    this._clearEscorts(reportEscorts);
+    this.marker.visible = false;
+    this.active = null;
+    this.tempWeapon = null;
+  }
+
+  _fail(reason) {
+    if (!this.active) return;
+    const job = this.active.job;
+    this._endMission(true);
+    sfx.error();
+    if (this.cb.onFail) this.cb.onFail(job.uid, reason);
+  }
+
+  _complete() {
+    const a = this.active;
+    const escorts = this.escorts.map((e) => ({ uid: e.uid, down: e.hp <= 0 }));
+    this._endMission(true);
+    sfx.levelUp();
+    if (this.cb.onComplete) this.cb.onComplete(a.job.uid, a.kiezId, escorts);
+  }
+
+  _nextStep() {
+    const a = this.active;
+    a.stepIdx += 1;
+    if (a.stepIdx >= a.job.steps.length) { this._complete(); return; }
+    const step = a.job.steps[a.stepIdx];
+    a.step = step;
+    a.holdT = 0;
+    if (step.wantedOnStart && this.cb.addWanted) this.cb.addWanted(step.wantedOnStart);
+    if (step.giveWeapon && !(this.cb.hasWeapon && this.cb.hasWeapon(step.giveWeapon))) {
+      this.tempWeapon = { id: step.giveWeapon, ammo: 60 };
+      this.mag[step.giveWeapon] = W[step.giveWeapon].mag;
+    }
+
+    if (step.type === 'goto' || step.type === 'drive') {
+      a.target = this._pickTarget(step);
+      this.marker.visible = true;
+      this.marker.position.set(a.target.x, 0, a.target.z);
+    } else if (step.type === 'hold') {
+      this.marker.visible = true;
+    } else if (step.type === 'fight') {
+      this.marker.visible = false;
+      this._spawnEnemies(step);
+      this._spawnEscorts();
+    } else if (step.type === 'evade' || step.type === 'steal') {
+      this.marker.visible = false;
+      // schon im passenden geklauten Fahrzeug?
+      if (step.type === 'steal' && this.player.inVehicle && this.player.stolen && this._matchesClass(this.player.vehicleType, step.vclass)) {
+        this._nextStep();
+        return;
+      }
+    }
+    if (this.cb.onStep) this.cb.onStep(step);
+  }
+
+  _matchesClass(type, vclass = 'any') {
+    if (vclass === 'any') return !!type && type !== 'bike' && type !== 'scooter';
+    return (VEHICLE_CLASSES[vclass] || []).includes(type);
+  }
+
+  _pickTarget(step) {
+    const p = this.player.pos;
+    if (step.toKiez === 'rival' && this.active.rivalKiez) {
+      const t = this.active.rivalKiez;
+      return { x: t.x, z: t.z, snapped: false };
+    }
+    const [minR, maxR] = step.dist || [150, 300];
+    const nets = this.world.traffic.nets;
+    const net = step.type === 'drive' ? nets.car : nets.foot;
+    const spot = (net && net.randomSpot(p.x, p.z, minR, maxR, 40)) || (nets.car && nets.car.randomSpot(p.x, p.z, minR, maxR, 40));
+    if (spot) {
+      const pts = spot.line.pts;
+      return { x: pts[spot.vi * 2], z: pts[spot.vi * 2 + 1], snapped: true };
+    }
+    const ang = Math.random() * Math.PI * 2;
+    const r = minR + Math.random() * (maxR - minR);
+    return { x: p.x + Math.cos(ang) * r, z: p.z + Math.sin(ang) * r, snapped: false };
+  }
+
+  // -------------------------------------------------------------------------
+  // Gegner & Begleiter
+  // -------------------------------------------------------------------------
+  _spawnEnemies(step) {
+    this._clearEnemies();
+    const p = this.player.pos;
+    const spec = step.enemies || { count: step.count || 2, hp: step.hp || 60, weapon: 'faust', boss: step.boss };
+    const tier = this.cb.getTier ? this.cb.getTier() : 1;
+    const n = Math.min(MAX_ENEMIES, spec.count + (spec.boss ? 1 : 0));
+    const dummy = !!spec.dummy;
+    for (let i = 0; i < n; i++) {
+      const isBoss = spec.boss && i === 0;
+      let x = p.x, z = p.z;
+      for (let t = 0; t < 12; t++) {
+        const ang = dummy ? (i / n) * Math.PI * 1.2 + this.player.heading - 0.6 + t * 0.3 : Math.random() * Math.PI * 2;
+        const r = dummy ? 9 + i * 1.5 : 8 + Math.random() * 9;
+        x = p.x + Math.sin(ang) * r;
+        z = p.z + Math.cos(ang) * r;
+        if (this.world._canStandAt(x, z)) break;
+      }
+      const kind = dummy ? 'dummy' : (spec.look || 'thug');
+      const look = { ...ENEMY_LOOKS[kind] };
+      if (step.rival && this.active.rivalColor) look.accent = this.active.rivalColor;
+      if (step.rival && this.active.rivalColor && Math.random() < 0.6) look.top = this.active.rivalColor;
+      if (isBoss) { look.top = '#111111'; look.accent = '#d4af37'; }
+      this.enemyCrowd.setLook(i, look);
+      this.enemyCrowd.scaleVar[i] = isBoss ? 1.12 : 0.95 + Math.random() * 0.1;
+      const hp = isBoss ? spec.boss : spec.hp;
+      const wid = isBoss ? (spec.bossWeapon || spec.weapon) : spec.weapon;
+      const weapon = dummy || wid === 'none' ? null : (W[wid] || W.faust);
+      this.enemies.push({
+        i, x, z, hp, maxHp: hp, weapon, dummy, boss: isBoss,
+        dmg: weapon ? (weapon.type === 'gun' ? weapon.dmg * 0.42 : weapon.dmg * 0.45 + 4) * (isBoss ? 1.4 : 1) * (1 + (tier - 1) * 0.08) : 0,
+        cd: 1 + Math.random() * 1.2, heading: 0, down: 0, phase: Math.random() * 6, strafe: Math.random() < 0.5 ? 1 : -1
+      });
+    }
+  }
+
+  _clearEnemies() {
+    this.enemies = [];
+    for (let i = 0; i < MAX_ENEMIES; i++) {
+      this.enemyCrowd.write(i, this._proxy, false);
+      this.enemyRings[i].visible = false;
+    }
+    this.enemyCrowd.commit(this.time);
+  }
+
+  _spawnEscorts() {
+    const a = this.active;
+    if (this.escorts.length || !a.escortsPending.length) return;
+    const p = this.player.pos;
+    a.escortsPending.slice(0, MAX_ESCORTS).forEach((e, i) => {
+      const ang = (i / MAX_ESCORTS) * Math.PI * 2;
+      this.escortCrowd.setLook(i, {
+        skin: ['#c68e5f', '#e0b08a', '#8d5524', '#f1c27d'][i % 4],
+        hair: '#151110',
+        top: ['#16181c', '#26292e', '#3b0d0d', '#0f172a'][i % 4],
+        pants: '#1f2937',
+        shoes: '#f4f4f4',
+        accent: '#facc15'
+      });
+      const gun = !!(e.weapon && W[e.weapon] && W[e.weapon].type === 'gun');
+      this.escorts.push({ ...e, i, gun, x: p.x + Math.cos(ang) * 2, z: p.z + Math.sin(ang) * 2, hp: 80 + e.kampf * 2, maxHp: 80 + e.kampf * 2, dmg: gun ? 14 + e.kampf * 0.5 : 10 + e.kampf * 0.8, cd: 0, heading: 0 });
+    });
+  }
+
+  _clearEscorts(report = false) {
+    if (report && this.cb.onEscortDown) {
+      this.escorts.forEach((e) => { if (e.hp <= 0) this.cb.onEscortDown(e.uid); });
+    }
+    this.escorts = [];
+    for (let i = 0; i < MAX_ESCORTS; i++) this.escortCrowd.write(i, this._proxy, false);
+    this.escortCrowd.commit(this.time);
+  }
+
+  // -------------------------------------------------------------------------
+  // Waffen des Spielers
+  // -------------------------------------------------------------------------
+  currentWeapon() {
+    if (this.tempWeapon) return { def: W[this.tempWeapon.id], ammo: this.tempWeapon.ammo, temp: true };
+    return this.cb.getWeapon ? this.cb.getWeapon() : { def: W.faust, ammo: 0 };
+  }
+
+  _loaded(def, total) {
+    if (this.mag[def.id] === undefined) this.mag[def.id] = Math.min(def.mag, total);
+    this.mag[def.id] = Math.min(this.mag[def.id], total);
+    return this.mag[def.id];
+  }
+
+  reload() {
+    const { def, ammo } = this.currentWeapon();
+    if (def.type !== 'gun' || this.reloadT > 0) return;
+    if (this._loaded(def, ammo) >= def.mag || ammo <= this.mag[def.id]) return;
+    this.reloadT = def.reload;
+    this._reloading = def.id;
+    sfx.click();
+  }
+
+  // Leertaste: zielt automatisch; Maus: zielt auf den Bodenpunkt
+  attack(aim = null) {
+    if (this.world.mode !== 'gta' || this.player.inVehicle || this.attackCd > 0 || this.reloadT > 0) return;
+    const { def, ammo } = this.currentWeapon();
+    if (def.type === 'gun') this._shoot(def, ammo, aim);
+    else this._melee(def, aim);
+  }
+
+  // Dauerfeuer bei gedrückter Maustaste (nur automatische Waffen)
+  holdFire(aim) {
+    const { def } = this.currentWeapon();
+    if (def.type === 'gun' && def.rate < 0.2) this.attack(aim);
+  }
+
+  _melee(def, aim) {
+    this.attackCd = def.rate;
+    const p = this.player.pos;
+    let best = null;
+    let bestD = def.range + 0.7;
+    this.enemies.forEach((e) => {
+      if (e.hp <= 0) return;
+      const d = Math.hypot(e.x - p.x, e.z - p.z);
+      if (d < bestD) { bestD = d; best = e; }
+    });
+    if (!best) {
+      if (aim) this.player.faceTowards(aim.x, aim.z);
+      sfx.click();
+      return;
+    }
+    const st = this.cb.getPlayerStats ? this.cb.getPlayerStats() : { meleeMult: 1 };
+    const tier = this.cb.getTier ? this.cb.getTier() : 1;
+    const dmg = ((def.dmg + 12) * st.meleeMult + tier * 3) * (0.9 + Math.random() * 0.25);
+    best.hp -= dmg;
+    const dx = best.x - p.x, dz = best.z - p.z;
+    const len = Math.hypot(dx, dz) || 1;
+    if (!best.dummy) { best.x += (dx / len) * 0.7; best.z += (dz / len) * 0.7; }
+    best.cd = Math.max(best.cd, 0.5);
+    this.player.faceTowards(best.x, best.z);
+    this._flash(best.x, best.z);
+    sfx.hit();
+    if (this.cb.gainXp) this.cb.gainXp('kampf', best.dummy ? 1 : 3);
+    if (best.hp <= 0) best.down = 0.001;
+  }
+
+  _shoot(def, total, aim) {
+    const loaded = this._loaded(def, total);
+    if (loaded <= 0) {
+      if (total > 0) this.reload();
+      else {
+        sfx.empty();
+        this.attackCd = 0.4;
+        if (this.cb.onToast) this.cb.onToast(`Keine Munition für ${def.name}!`, 'error');
+      }
+      return;
+    }
+    this.attackCd = def.rate;
+    this.mag[def.id] = loaded - 1;
+    if (this.tempWeapon) this.tempWeapon.ammo -= 1;
+    else if (this.cb.spendAmmo) this.cb.spendAmmo(def.id, 1);
+
+    const p = this.player.pos;
+    const st = this.cb.getPlayerStats ? this.cb.getPlayerStats() : { schiessen: 3 };
+    let tx, tz;
+    if (aim) { tx = aim.x; tz = aim.z; } else {
+      const tgt = this._autoTarget(def.range);
+      if (tgt) { tx = tgt.x; tz = tgt.z; } else { tx = p.x + Math.sin(this.player.heading) * 10; tz = p.z + Math.cos(this.player.heading) * 10; }
+    }
+    this.player.faceTowards(tx, tz);
+    const base = Math.atan2(tx - p.x, tz - p.z);
+    const spread = Math.max(0.012, 0.1 - st.schiessen * 0.0045 + def.acc * 0.5);
+    const pellets = def.id === 'schrot' ? 6 : 1;
+    const ox = p.x + Math.sin(base) * 0.6, oz = p.z + Math.cos(base) * 0.6;
+    let hitAny = false;
+    for (let k = 0; k < pellets; k++) {
+      const ang = base + gauss() * (pellets > 1 ? 0.16 : spread);
+      const dx = Math.sin(ang), dz = Math.cos(ang);
+      const hit = this._rayHit(ox, oz, dx, dz, def.range);
+      const endD = hit ? hit.t : def.range;
+      this._tracer(ox, 1.35, oz, ox + dx * endD, 1.2, oz + dz * endD);
+      if (!hit) continue;
+      hitAny = true;
+      const falloff = 1 - Math.min(0.5, (hit.t / def.range) * 0.5);
+      const dmg = def.dmg * (1 + (st.schiessen - 3) * 0.035) * falloff * (pellets > 1 ? 0.3 : 1);
+      if (hit.enemy) {
+        hit.enemy.hp -= dmg;
+        hit.enemy.cd = Math.max(hit.enemy.cd, 0.3);
+        if (hit.enemy.hp <= 0) hit.enemy.down = 0.001;
+        this._flash(hit.enemy.x, hit.enemy.z);
+      } else if (hit.police) {
+        hit.police.hp -= dmg;
+        this._flash(hit.police.mesh.position.x, hit.police.mesh.position.z);
+        if (this.cb.addWanted) this.cb.addWanted(0.12);
+        if (hit.police.hp <= 0) {
+          this.world.traffic.removePolice(hit.police);
+          if (this.cb.addWanted) this.cb.addWanted(0.6);
+          if (this.cb.onToast) this.cb.onToast('Streifenwagen ausgeschaltet!', 'error');
+        }
+      }
+    }
+    this._muzzleFlash(ox, oz);
+    sfx.shot(def.id === 'schrot' || def.id === 'sturmgewehr');
+    if (this.cb.gainXp) this.cb.gainXp('schiessen', hitAny ? 2 : 0.4);
+    // Schüsse auf offener Straße rufen die Polizei (nicht am Schießstand)
+    const fighting = this.active && this.active.step && this.active.step.type === 'fight';
+    const range = fighting && this.enemies.some((e) => e.dummy);
+    if (!range && this.cb.addWanted) this.cb.addWanted(fighting ? 0.03 : 0.12);
+  }
+
+  _autoTarget(range) {
+    const p = this.player.pos;
+    let best = null;
+    let bd = range;
+    this.enemies.forEach((e) => {
+      if (e.hp <= 0) return;
+      const d = Math.hypot(e.x - p.x, e.z - p.z);
+      if (d < bd) { bd = d; best = { x: e.x, z: e.z }; }
+    });
+    if (!best && (this.cb.getWanted ? this.cb.getWanted() : 0) > 0) {
+      this.world.traffic.policeCars.forEach((c) => {
+        const d = Math.hypot(c.mesh.position.x - p.x, c.mesh.position.z - p.z);
+        if (d < bd) { bd = d; best = { x: c.mesh.position.x, z: c.mesh.position.z }; }
+      });
+    }
+    return best;
+  }
+
+  _rayHit(ox, oz, dx, dz, range) {
+    let best = null;
+    const test = (x, z, r, obj) => {
+      const rx = x - ox, rz = z - oz;
+      const t = rx * dx + rz * dz;
+      if (t < 0 || t > range) return;
+      const perp = Math.abs(rx * dz - rz * dx);
+      if (perp < r && (!best || t < best.t)) best = { t, ...obj };
+    };
+    this.enemies.forEach((e) => { if (e.hp > 0) test(e.x, e.z, 0.6, { enemy: e }); });
+    this.world.traffic.policeCars.forEach((c) => { if (c.life > 0) test(c.mesh.position.x, c.mesh.position.z, 1.5, { police: c }); });
+    // Wände halten Kugeln auf
+    if (best) {
+      const steps = Math.floor(best.t / 2);
+      for (let i = 1; i < steps; i++) {
+        if (!this.world._canStandAt(ox + dx * i * 2, oz + dz * i * 2)) return null;
+      }
+    }
+    return best;
+  }
+
+  _tracer(x1, y1, z1, x2, y2, z2, color = '#ffe7a0') {
+    const tr = this.tracers.find((t) => t.t <= 0) || this.tracers[0];
+    const a = tr.line.geometry.attributes.position;
+    a.setXYZ(0, x1, y1, z1);
+    a.setXYZ(1, x2, y2, z2);
+    a.needsUpdate = true;
+    tr.line.material.color.set(color);
+    tr.line.visible = true;
+    tr.t = 0.07;
+  }
+
+  _muzzleFlash(x, z) {
+    this.muzzle.position.set(x, 1.35, z);
+    this.muzzle.visible = true;
+    this.muzzleT = 0.05;
+  }
+
+  _flash(x, z) {
+    this.hitFlash.position.set(x, 1.4, z);
+    this.hitFlash.visible = true;
+    this.flashT = 0.09;
+  }
+
+  _hurtPlayer(dmg) {
+    let rest = dmg;
+    const armor = this.cb.getArmor ? this.cb.getArmor() : 0;
+    if (armor > 0) {
+      const absorb = Math.min(armor, rest * 0.75);
+      rest -= absorb;
+      if (this.cb.setArmor) this.cb.setArmor(armor - absorb);
+    }
+    this.health = Math.max(0, this.health - rest);
+    this.lastHurt = this.time;
+    if (this.cb.onHurt) this.cb.onHurt(this.health);
+  }
+
+  heal(v) {
+    this.health = Math.min(this.maxHp, this.health + v);
+  }
+
+  // -------------------------------------------------------------------------
+  // Fahrzeuge: knacken, einsteigen, aussteigen (Taste F)
+  // -------------------------------------------------------------------------
+  vehicleAction() {
+    const pl = this.player;
+    if (this.world.mode !== 'gta') return null;
+    if (this.crack) { this._cancelCrack('Knacken abgebrochen'); return null; }
+    if (pl.inVehicle) {
+      const type = pl.exitVehicle();
+      return `${VEHICLE_STATS[type]?.name || 'Fahrzeug'} abgestellt`;
+    }
+    const p = pl.pos;
+    if (pl.parked && Math.hypot(pl.parked.x - p.x, pl.parked.z - p.z) < 4.5) {
+      pl.enterParked();
+      sfx.unlock();
+      return 'Eingestiegen';
+    }
+    const traffic = this.world.traffic;
+    const pol = traffic.findNearestPolice(p.x, p.z, 5);
+    const veh = pol ? null : traffic.findNearestVehicle(p.x, p.z, 6);
+    if (!pol && !veh) return 'Kein Fahrzeug in der Nähe';
+    const type = pol ? (pol.sek ? 'van' : 'police') : veh.model;
+    const st = this.cb.getPlayerStats ? this.cb.getPlayerStats() : { crackMult: 1 };
+    const need = (VEHICLE_STATS[type]?.crack || 2.5) * st.crackMult;
+    if (veh) veh.frozen = true;
+    this.crack = { agent: veh, pol, type, color: pol ? (pol.sek ? '#1f2937' : '#e9ecef') : veh.color, t: 0, need, x: p.x, z: p.z };
+    sfx.click();
+    return null;
+  }
+
+  _cancelCrack(msg) {
+    if (!this.crack) return;
+    if (this.crack.agent) this.crack.agent.frozen = false;
+    this.crack = null;
+    if (msg && this.cb.onToast) this.cb.onToast(msg);
+  }
+
+  _updateCrack(dt) {
+    const c = this.crack;
+    if (!c) return;
+    const p = this.player.pos;
+    const src = c.agent ? c.agent.mesh : c.pol.mesh;
+    const vx = src.position.x, vz = src.position.z;
+    if (Math.hypot(vx - p.x, vz - p.z) > 7 || Math.hypot(c.x - p.x, c.z - p.z) > 3 || (c.pol && c.pol.life <= 0) || (c.agent && !c.agent.line)) {
+      this._cancelCrack('Knacken abgebrochen');
+      return;
+    }
+    c.t += dt;
+    if (c.t < c.need) return;
+    const st = this.cb.getPlayerStats ? this.cb.getPlayerStats() : { alarm: 0.3 };
+    const traffic = this.world.traffic;
+    const heading = src.rotation.y;
+    if (c.agent) traffic.takeVehicle(c.agent);
+    if (c.pol) traffic.removePolice(c.pol);
+    this.crack = null;
+    this.player.teleport(vx, vz);
+    this.player.heading = heading;
+    this.player.group.rotation.y = heading;
+    this.player.enterVehicle(c.type, c.color);
+    this.player.stolen = true;
+    sfx.unlock();
+    const twoWheel = c.type === 'bike' || c.type === 'scooter';
+    if (!twoWheel && !c.pol && Math.random() < st.alarm && this.cb.addWanted) {
+      this.cb.addWanted(1);
+      sfx.carAlarm();
+      if (this.cb.onToast) this.cb.onToast('Alarmanlage! Die Polizei ist unterwegs.', 'error');
+    } else if (this.cb.onToast) {
+      this.cb.onToast(`${VEHICLE_STATS[c.type]?.name || 'Fahrzeug'} geknackt!`, 'success');
+    }
+    if (this.cb.onVehicleStolen) this.cb.onVehicleStolen(c.type, !!c.pol);
+    const a = this.active;
+    if (a && a.step.type === 'steal' && this._matchesClass(c.type, a.step.vclass)) this._nextStep();
+  }
+
+  // -------------------------------------------------------------------------
+  update(dt, t) {
+    this.time = t;
+    this.attackCd = Math.max(0, this.attackCd - dt);
+    const gta = this.world.mode === 'gta';
+    const p = this.player.pos;
+    const stats = this.cb.getPlayerStats ? this.cb.getPlayerStats() : { maxHp: 100, ausdauer: 3 };
+    this.maxHp = stats.maxHp;
+
+    if (this.reloadT > 0) {
+      this.reloadT -= dt;
+      if (this.reloadT <= 0) {
+        const { def, ammo } = this.currentWeapon();
+        if (def.id === this._reloading) this.mag[def.id] = Math.min(def.mag, ammo);
+        this._reloading = null;
+      }
+    }
+
+    // Lebensenergie regeneriert außerhalb von Kämpfen
+    if (t - this.lastHurt > 5 && this.health < this.maxHp) this.health = Math.min(this.maxHp, this.health + dt * (3 + (stats.ausdauer || 3) * 0.4));
+    if (this.health > this.maxHp) this.health = this.maxHp;
+
+    if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.hitFlash.visible = false; }
+    if (this.muzzleT > 0) { this.muzzleT -= dt; if (this.muzzleT <= 0) this.muzzle.visible = false; }
+    this.tracers.forEach((tr) => { if (tr.t > 0) { tr.t -= dt; if (tr.t <= 0) tr.line.visible = false; } });
+
+    this._updateCrack(dt);
+    this._updatePolice(dt, gta);
+
+    const a = this.active;
+    if (!a) { if (gta && this.health <= 0) this._knockout(); return; }
+    this.marker.visible = gta && (a.step.type === 'goto' || a.step.type === 'drive' || a.step.type === 'hold');
+    this.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
+    this.markerMat.opacity = 0.25 + Math.sin(t * 3) * 0.08;
+
+    if (!gta) return;
+
+    if (a.timeLeft > 0) {
+      a.timeLeft -= dt;
+      if (a.timeLeft <= 0) { this._fail('Zeit abgelaufen'); return; }
+    }
+
+    // Weit entfernte Ziele nachträglich auf eine Straße setzen, sobald die Kachel geladen ist
+    if (a.target && !a.target.snapped && this.world.tiles.isLoadedAt(a.target.x, a.target.z)) {
+      const r = this.world.tiles.nearestRoadPoint(a.target.x, a.target.z, 6);
+      if (r) { a.target.x = r.x; a.target.z = r.z; this.marker.position.set(r.x, 0, r.z); }
+      a.target.snapped = true;
+    }
+
+    const st = a.step;
+    const dist = a.target ? Math.hypot(a.target.x - p.x, a.target.z - p.z) : 0;
+    a.dist = dist;
+
+    if (st.type === 'goto') {
+      if (dist < (this.player.inVehicle ? 7 : 4.5)) {
+        a.kiezId = this.cb.kiezAt ? this.cb.kiezAt(p.x, p.z) : null;
+        sfx.click();
+        this._nextStep();
+      }
+    } else if (st.type === 'drive') {
+      if (dist < 8 && this.player.inVehicle) {
+        a.kiezId = this.cb.kiezAt ? this.cb.kiezAt(p.x, p.z) : a.kiezId;
+        if (st.consume) {
+          const type = this.player.vehicleType;
+          this.player.dropVehicle();
+          this.player.stolen = false;
+          if (this.cb.onToast) this.cb.onToast(`${VEHICLE_STATS[type]?.name || 'Fahrzeug'} abgeliefert`);
+        }
+        sfx.click();
+        this._nextStep();
+      }
+    } else if (st.type === 'hold') {
+      const okPos = st.inVehicle ? (dist < 8 && this.player.inVehicle) : (dist < 6 && !this.player.inVehicle);
+      if (okPos) {
+        a.holdT += dt;
+        if (a.holdT >= st.secs) {
+          if (st.wanted && this.cb.addWanted) this.cb.addWanted(st.wanted);
+          this._nextStep();
+        }
+      } else {
+        a.holdT = Math.max(0, a.holdT - dt * 0.5);
+      }
+    } else if (st.type === 'fight') {
+      this._updateFight(dt);
+      if (this.active && this.enemies.length && this.enemies.every((e) => e.hp <= 0)) {
+        if (this.cb.addWanted && a.job.cat === 'gewalt') this.cb.addWanted(0.6);
+        this._nextStep();
+      }
+    } else if (st.type === 'evade') {
+      if ((this.cb.getWanted ? this.cb.getWanted() : 0) <= 0.01) this._nextStep();
+    }
+
+    if (this.active && this.escorts.length && st.type !== 'fight') this._updateEscortsFollow(dt);
+    this._writeCrowds(t);
+
+    if (this.active && this.health <= 0) this._knockout();
+  }
+
+  _updateFight(dt) {
+    const p = this.player.pos;
+    const tier = this.cb.getTier ? this.cb.getTier() : 1;
+    const targets = [{ x: p.x, z: p.z, player: true }].concat(this.escorts.filter((e) => e.hp > 0));
+    // Nahkämpfer: höchstens zwei (+ je Begleiter einer) greifen gleichzeitig an
+    const alive = this.enemies.filter((e) => e.hp > 0 && e.weapon && e.weapon.type !== 'gun')
+      .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+    const attackers = new Set(alive.slice(0, 2 + this.escorts.filter((x) => x.hp > 0).length));
+    this.enemies.forEach((e) => {
+      if (e.hp <= 0) { e.down = Math.min(1, e.down + dt * 3); return; }
+      if (e.dummy || !e.weapon) { e.moving = false; return; }
+      const gun = e.weapon.type === 'gun';
+      let tgt = targets[0];
+      let bd = Infinity;
+      targets.forEach((tg) => {
+        const d = Math.hypot(tg.x - e.x, tg.z - e.z);
+        if (d < bd) { bd = d; tgt = tg; }
+      });
+      const dx = tgt.x - e.x, dz = tgt.z - e.z;
+      e.heading = Math.atan2(dx, dz);
+      e.cd -= dt;
+      if (gun) {
+        // Abstand halten und seitlich ausweichen
+        const want = Math.min(e.weapon.range * 0.55, 11);
+        let mx = 0, mz = 0;
+        if (bd > want + 2) { mx = dx / bd; mz = dz / bd; } else if (bd < want - 3) { mx = -dx / bd; mz = -dz / bd; } else { mx = (dz / bd) * e.strafe * 0.6; mz = (-dx / bd) * e.strafe * 0.6; }
+        e.moving = mx !== 0 || mz !== 0;
+        if (e.moving) {
+          const nx = e.x + mx * 2.6 * dt, nz = e.z + mz * 2.6 * dt;
+          if (this.world._canStandAt(nx, nz)) { e.x = nx; e.z = nz; } else e.strafe *= -1;
+        }
+        if (bd < e.weapon.range && e.cd <= 0) {
+          e.cd = Math.max(0.6, e.weapon.rate * 5) + Math.random() * 0.8;
+          const acc = Math.min(0.75, 0.3 + tier * 0.04 + (e.boss ? 0.1 : 0)) * (1 - bd / (e.weapon.range * 1.6));
+          const hit = Math.random() < acc;
+          const off = hit ? 0 : (Math.random() - 0.5) * 3;
+          this._tracer(e.x, 1.35, e.z, tgt.x + off, 1.2, tgt.z + off, '#ffb4a2');
+          sfx.farShot();
+          if (hit) {
+            if (tgt.player) this._hurtPlayer(e.dmg * (this.player.inVehicle ? 0.5 : 1));
+            else tgt.hp -= e.dmg;
+          }
+        }
+        return;
+      }
+      const waiting = !attackers.has(e);
+      const keep = waiting ? 3.4 : 1.3;
+      e.moving = bd > keep;
+      if (e.moving) {
+        const sp = (waiting ? 2.2 : 3.4) * dt;
+        const nx = e.x + (dx / bd) * sp;
+        const nz = e.z + (dz / bd) * sp;
+        if (this.world._canStandAt(nx, nz)) { e.x = nx; e.z = nz; }
+      }
+      if (!waiting && bd < (e.weapon.range > 1.9 ? 1.9 : 1.6) && e.cd <= 0) {
+        e.cd = 1.5 + Math.random() * 0.6;
+        if (tgt.player) {
+          if (!this.player.inVehicle) this._hurtPlayer(e.dmg * (0.8 + Math.random() * 0.4));
+        } else {
+          tgt.hp -= e.dmg;
+        }
+      }
+    });
+    // Begleiter greifen den nächsten Gegner an
+    this.escorts.forEach((s) => {
+      if (s.hp <= 0) return;
+      let tgt = null;
+      let bd = Infinity;
+      this.enemies.forEach((e) => {
+        if (e.hp <= 0 || e.dummy) return;
+        const d = Math.hypot(e.x - s.x, e.z - s.z);
+        if (d < bd) { bd = d; tgt = e; }
+      });
+      if (!tgt) { s.moving = false; return; }
+      const dx = tgt.x - s.x, dz = tgt.z - s.z;
+      s.heading = Math.atan2(dx, dz);
+      const reach = s.gun ? 12 : 1.3;
+      s.moving = bd > reach;
+      if (s.moving) {
+        const sp = 4 * dt;
+        const nx = s.x + (dx / bd) * sp;
+        const nz = s.z + (dz / bd) * sp;
+        if (this.world._canStandAt(nx, nz)) { s.x = nx; s.z = nz; }
+      }
+      s.cd -= dt;
+      if (bd < reach + 0.3 && s.cd <= 0) {
+        s.cd = s.gun ? 1.1 + Math.random() * 0.5 : 0.9 + Math.random() * 0.3;
+        if (s.gun) {
+          this._tracer(s.x, 1.35, s.z, tgt.x, 1.2, tgt.z, '#bde0fe');
+          sfx.farShot();
+          if (Math.random() < 0.6) tgt.hp -= s.dmg;
+        } else {
+          tgt.hp -= s.dmg;
+        }
+        if (tgt.hp <= 0) tgt.down = 0.001;
+      }
+    });
+  }
+
+  _updateEscortsFollow(dt) {
+    const p = this.player.pos;
+    this.escorts.forEach((s, idx) => {
+      if (s.hp <= 0) return;
+      const ang = this.player.heading + Math.PI + (idx - (this.escorts.length - 1) / 2) * 0.7;
+      const tx = p.x + Math.sin(ang) * 2.4;
+      const tz = p.z + Math.cos(ang) * 2.4;
+      const dx = tx - s.x, dz = tz - s.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 40) { s.x = tx; s.z = tz; s.moving = false; return; }
+      s.moving = d > 0.6;
+      if (s.moving) {
+        const sp = Math.min(d, (d > 6 ? 8 : 4.6) * dt);
+        s.x += (dx / d) * sp;
+        s.z += (dz / d) * sp;
+        s.heading = Math.atan2(dx, dz);
+      }
+    });
+  }
+
+  _writeCrowds(t) {
+    const hideEscorts = !!this.player.inVehicle;
+    const px = this._proxy;
+    this.enemies.forEach((e) => {
+      px.position.set(e.x, 0.28, e.z);
+      px.rotation.set(e.down ? -Math.PI / 2 * e.down : 0, e.heading, 0);
+      if (e.down) px.position.y = 0.28 + 0.25 * e.down;
+      this.enemyCrowd.setAnim(e.i, e.phase, e.hp > 0 && e.moving ? 1 : 0, 0);
+      this.enemyCrowd.write(e.i, px, true);
+      const ring = this.enemyRings[e.i];
+      ring.visible = e.hp > 0;
+      ring.position.set(e.x, 0.32, e.z);
+      ring.scale.setScalar(0.4 + 0.6 * Math.max(0, e.hp / e.maxHp));
+    });
+    this.escorts.forEach((s) => {
+      px.position.set(s.x, 0.28, s.z);
+      px.rotation.set(s.hp <= 0 ? -Math.PI / 2 : 0, s.heading, 0);
+      this.escortCrowd.setAnim(s.i, s.i * 1.7, s.hp > 0 && s.moving ? 1 : 0, 0);
+      this.escortCrowd.write(s.i, px, !hideEscorts || s.hp <= 0);
+    });
+    this.enemyCrowd.commit(t);
+    this.escortCrowd.commit(t);
+  }
+
+  // -------------------------------------------------------------------------
+  // Polizei: Verfolgung, Schusswechsel (je nach Stufe), Festnahme
+  // -------------------------------------------------------------------------
+  _updatePolice(dt, gta) {
+    const wanted = this.cb.getWanted ? this.cb.getWanted() : 0;
+    const traffic = this.world.traffic;
+    const p = this.player.pos;
+    const pl = this.cb.getPoliceLevel ? this.cb.getPoliceLevel() : { gunStars: 3, sekStars: 6, acc: 0.3, tier: 1 };
+    const lvl = pl.tier || 1;
+    traffic.policeSpeedMult = 1 + (lvl - 1) * 0.1;
+    this._playerSpeed = this._lastPos ? Math.hypot(p.x - this._lastPos.x, p.z - this._lastPos.z) / Math.max(dt, 1e-3) : 0;
+    this._lastPos = { x: p.x, z: p.z };
+    traffic.policeTargetSpeed = this.player.inVehicle ? Math.min(30, this._playerSpeed) : 0;
+    if (wanted <= 0.01) { this.arrestT = 0; return; }
+
+    let nearest = Infinity;
+    const stars = Math.min(5, Math.ceil(wanted));
+    traffic.policeCars.forEach((c) => {
+      const d = Math.hypot(c.mesh.position.x - p.x, c.mesh.position.z - p.z);
+      if (d < nearest) nearest = d;
+      c.life = Math.max(c.life, 6);
+      // Ab einer gewissen Fahndungsstufe wird geschossen
+      if (gta && stars >= pl.gunStars && d < 30) {
+        c.cd = (c.cd || 1.5) - dt;
+        if (c.cd <= 0) {
+          c.cd = (c.sek ? 0.9 : 1.6) + Math.random() * 0.8;
+          const acc = pl.acc * (1 - d / 45) * (this.player.inVehicle ? 0.7 : 1);
+          const hit = Math.random() < acc;
+          const off = hit ? 0 : (Math.random() - 0.5) * 4;
+          this._tracer(c.mesh.position.x, 1.4, c.mesh.position.z, p.x + off, 1.2, p.z + off, '#a5d8ff');
+          sfx.farShot();
+          if (hit) this._hurtPlayer((c.sek ? 13 : 8) * (1 + (lvl - 1) * 0.1));
+        }
+      }
+    });
+
+    if (gta) {
+      // Streifen nachführen, je Stern eine; ab SEK-Stufe gepanzerte Einheiten
+      this.spawnT -= dt;
+      const want = Math.min(6, stars + (lvl >= 4 ? 1 : 0));
+      if (traffic.policeCars.length < want && this.spawnT <= 0) {
+        this.spawnT = Math.max(1.8, 3.5 - (lvl - 1) * 0.35);
+        traffic.spawnPoliceNear(p.x, p.z, { sek: stars >= pl.sekStars, max: lvl >= 4 ? 6 : 5 });
+      }
+      // Ohne Sichtkontakt sinkt die Fahndung
+      if (nearest > SEEN_RADIUS && this.cb.decayWanted) this.cb.decayWanted(dt * 0.16);
+      // Festnahme (bei Schusswechsel dauert es länger)
+      const needT = stars >= pl.gunStars ? 3.2 : 2.2;
+      if (nearest < ARREST_RADIUS && (!this.player.inVehicle || this._playerSpeed < 3)) {
+        this.arrestT += dt;
+        if (this.arrestT > needT) this._arrest();
+      } else {
+        this.arrestT = Math.max(0, this.arrestT - dt);
+      }
+    } else if (this.cb.decayWanted) {
+      this.cb.decayWanted(dt * 0.25);
+    }
+  }
+
+  _arrest() {
+    this.arrestT = 0;
+    if (this.active) this._endMission(true);
+    this._cancelCrack();
+    this.player.dropVehicle();
+    this.player.stolen = false;
+    this.world.traffic.policeCars.forEach((c) => { c.life = 0; });
+    this.player.teleport(PRECINCT.x, PRECINCT.z);
+    this.world.pendingSnap = true;
+    sfx.alert();
+    if (this.cb.onArrest) this.cb.onArrest();
+  }
+
+  _knockout() {
+    if (this.active) this._endMission(true);
+    this._cancelCrack();
+    this.health = Math.round(this.maxHp * 0.6);
+    this.player.dropVehicle();
+    this.player.stolen = false;
+    this.world.traffic.policeCars.forEach((c) => { c.life = 0; });
+    this.player.teleport(HOSPITAL.x, HOSPITAL.z);
+    this.world.pendingSnap = true;
+    sfx.error();
+    if (this.cb.onKnockout) this.cb.onKnockout();
+  }
+
+  // Für HUD und Minimap
+  getWeaponHud() {
+    const { def, ammo, temp } = this.currentWeapon();
+    if (def.type !== 'gun') return { name: def.name, gun: false };
+    const loaded = this._loaded(def, ammo);
+    return { name: def.name + (temp ? ' (geliehen)' : ''), gun: true, mag: loaded, reserve: Math.max(0, ammo - loaded), reloading: this.reloadT > 0 };
+  }
+
+  getCrackHud() {
+    if (!this.crack) return null;
+    return { name: VEHICLE_STATS[this.crack.type]?.name || 'Fahrzeug', progress: Math.min(1, this.crack.t / this.crack.need) };
+  }
+
+  getHud() {
+    const a = this.active;
+    if (!a) return null;
+    const st = a.step;
+    let text = st.text;
+    let progress = null;
+    if (st.type === 'hold') progress = Math.min(1, a.holdT / st.secs);
+    if (st.type === 'fight') {
+      const left = this.enemies.filter((e) => e.hp > 0).length;
+      text = `${st.text} – noch ${left}`;
+    }
+    if (st.type === 'drive' && !this.player.inVehicle) text = `${st.text} (Fahrzeug knacken: F)`;
+    if (st.type === 'hold' && st.inVehicle && !this.player.inVehicle) text = `${st.text} (im Fahrzeug)`;
+    return {
+      title: a.job.name,
+      cat: a.job.cat,
+      step: a.stepIdx + 1,
+      steps: a.job.steps.length,
+      text,
+      dist: (st.type === 'goto' || st.type === 'drive') ? Math.round(a.dist || 0) : null,
+      progress,
+      timeLeft: a.job.timeLimit ? Math.max(0, Math.ceil(a.timeLeft)) : null
+    };
+  }
+}
