@@ -169,8 +169,11 @@ export class BerlinWorld {
     this.cutUniforms = {
       uCutPos: { value: new THREE.Vector3() },
       uCutDir: { value: new THREE.Vector3(0, 1, 0) },
-      uCutOn: { value: 0 }
+      uCutOn: { value: 0 },
+      uCutR: { value: 0 }
     };
+    this._cutTimer = 0;
+    this._cutWant = 0;
     this.tileMats = {
       walls: this._makeFacadeMaterial(),
       roofs: this._withCutaway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 'roofs'),
@@ -213,17 +216,20 @@ export class BerlinWorld {
       .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;\nuniform vec3 uCutPos; uniform vec3 uCutDir; uniform float uCutOn;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;\nuniform vec3 uCutPos; uniform vec3 uCutDir; uniform float uCutOn; uniform float uCutR;')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        if (uCutOn > 0.5) {
+        float cutRim = 0.0;
+        if (uCutOn > 0.5 && uCutR > 0.05) {
           vec3 d = vCutW - uCutPos;
           float t = dot(d, uCutDir);
           float perp = length(d - t * uCutDir);
           if (t > 1.5 && vCutW.y > 2.2) {
-            // scharfer Schnitt (passt zur Pixelgrafik; Raster würde mit den Konturen flimmern)
-            if (perp < 9.0) discard;
+            // scharfer Schnitt (passt zur Pixelgrafik) mit dunklem Rand, damit er als Fenster lesbar ist
+            if (perp < uCutR) discard;
+            cutRim = step(perp, uCutR + 0.45);
           }
-        }`);
+        }`)
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 - 0.6 * cutRim;');
   }
 
   _withCutaway(mat, key) {
@@ -1075,6 +1081,28 @@ export class BerlinWorld {
     }
   }
 
+  // Liegt zwischen Figur und Kamera ein Gebäude (Kopf- oder Fußhöhe, etwas seitlich versetzt)?
+  _playerOccluded(dir) {
+    const p = this.player.pos;
+    const sideX = -dir.z, sideZ = dir.x;
+    const sl = Math.hypot(sideX, sideZ) || 1;
+    const reach = dir.y > 0.05 ? Math.min(140, 45 / dir.y) : 140;
+    const list = this.tiles.buildingsAlong(p.x, p.z, p.x + dir.x * reach, p.z + dir.z * reach, 3);
+    if (!list.length) return false;
+    for (const off of [0, 1.2, -1.2]) {
+      for (const y0 of [0.4, 2.2]) {
+        const bx = p.x + (sideX / sl) * off, bz = p.z + (sideZ / sl) * off;
+        for (let s = 1.5; s < 140; s += 1.5) {
+          const y = y0 + dir.y * s;
+          if (y > 45) break;
+          const h = this.tiles.buildingHeightAt(bx + dir.x * s, bz + dir.z * s, list);
+          if (h > y) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   zoomBy(factor) {
     const minZ = this.mode === 'street' ? FRUSTUM / 900 : MIN_ZOOM;
     this.desiredZoom = Math.max(minZ, Math.min(MAX_ZOOM, this.desiredZoom * factor));
@@ -1314,6 +1342,15 @@ export class BerlinWorld {
     cu.uCutOn.value = this.mode === 'street' && E < 600 && !cockpit ? 1 : 0;
     cu.uCutPos.value.set(this.player.pos.x, 1.0, this.player.pos.z);
     this.camera.getWorldDirection(cu.uCutDir.value).negate();
+    // Durchblick nur öffnen, wenn ein Gebäude die Figur wirklich verdeckt; weich auf- und zugehen
+    this._cutTimer -= rawDt;
+    if (cu.uCutOn.value && this._cutTimer <= 0) {
+      this._cutTimer = 0.12;
+      this._cutWant = this._playerOccluded(cu.uCutDir.value) ? 6.5 : 0;
+    }
+    const want = cu.uCutOn.value ? this._cutWant : 0;
+    cu.uCutR.value += (want - cu.uCutR.value) * Math.min(1, rawDt * (want > cu.uCutR.value ? 10 : 6));
+    if (cu.uCutR.value < 0.05 && !want) cu.uCutR.value = 0;
 
     this._adaptResolution(rawDt);
     const pu = this.postMaterial.uniforms;

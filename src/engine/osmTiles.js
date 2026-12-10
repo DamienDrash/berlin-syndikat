@@ -199,6 +199,43 @@ export class OsmTileManager {
     return false;
   }
 
+  // Gebäude, deren Rechteck eine Strecke berührt (Vorauswahl für Sichtlinien)
+  buildingsAlong(x0, z0, x1, z1, pad = 2) {
+    const minX = Math.min(x0, x1) - pad, maxX = Math.max(x0, x1) + pad;
+    const minZ = Math.min(z0, z1) - pad, maxZ = Math.max(z0, z1) + pad;
+    const out = [];
+    this._nearTiles((x0 + x1) / 2, (z0 + z1) / 2).forEach((t) => {
+      const col = t.collision;
+      for (let i = 0; i < col.length; i++) {
+        const bb = col[i].bb;
+        if (bb[2] < minX || bb[0] > maxX || bb[3] < minZ || bb[1] > maxZ) continue;
+        out.push(col[i]);
+      }
+    });
+    return out;
+  }
+
+  // Höhe des Gebäudes an einer Stelle (0 = kein Gebäude); list = Vorauswahl aus buildingsAlong
+  buildingHeightAt(x, z, list = null) {
+    const near = list ? [{ collision: list }] : this._nearTiles(x, z);
+    let best = 0;
+    for (let t = 0; t < near.length; t++) {
+      const col = near[t].collision;
+      for (let i = 0; i < col.length; i++) {
+        const c = col[i];
+        const bb = c.bb;
+        if (x < bb[0] || x > bb[2] || z < bb[1] || z > bb[3] || (c.h || 0) <= best) continue;
+        if (!pointInFlatRing(x, z, c.rings[0])) continue;
+        let inHole = false;
+        for (let h = 1; h < c.rings.length; h++) {
+          if (pointInFlatRing(x, z, c.rings[h])) { inHole = true; break; }
+        }
+        if (!inHole) best = c.h || 0;
+      }
+    }
+    return best;
+  }
+
   // Nächste benannte Straße (Name, Abstand)
   nearestStreet(x, z, maxDist = 45) {
     let best = null;
