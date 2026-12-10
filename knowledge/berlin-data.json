@@ -1,0 +1,313 @@
+{
+  "meta": {
+    "title": "Berlin Syndikat – Wissensdatenbank (Alle 12 Bezirke)",
+    "version": "2.0.0",
+    "city": "Berlin",
+    "currency": "EUR"
+  },
+  "tiers": [
+    {
+      "id": 1,
+      "name": "Einzelgänger",
+      "subtitle": "Kiez-Hustler auf eigene Faust",
+      "minRespect": 0,
+      "minCleanCash": 0,
+      "minMembers": 1,
+      "maxMembers": 1,
+      "maxBusinesses": 2,
+      "description": "Du bist allein auf den Straßen Berlins. Kleine Deals, Kontakte knüpfen und genug Cash für den ersten eigenen Laden sammeln."
+    },
+    {
+      "id": 2,
+      "name": "Clique",
+      "subtitle": "Freundeskreis aus dem Block",
+      "minRespect": 60,
+      "minCleanCash": 4000,
+      "minMembers": 2,
+      "maxMembers": 6,
+      "maxBusinesses": 4,
+      "description": "Deine engsten Freunde steigen mit ein. Ihr teilt euch Schichten, sichert den Block und übernehmt erste Spätis & Barber-Shops."
+    },
+    {
+      "id": 3,
+      "name": "Straßenbande",
+      "subtitle": "Kiez-Gang im Stil von SO36",
+      "minRespect": 220,
+      "minCleanCash": 22000,
+      "minMembers": 7,
+      "maxMembers": 18,
+      "maxBusinesses": 9,
+      "description": "Euer Name zählt im Bezirk. Mit Läufern, Türstehern, Shisha-Bars und Wettbüros fordert ihr etablierte Gruppen heraus."
+    },
+    {
+      "id": 4,
+      "name": "Syndikat",
+      "subtitle": "Professionelles Berliner Netzwerk",
+      "minRespect": 600,
+      "minCleanCash": 95000,
+      "minMembers": 19,
+      "maxMembers": 40,
+      "maxBusinesses": 18,
+      "description": "Arbeitsteilig, diskret und bezirksübergreifend: Anwälte, Buchhalter, Autohäuser, Clubs und verschlüsselte Kommunikation."
+    },
+    {
+      "id": 5,
+      "name": "Großfamilie / Clan",
+      "subtitle": "Berliner Dynastie über alle 12 Bezirke",
+      "minRespect": 1400,
+      "minCleanCash": 320000,
+      "minMembers": 41,
+      "maxMembers": 99,
+      "maxBusinesses": 36,
+      "description": "Familienrat, Immobilien-Portfolio vom Ku'damm bis Wannsee, Friedensrichter-Diplomatie und Macht über ganz Berlin."
+    }
+  ],
+  "districts": [
+    {
+      "id": "mitte",
+      "name": "Mitte",
+      "landmark": "Alexanderplatz, Wedding & Moabit",
+      "color": "#4895ef",
+      "startControl": 0,
+      "rivalId": "spree_wolves",
+      "rentMultiplier": 1.15,
+      "dirtyYield": 1.25,
+      "launderEfficiency": 1.25,
+      "policeIntensity": 1.35,
+      "description": "Herz Berlins: Regierungsviertel, Fernsehturm, Tiergarten sowie Wedding (Leopoldplatz) und Moabit (Westhafen). Extrem zentral, aber höchste LKA-Präsenz."
+    },
+    {
+      "id": "friedrichshain_kreuzberg",
+      "name": "Friedrichshain-Kreuzberg",
+      "landmark": "Kottbusser Tor, Görli & Warschauer Str.",
+      "color": "#e63946",
+      "startControl": 10,
+      "rivalId": "so36_erben",
+      "rentMultiplier": 1.1,
+      "dirtyYield": 1.45,
+      "launderEfficiency": 1.05,
+      "policeIntensity": 1.25,
+      "description": "Historischer Nährboden der 90er-Jugendbanden (SO36) vereint mit der Club-Meile an der Warschauer Straße und der Oberbaumbrücke. Enormer Cash-Umsatz."
+    },
+    {
+      "id": "neukoelln",
+      "name": "Neukölln",
+      "landmark": "Sonnenallee, Hermannplatz & Gropiusstadt",
+      "color": "#ff6b35",
+      "startControl": 25,
+      "rivalId": "al_mansoor",
+      "rentMultiplier": 0.85,
+      "dirtyYield": 1.2,
+      "launderEfficiency": 1.1,
+      "policeIntensity": 1.2,
+      "description": "Dichte Altbauten, Spätis, Shisha-Bars und Juweliere entlang der Sonnenallee bis zur Gropiusstadt. Starker Zusammenhalt, häufige Verbundeinsätze."
+    },
+    {
+      "id": "charlottenburg_wilmersdorf",
+      "name": "Charlottenburg-Wilmersdorf",
+      "landmark": "Kurfürstendamm, Gedächtniskirche & Grunewald",
+      "color": "#f4c430",
+      "startControl": 0,
+      "rivalId": "city_west",
+      "rentMultiplier": 1.75,
+      "dirtyYield": 1.3,
+      "launderEfficiency": 1.55,
+      "policeIntensity": 1.35,
+      "description": "Die glitzernde City-West rund um den Ku'damm. Luxus-Immobilien, Juweliere, Spielsalons und höchste Geldwäsche-Kapazitäten."
+    },
+    {
+      "id": "tempelhof_schoeneberg",
+      "name": "Tempelhof-Schöneberg",
+      "landmark": "Tempelhofer Feld, Nollendorfplatz & Potsdamer Str.",
+      "color": "#f72585",
+      "startControl": 0,
+      "rivalId": "kudamm_altmilieu",
+      "rentMultiplier": 1.15,
+      "dirtyYield": 1.25,
+      "launderEfficiency": 1.2,
+      "policeIntensity": 1.1,
+      "description": "Traditionelles West-Berliner Kiez- und Nachtmilieu rund um Schöneberg, kombiniert mit dem riesigen Tempelhofer Feld und Gewerbe in Mariendorf."
+    },
+    {
+      "id": "pankow",
+      "name": "Pankow",
+      "landmark": "Prenzlauer Berg, Mauerpark & Weißensee",
+      "color": "#06d6a0",
+      "startControl": 0,
+      "rivalId": "nordost_holding",
+      "rentMultiplier": 1.35,
+      "dirtyYield": 0.95,
+      "launderEfficiency": 1.35,
+      "policeIntensity": 0.85,
+      "description": "Kauffreudiger Prenzlauer Berg und weitläufiges Pankow-Nord. Ideal für saubere Gastronomie, Immobilien-GmbHs und unauffällige Geldwäsche."
+    },
+    {
+      "id": "lichtenberg",
+      "name": "Lichtenberg",
+      "landmark": "Herzbergstraße (Großmarkt) & Hohenschönhausen",
+      "color": "#00bbf9",
+      "startControl": 0,
+      "rivalId": "ost_logistik",
+      "rentMultiplier": 0.8,
+      "dirtyYield": 1.15,
+      "launderEfficiency": 1.25,
+      "policeIntensity": 0.85,
+      "description": "Wichtige Drehscheibe für Großhandel, Import/Export-Hallen und Lagerlogistik im Berliner Osten. Günstige Mieten, solider Bargeldfluss."
+    },
+    {
+      "id": "reinickendorf",
+      "name": "Reinickendorf",
+      "landmark": "Tegel, Märkisches Viertel & Ex-Flughafen TXL",
+      "color": "#7209b7",
+      "startControl": 0,
+      "rivalId": "spree_wolves",
+      "rentMultiplier": 0.85,
+      "dirtyYield": 1.1,
+      "launderEfficiency": 1.05,
+      "policeIntensity": 0.95,
+      "description": "Vom Märkischen Viertel bis zum Tegeler See: Werkstätten, Autohandel, alte Gewerbehöfe und direkte Autobahnanbindung in den Norden."
+    },
+    {
+      "id": "spandau",
+      "name": "Spandau",
+      "landmark": "Altstadt Spandau, Zitadelle & Havel-Hafen",
+      "color": "#4cc9f0",
+      "startControl": 0,
+      "rivalId": "havel_bruderschaft",
+      "rentMultiplier": 0.78,
+      "dirtyYield": 1.05,
+      "launderEfficiency": 1.1,
+      "policeIntensity": 0.8,
+      "description": "Eigenständige Stadt in der Stadt am Zusammenfluss von Spree und Havel. Stark für Werkstätten, Lagerhallen und diskrete West-Routen."
+    },
+    {
+      "id": "steglitz_zehlendorf",
+      "name": "Steglitz-Zehlendorf",
+      "landmark": "Schloßstraße, Dahlem & Großer Wannsee",
+      "color": "#90be6d",
+      "startControl": 0,
+      "rivalId": "city_west",
+      "rentMultiplier": 1.65,
+      "dirtyYield": 0.85,
+      "launderEfficiency": 1.6,
+      "policeIntensity": 0.9,
+      "description": "Villenviertel, Botschaften, Wannsee und wohlhabender Südwesten. Kaum Straßenkriminalität, aber unschlagbar für Immobilien & Vermögensschutz."
+    },
+    {
+      "id": "treptow_koepenick",
+      "name": "Treptow-Köpenick",
+      "landmark": "Treptower Park, Adlershof & Müggelsee",
+      "color": "#43aa8b",
+      "startControl": 0,
+      "rivalId": "ost_logistik",
+      "rentMultiplier": 0.9,
+      "dirtyYield": 0.95,
+      "launderEfficiency": 1.15,
+      "policeIntensity": 0.75,
+      "description": "Flächengrößter Bezirk Berlins mit viel Wasser, Wäldern und Tech-Park Adlershof. Sehr niedriger Fahndungsdruck – ideal als ruhiger Rückzugsort."
+    },
+    {
+      "id": "marzahn_hellersdorf",
+      "name": "Marzahn-Hellersdorf",
+      "landmark": "Marzahner Promenade & Gärten der Welt",
+      "color": "#f9844a",
+      "startControl": 0,
+      "rivalId": "ost_logistik",
+      "rentMultiplier": 0.72,
+      "dirtyYield": 1.05,
+      "launderEfficiency": 1.0,
+      "policeIntensity": 0.8,
+      "description": "Markante Plattenbau-Skyline im Osten, günstige Gewerbeflächen, Autohöfe und schnelle Anbindung an den Berliner Ring (A10)."
+    }
+  ],
+  "rivals": [
+    {
+      "id": "al_mansoor",
+      "name": "Al-Mansoor Verbund",
+      "type": "Großfamilie",
+      "district": "neukoelln",
+      "leader": "Tariq Al-Mansoor",
+      "strength": 78,
+      "relation": -15,
+      "color": "#ff6b35",
+      "bio": "Seit den 90ern an der Sonnenallee verwurzelt. Stark in Gastronomie, Juwelieren und Immobilien; klärt Konflikte oft über Friedensrichter."
+    },
+    {
+      "id": "so36_erben",
+      "name": "SO36 Kotti-Erben",
+      "type": "Straßenbande & Club-Netz",
+      "district": "friedrichshain_kreuzberg",
+      "leader": "Kemal 'Kotti' Yilmaz",
+      "strength": 62,
+      "relation": -10,
+      "color": "#e63946",
+      "bio": "Geprägt vom Mythos der 90er-Kreuzberger Jugendbanden. Kontrolliert Straßenecken am Kotti und Türsteher-Crews bis zur Warschauer Straße."
+    },
+    {
+      "id": "spree_wolves",
+      "name": "Spree-Wolves MC",
+      "type": "Rocker-Chapter",
+      "district": "mitte",
+      "leader": "Rocco 'Eisen' Brenner",
+      "strength": 82,
+      "relation": -25,
+      "color": "#4895ef",
+      "bio": "Berliner Chapter aktiv in Wedding, Moabit und Reinickendorf. Schwerpunkt auf Türstehern, Werkstätten und Transportrouten."
+    },
+    {
+      "id": "kudamm_altmilieu",
+      "name": "Schöneberger Kiez-Zirkel",
+      "type": "Altes West-Berliner Milieu",
+      "district": "tempelhof_schoeneberg",
+      "leader": "Achim 'Bulle' Kröger",
+      "strength": 68,
+      "relation": -5,
+      "color": "#f72585",
+      "bio": "Traditionsreiches West-Berliner Milieu rund um Nollendorfplatz und Potsdamer Straße mit tiefen Kontakten in Spielhallen und Nachtbars."
+    },
+    {
+      "id": "ost_logistik",
+      "name": "Ostkreuz-Logistik Syndikat",
+      "type": "Import/Export-Netzwerk",
+      "district": "lichtenberg",
+      "leader": "Viktor Morozov",
+      "strength": 74,
+      "relation": 0,
+      "color": "#00bbf9",
+      "bio": "Kontrolliert Großhandels-Hallen, Zigaretten- & Warenlogistik in Lichtenberg, Marzahn-Hellersdorf und bis nach Treptow-Köpenick."
+    },
+    {
+      "id": "havel_bruderschaft",
+      "name": "Havel-Bruderschaft",
+      "type": "West-Crew",
+      "district": "spandau",
+      "leader": "Marek Kowalski",
+      "strength": 56,
+      "relation": 5,
+      "color": "#4cc9f0",
+      "bio": "Verankert in Spandau und am Havel-Ufer. Spezialisiert auf Kfz-Verschiebung, Boots-Logistik und stille Werkstätten."
+    },
+    {
+      "id": "nordost_holding",
+      "name": "Prenzlberg Beteiligungs-Kreis",
+      "type": "Wirtschafts-Netzwerk",
+      "district": "pankow",
+      "leader": "Helena Lindner",
+      "strength": 64,
+      "relation": 10,
+      "color": "#06d6a0",
+      "bio": "Diskrete Gastronomie- und Altbau-Investoren im Norden Berlins. Vermeiden offene Gewalt, dominieren aber den Immobilienmarkt."
+    },
+    {
+      "id": "city_west",
+      "name": "City-West Konsortium",
+      "type": "Wirtschafts-Syndikat",
+      "district": "charlottenburg_wilmersdorf",
+      "leader": "Dr. Viktor Kahlert",
+      "strength": 96,
+      "relation": -10,
+      "color": "#f4c430",
+      "bio": "Mächtige Allianz aus Luxus-Immobilien-Entwicklern, Juwelieren und Finanzjongleuren zwischen Ku'damm und Wannsee."
+    }
+  ]
+}
