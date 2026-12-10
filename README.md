@@ -12,9 +12,11 @@ Selbst auf der Straße spielen, Autos knacken, Aufträge erledigen – und gleic
 Crew, Reviere, Tarnfirmen, Beamte auf der Gehaltsliste. Läuft im Browser, ohne Installation –
 mit Tastatur und Maus, Gamepad oder Touch, auf Deutsch und Englisch.
 
+[![Jetzt spielen](https://img.shields.io/badge/%E2%96%B6%20jetzt%20spielen-GitHub%20Pages-2ea44f?style=flat-square)](https://damiendrash.github.io/berlin-syndikat/)
+[![Mitmachen erwünscht](https://img.shields.io/badge/mitmachen-erw%C3%BCnscht-a855f7?style=flat-square)](CONTRIBUTING.md)
 ![Empfohlen ab 18](https://img.shields.io/badge/empfohlen%20ab-18-d62828?style=flat-square)
 ![Version](https://img.shields.io/badge/version-1.0.0-f4c430?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-vitest-6e9f18?style=flat-square)
+[![Tests und Pages](https://github.com/DamienDrash/berlin-syndikat/actions/workflows/pages.yml/badge.svg)](https://github.com/DamienDrash/berlin-syndikat/actions/workflows/pages.yml)
 ![three.js](https://img.shields.io/badge/three.js-r170-000000?style=flat-square)
 ![Lizenz MIT](https://img.shields.io/badge/Code-MIT-3c527a?style=flat-square)
 ![Kartendaten ODbL](https://img.shields.io/badge/Karte-%C2%A9%20OSM%20(ODbL)-7ebc6f?style=flat-square)

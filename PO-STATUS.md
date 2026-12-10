@@ -1,7 +1,7 @@
 # PO-STATUS · Berlin Syndikat
 
 **Phase:** 3 (Release-Vorbereitung)
-**Fortschritt:** 90 % (belegt, siehe ROADMAP.md)
+**Fortschritt:** 97 % (belegt, siehe ROADMAP.md)
 **Roadmap-Status:** Entwurf (2026-12-10) — Übernahme durch Damien steht aus
 **Version:** 1.0.0 (Build siehe `git rev-parse --short HEAD`)
 **Vertrieb:** in Entwicklung
@@ -47,6 +47,7 @@
 - Fahren neu: Fahrphysik (Gas, Bremse/Rückwärts, Lenken relativ zum Fahrzeug, Trägheit, Handbremse/Drift, Rutschen an Wänden), drei Ansichten (Verfolger, Cockpit mit Rück- und Außenspiegeln, Tacho, Gang, Lenkrad, Radio mit 6 Sendern, Navi; Draufsicht), Cockpit-Extras je Fahrzeug (Taxameter, Polizeifunk, Liniendisplay, Drehzahl).
 - Spieldauer verlängert: Aufstiegshürden deutlich höher (Stufe 5: 14.000 Respekt, 40 Leute, 22 Kieze), Sieg mit 33 Kiezen; Balance-Bot braucht 5–12 h.
 - Englische Sprachfassung (automatisch nach Browsersprache, Umschalter in den Einstellungen), README.en.md; Gamepad- und Touch-Steuerung mit Handy-Layout; Recherche Verbreitungskanäle (Ergebnis in der Antwort an Damien).
+- 2026-12-11: Öffentliches Repo + GitHub Pages live; Commit-Adressen vorher auf GitHub-noreply umgestellt. Community-Teil (README, CONTRIBUTING, Issue-Vorlagen, Labels, Discussions). PRs: bobeff/open-source-games#173, osmlab/awesome-openstreetmap#248, Trilarion/opensourcegames#528. itch.io, three.js-Forum, weeklyOSM, OSM-Wiki warten auf Anmeldung von Damien; Gamedev.js-Mail liegt als Gmail-Entwurf.
 
 ## WORKER-ENDE
 

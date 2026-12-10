@@ -12,9 +12,11 @@ Hit the streets yourself, steal cars, run jobs – and at the same time lead a s
 crew, turf, front businesses, officials on the payroll. Runs in the browser, no install –
 with keyboard and mouse, gamepad or touch, in English and German.
 
+[![Play now](https://img.shields.io/badge/%E2%96%B6%20play%20now-GitHub%20Pages-2ea44f?style=flat-square)](https://damiendrash.github.io/berlin-syndikat/)
+[![Contributions welcome](https://img.shields.io/badge/contributions-welcome-a855f7?style=flat-square)](CONTRIBUTING.md)
 ![Recommended 18+](https://img.shields.io/badge/recommended-18%2B-d62828?style=flat-square)
 ![Version](https://img.shields.io/badge/version-1.0.0-f4c430?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-vitest-6e9f18?style=flat-square)
+[![Tests and Pages](https://github.com/DamienDrash/berlin-syndikat/actions/workflows/pages.yml/badge.svg)](https://github.com/DamienDrash/berlin-syndikat/actions/workflows/pages.yml)
 ![three.js](https://img.shields.io/badge/three.js-r170-000000?style=flat-square)
 ![License MIT](https://img.shields.io/badge/code-MIT-3c527a?style=flat-square)
 ![Map data ODbL](https://img.shields.io/badge/map-%C2%A9%20OSM%20(ODbL)-7ebc6f?style=flat-square)
