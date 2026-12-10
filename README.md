@@ -16,7 +16,7 @@ Crew, Reviere, Tarnfirmen, Beamte auf der Gehaltsliste. Läuft im Browser, ohne 
 ![Lizenz MIT](https://img.shields.io/badge/Code-MIT-3c527a?style=flat-square)
 ![Kartendaten ODbL](https://img.shields.io/badge/Karte-%C2%A9%20OSM%20(ODbL)-7ebc6f?style=flat-square)
 
-<img src="docs/screenshots/strasse.jpg" alt="Straßenmodus: Spielfigur in Neukölln, rechts Auftragsliste und Kasse" width="100%">
+<img src="docs/screenshots/strasse.jpg" alt="Straßenmodus an der Sonnenallee: Holzschild mit Kasse, Uhr, Auftragszettel, Minikarte und Waffenleiste" width="100%">
 
 </div>
 
@@ -66,7 +66,7 @@ Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Eigenschaften wachsen du
 
 | Stadtansicht: alle Bezirke | Nacht in Kreuzberg |
 |---|---|
-| <img src="docs/screenshots/stadt.jpg" alt="Stadtansicht mit allen zwölf Bezirken und Kontrollanteilen"> | <img src="docs/screenshots/nacht.jpg" alt="Nachtszene am Kottbusser Tor mit beleuchteten Fenstern"> |
+| <img src="docs/screenshots/stadt.jpg" alt="Stadtansicht mit allen zwölf Bezirken und Kontrollanteilen"> | <img src="docs/screenshots/nacht.jpg" alt="Nacht an der Sonnenallee mit beleuchteten Fenstern"> |
 
 ## Spielen
 

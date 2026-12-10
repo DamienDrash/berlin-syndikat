@@ -1,7 +1,7 @@
 # PO-STATUS · Berlin Syndikat
 
 **Phase:** 3 (Release-Vorbereitung)
-**Fortschritt:** 88 % (belegt, siehe ROADMAP.md)
+**Fortschritt:** 89 % (belegt, siehe ROADMAP.md)
 **Roadmap-Status:** Entwurf (2026-12-10) — Übernahme durch Damien steht aus
 **Version:** 1.0.0 (Build siehe `git rev-parse --short HEAD`)
 **Vertrieb:** in Entwicklung
@@ -41,6 +41,8 @@
 - Markengrafiken (zweite Fassung) eingebunden: Logo, Favicon, App-Icons, Manifest, Vorschaubild, README-Banner.
 - Balance-Simulation: Aufstieg blieb ohne Geldspritzen auf Stufe 2 hängen; behoben (freie Kieze bleiben, Kontakt-Aufträge in Nachbarkiezen).
 - Fenstertest bis zum Sieg; Fix: Aufstieg konnte festfahren, wenn Rivalen alle freien Kieze besetzten.
+- Karte genordet. Impressum (Name, Kontakt über GitHub) und MIT-Lizenz eingetragen.
+- Neugestaltung im Retro-Stil: Holz-/Papier-Oberfläche, Pixel-Icons und Porträts, Akte (J) statt Seitenleisten, Pixelwelt mit Konturen, warme Tageszeiten, nähere Kamera, größere Figuren. Screenshots erneuert.
 
 ## WORKER-ENDE
 
