@@ -1,5 +1,10 @@
 // Start: Ladebildschirm, Kartenübersicht laden, dann das Spiel nachladen.
 import { loadOverview } from './data/berlinMapGeo.js';
+// Pixelschriften (SIL Open Font License), werden mit dem Spiel ausgeliefert
+import '@fontsource/pixelify-sans/latin-400.css';
+import '@fontsource/pixelify-sans/latin-600.css';
+import '@fontsource/pixelify-sans/latin-700.css';
+import '@fontsource/jersey-10/latin-400.css';
 
 const loader = document.getElementById('boot-loader');
 const bar = document.getElementById('boot-bar');

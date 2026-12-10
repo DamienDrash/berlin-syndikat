@@ -13,6 +13,8 @@
     "sim:balance": "BALANCE=1 vitest run tests/balance.test.js"
   },
   "dependencies": {
+    "@fontsource/jersey-10": "^5.3.1",
+    "@fontsource/pixelify-sans": "^5.3.1",
     "three": "^0.170.0"
   },
   "devDependencies": {

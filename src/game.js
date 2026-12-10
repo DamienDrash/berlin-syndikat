@@ -56,7 +56,7 @@ export function startGame() {
       if (world) world.updateTimeOfDay(hour);
       if (ui) {
         ui.renderTopHud();
-        ui.renderDistrictSidebar();
+        if (ui.journalOpen && ui.activeTab === 'turf') ui.renderDistrictSidebar();
         ui.renderRightPanel(false);
       }
     },
@@ -172,8 +172,9 @@ export function startGame() {
   const tutorial = new Tutorial({ engine, world });
   ui.shell = shell;
   ui.tutorial = tutorial;
-  world.cb.onPause = () => shell.togglePause();
-  world.inputBlocked = () => shell.blocksGame || engine.isJailed();
+  world.cb.onPause = () => { if (ui.journalOpen) ui.closeJournal(); else shell.togglePause(); };
+  world.cb.onJournal = () => { if (shell.inGame && !shell.view) ui.toggleJournal(); };
+  world.inputBlocked = () => shell.blocksGame || ui.journalOpen || engine.isJailed();
   world.renderer.domElement.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     reporter.capture(new Error('WebGL-Kontext verloren (Grafiktreiber zurückgesetzt)'), { source: 'webgl', fatal: true });

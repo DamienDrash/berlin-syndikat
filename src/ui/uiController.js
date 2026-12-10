@@ -8,6 +8,8 @@ import {
 } from '../data/streetCatalog.js';
 import { wealthFactor } from '../engine/gameState.js';
 import { sfx } from '../engine/sound.js';
+import { iconSvg, hydrateIcons } from './icons.js';
+import { portraitFor, portraitImg } from './portrait.js';
 
 const fmtEur = (v) => `${Math.round(v).toLocaleString('de-DE')} €`;
 const KDEF = new Map(KIEZE.map((k) => [k.id, k]));
@@ -15,8 +17,25 @@ const ROLE = new Map(CREW_ROLES.map((r) => [r.id, r]));
 const STATUS_TXT = { frei: 'FREI', wache: 'WACHE', aufgabe: 'AUFGABE', einsatz: 'IM EINSATZ', verletzt: 'VERLETZT', haft: 'U-HAFT' };
 const TYPE_TXT = { soeldner: 'Söldner', erpresst: 'erpresst', uebernommen: 'übergelaufen' };
 const OFFER_TXT = { neu: 'NEU', angenommen: 'ANGENOMMEN', aktiv: 'LÄUFT', erledigt: 'ERLEDIGT', gescheitert: 'GESCHEITERT', abgelehnt: 'ABGELEHNT', abgelaufen: 'ABGELAUFEN' };
-const PLAYER_COLOR = '#facc15';
-const NEUTRAL_COLOR = '#64748b';
+const PLAYER_COLOR = '#f6c945';
+const NEUTRAL_COLOR = '#b8a888';
+const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+// Helle Signalfarben für Text auf Papier abdunkeln (Lesbarkeit)
+export function inkColor(hex) {
+  if (!hex || hex[0] !== '#' || hex.length < 7) return hex;
+  const n = parseInt(hex.slice(1, 7), 16);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  if (lum > 0.5) { const f = 0.5 / lum; r *= f; g *= f; b *= f; }
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+}
+
+// Porträt-Merkmale für die eigene Figur aus dem Charakter-Editor
+function bossPortraitOpts(look) {
+  if (!look) return {};
+  return { skin: look.skin, hair: look.hair, shirt: look.top, hairStyle: look.bald ? 'glatze' : 'kurz', beard: false };
+}
 
 export class UIController {
   constructor(engine, world) {
@@ -30,7 +49,13 @@ export class UIController {
     this.pendingPanel = false;
     this._hudT = 0;
 
+    this.journalOpen = false;
+    this._hotbarSig = '';
+    this._questSig = '';
+    this._lastCash = null;
+
     this._cacheDom();
+    hydrateIcons();
     this._bindStaticControls();
     this._initFloatingLabels();
     this._fillStartSelect();
@@ -161,6 +186,15 @@ export class UIController {
     this.elHeatBar = $('heat-bar-fill');
     this.elWantedStars = $('wanted-stars');
     this.elClock = $('clock-display');
+    this.elClockDay = $('clock-day');
+    this.elClockIcon = $('clock-icon');
+    this.elPortrait = $('hud-portrait');
+    this.elJournal = $('journal');
+    this.elJournalBook = this.elJournal ? this.elJournal.querySelector('.journal-book') : null;
+    this.elQuest = $('quest-tracker');
+    this.elQuestOffers = $('quest-offers');
+    this.elHotbar = $('hotbar');
+    this.elEventPortrait = $('event-portrait');
     this.elTicker = $('ticker-text');
     this.elStreetBanner = $('street-banner');
     this.elMinimap = $('minimap-canvas');
@@ -214,10 +248,42 @@ export class UIController {
     const btnSound = document.getElementById('btn-sound');
     btnSound.addEventListener('click', () => {
       const on = sfx.toggle();
-      btnSound.textContent = on ? 'SFX' : 'MUTE';
-      btnSound.classList.toggle('active', on);
+      const ico = btnSound.querySelector('[data-icon]');
+      ico.dataset.icon = on ? 'sound' : 'mute';
+      hydrateIcons(btnSound);
+      btnSound.classList.toggle('off', !on);
     });
-    btnSound.classList.add('active');
+
+    // Akte
+    const btnJournal = document.getElementById('btn-journal');
+    if (btnJournal) btnJournal.addEventListener('click', () => { sfx.click(); this.toggleJournal(); });
+    const btnClose = document.getElementById('journal-close');
+    if (btnClose) btnClose.addEventListener('click', () => { sfx.click(); this.closeJournal(); });
+    if (this.elJournal) {
+      this.elJournal.addEventListener('mousedown', (e) => { if (e.target === this.elJournal) { sfx.click(); this.closeJournal(); } });
+    }
+
+    // Waffenleiste: Klick wählt die Waffe
+    if (this.elHotbar) {
+      this.elHotbar.addEventListener('click', (e) => {
+        const slot = e.target.closest('[data-weapon]');
+        if (!slot) return;
+        sfx.click();
+        const res = this.engine.equip(slot.dataset.weapon);
+        if (!res.ok) this.toast(res.msg, 'error');
+        this._hotbarSig = '';
+      });
+    }
+
+    // Auftragszettel: Klick öffnet die Aufträge in der Akte
+    if (this.elQuest) {
+      this.elQuest.addEventListener('click', (e) => {
+        if (e.target.closest('[data-quest]') || e.target.closest('.qt-more')) {
+          sfx.click();
+          this.openJournal('missions');
+        }
+      });
+    }
 
     document.getElementById('btn-save').addEventListener('click', () => {
       sfx.click();
@@ -329,8 +395,36 @@ export class UIController {
   setTab(tab) {
     this.activeTab = tab;
     document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    if (this.elJournalBook) this.elJournalBook.dataset.tab = tab;
     this.elTabContent.scrollTop = 0;
+    if (tab === 'turf') this.renderDistrictSidebar();
     this.renderRightPanel(true);
+  }
+
+  // -------------------------------------------------------------------------
+  // Akte (aufklappbares Notizbuch mit allen Verwaltungsseiten)
+  // -------------------------------------------------------------------------
+  openJournal(tab = this.activeTab) {
+    if (!this.elJournal) return;
+    if (this.shell && (!this.shell.inGame || this.shell.view)) return;
+    this.journalOpen = true;
+    this.elJournal.classList.remove('hidden');
+    this.setTab(tab);
+    sfx.door && sfx.door();
+    if (this.shell) this.shell._syncPause();
+    const first = this.elJournal.querySelector('.tab-btn.active');
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  closeJournal() {
+    if (!this.elJournal || !this.journalOpen) return;
+    this.journalOpen = false;
+    this.elJournal.classList.add('hidden');
+    if (this.shell) this.shell._syncPause();
+  }
+
+  toggleJournal(tab) {
+    if (this.journalOpen) this.closeJournal(); else this.openJournal(tab);
   }
 
   _initFloatingLabels() {
@@ -354,8 +448,10 @@ export class UIController {
 
   setViewMode(mode, silent = false) {
     this.world.setMode(mode);
-    if (this.btnModeStreet) this.btnModeStreet.classList.toggle('active', mode === 'street');
-    if (this.btnModeSim) this.btnModeSim.classList.toggle('active', mode === 'city');
+    if (this.btnModeStreet) this.btnModeStreet.classList.toggle('hidden', mode === 'street');
+    if (this.btnModeSim) this.btnModeSim.classList.toggle('hidden', mode === 'city');
+    document.body.classList.toggle('mode-city', mode === 'city');
+    document.body.classList.toggle('mode-street', mode !== 'city');
     if (!silent) this.toast(mode === 'street' ? 'Straße: WASD laufen, F Fahrzeug knacken, E ansprechen, Klick angreifen' : 'Stadtübersicht: Kieze anklicken, Reviere verwalten', 'info');
   }
 
@@ -363,7 +459,7 @@ export class UIController {
     sfx.click();
     this.engine.selectKiez(id);
     this.world.setSelectedDistrict(this.engine.state.selectedDistrictId, false);
-    if (openTab) this.setTab('turf');
+    if (openTab) { if (this.journalOpen) this.setTab('turf'); else this.openJournal('turf'); }
     this.renderAll();
   }
 
@@ -389,6 +485,7 @@ export class UIController {
     this.elEventTag.textContent = ev.tag || 'BERLIN';
     this.elEventDesc.textContent = ev.desc;
     this.elEventDesc.style.whiteSpace = 'pre-line';
+    if (this.elEventPortrait) this.elEventPortrait.src = portraitFor(ev.who || ev.tag || ev.title || 'Berlin');
     this.elEventChoices.innerHTML = '';
     ev.choices.forEach((ch, idx) => {
       const btn = document.createElement('button');
@@ -418,6 +515,7 @@ export class UIController {
     const s = this.engine.state;
     this.elEventTitle.textContent = 'DIE UNTERWELT GEHÖRT DIR';
     this.elEventTag.textContent = 'SIEG';
+    if (this.elEventPortrait) this.elEventPortrait.src = portraitFor(s.bossName, bossPortraitOpts(s.player.look));
     this.elEventDesc.textContent = `${s.orgName} kontrolliert ${this.engine.ownedKieze().length} Kieze, die Senatsverwaltung steht auf der Gehaltsliste. In Berlin passiert nichts mehr ohne die Zustimmung von ${s.bossName}. Du kannst weiterspielen und die letzten Rivalen zerschlagen.`;
     this.elEventChoices.innerHTML = '';
     const btn = document.createElement('button');
@@ -558,8 +656,11 @@ export class UIController {
   // -------------------------------------------------------------------------
   renderAll() {
     this.renderTopHud();
-    this.renderDistrictSidebar();
-    this.renderRightPanel(true);
+    // Die Akte wird nur gezeichnet, wenn sie offen ist (spart Arbeit im Spiel)
+    if (this.journalOpen) {
+      if (this.activeTab === 'turf') this.renderDistrictSidebar();
+      this.renderRightPanel(true);
+    }
   }
 
   renderTopHud() {
@@ -567,18 +668,88 @@ export class UIController {
     const s = e.state;
     const tier = e.tier();
     this.elOrgName.textContent = s.orgName;
-    this.elOrgTier.textContent = `Stufe ${tier.id}: ${tier.name}`;
+    this.elOrgTier.textContent = `Stufe ${tier.id} · ${tier.name}`;
+    const cash = Math.round(s.dirtyCash + s.cleanCash);
+    if (this._lastCash !== null && cash > this._lastCash) {
+      [this.elDirty, this.elClean].forEach((el) => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); });
+    }
+    this._lastCash = cash;
     this.elDirty.textContent = fmtEur(s.dirtyCash);
     this.elClean.textContent = fmtEur(s.cleanCash);
+    if (this.elPortrait) {
+      const key = s.bossName + JSON.stringify(s.player.look || {});
+      if (this._portraitKey !== key) { this._portraitKey = key; this.elPortrait.src = portraitFor(s.bossName, bossPortraitOpts(s.player.look)); }
+    }
     this.elRespect.textContent = Math.round(s.respect).toLocaleString('de-DE');
     this.elCrew.textContent = `${s.crew.length}`;
     this.elTurf.textContent = `${e.ownedKieze().length} / ${s.kieze.length}`;
     const heat = Math.round(s.heat);
-    this.elHeat.textContent = `LKA-AKTE ${heat}%`;
+    this.elHeat.textContent = `${heat}%`;
     this.elHeatBar.style.width = `${heat}%`;
-    const stars = e.getWantedStars();
-    this.elWantedStars.textContent = '★'.repeat(stars) + '☆'.repeat(5 - stars);
-    this.elClock.textContent = `TAG ${s.day} · ${String(s.hour).padStart(2, '0')}:00`;
+    this._renderStars(e.getWantedStars());
+    this.elClock.textContent = `${String(s.hour).padStart(2, '0')}:00`;
+    if (this.elClockDay) this.elClockDay.textContent = `${WEEKDAYS[(s.day - 1) % 7]} · Tag ${s.day}`;
+    if (this.elClockIcon) {
+      const night = s.hour >= 20 || s.hour < 6;
+      const want = night ? 'moon' : 'sun';
+      if (this.elClockIcon.dataset.icon !== want) { this.elClockIcon.dataset.icon = want; hydrateIcons(this.elClockIcon.parentElement); }
+    }
+    this.renderQuestTracker();
+  }
+
+  _renderStars(stars) {
+    if (this._stars === stars) return;
+    this._stars = stars;
+    let h = '';
+    for (let i = 0; i < 5; i++) h += iconSvg(i < stars ? 'star' : 'starEmpty', 20);
+    this.elWantedStars.innerHTML = h;
+    this.elWantedStars.title = stars ? `Fahndung: ${stars} von 5 Sternen` : 'Keine Fahndung';
+  }
+
+  // Auftragszettel rechts: neue Aufträge mit Gesicht des Auftraggebers
+  renderQuestTracker() {
+    if (!this.elQuestOffers) return;
+    const e = this.engine;
+    const offers = e.state.offers.filter((o) => o.status === 'neu' || o.status === 'angenommen');
+    const active = !!this.world.missions.getHud();
+    const sig = `${active}|${offers.map((o) => o.uid + o.status).join(',')}|${e.isJailed()}`;
+    if (sig === this._questSig) return;
+    this._questSig = sig;
+    if (active) { this.elQuestOffers.innerHTML = ''; }
+    else if (!offers.length) {
+      this.elQuestOffers.innerHTML = `<div class="qt-head"><span>Aufträge</span></div>
+        <div class="qt-more" data-quest="1">Gerade nichts. Sprich Leute mit gelbem ! an (E) oder warte auf Anrufe.</div>`;
+    } else {
+      const items = offers.slice(0, 3).map((o) => {
+        const tpl = e.missionTpl(o.tplId);
+        const kd = KDEF.get(o.kiezId);
+        return `<div class="qt-item" data-quest="${o.uid}">${portraitImg(o.sourceName || o.sourceId || 'x', {}, 32)}
+          <div><b>${tpl ? tpl.name : 'Auftrag'}</b><small>${(o.sourceName || '').split(' (')[0]} · ${kd ? kd.name : ''}</small></div></div>`;
+      }).join('');
+      this.elQuestOffers.innerHTML = `<div class="qt-head"><span>Aufträge</span><span>${offers.length}</span></div>${items}
+        <div class="qt-more">Alle in der Akte ansehen (J)</div>`;
+    }
+  }
+
+  // Waffenleiste unten: eigene Waffen, Munition, Auswahl
+  renderHotbar() {
+    if (!this.elHotbar) return;
+    const e = this.engine;
+    const owned = e.ownedWeapons();
+    const cur = this.world.missions.currentWeapon();
+    const sel = cur.temp ? null : e.state.player.equipped;
+    const sig = owned.map((w) => `${w.id}:${e.ammo(w.id)}`).join(',') + '|' + sel + '|' + (cur.temp ? cur.def.id : '');
+    if (sig === this._hotbarSig) return;
+    this._hotbarSig = sig;
+    let html = '';
+    for (let i = 0; i < Math.max(6, owned.length); i++) {
+      const w = owned[i];
+      if (!w) { html += '<div class="slot empty"></div>'; continue; }
+      const ammo = w.type === 'gun' ? `<span class="a">${e.ammo(w.id)}</span>` : '';
+      html += `<button class="slot ${w.id === sel ? 'sel' : ''}" data-weapon="${w.id}" title="${w.name} (Taste ${i + 1})"><span class="n">${i + 1}</span>${iconSvg(w.id, 30)}${ammo}</button>`;
+    }
+    if (cur.temp) html += `<div class="slot sel" title="${cur.def.name} (geliehen)">${iconSvg(cur.def.id, 30)}</div>`;
+    this.elHotbar.innerHTML = html;
   }
 
   // Pro Frame: Sterne, Gesundheit, Missions-HUD (günstig, nur Textänderungen)
@@ -588,8 +759,8 @@ export class UIController {
     this._hudT = 0.1;
     const e = this.engine;
     const stars = e.getWantedStars();
-    const st = '★'.repeat(stars) + '☆'.repeat(5 - stars);
-    if (this.elWantedStars.textContent !== st) this.elWantedStars.textContent = st;
+    this._renderStars(stars);
+    this.renderHotbar();
     const ms = this.world.missions;
     const hpPct = Math.round((ms.health / (ms.maxHp || 100)) * 100);
     this.elHealth.style.width = `${hpPct}%`;
@@ -612,16 +783,16 @@ export class UIController {
     }
 
     const hud = ms.getHud();
-    this.elMissionHud.classList.toggle('hidden', !hud);
+    if (this.elMissionHud.classList.contains('hidden') === !!hud) { this.elMissionHud.classList.toggle('hidden', !hud); this._questSig = ''; this.renderQuestTracker(); }
     if (hud) {
       const cat = MISSION_CATS[hud.cat] || MISSION_CATS.deal;
       this.mh.cat.textContent = cat.name;
-      this.mh.cat.style.color = cat.color;
+      this.mh.cat.style.color = inkColor(cat.color);
       this.mh.title.textContent = hud.title;
       this.mh.step.textContent = `${hud.step}/${hud.steps}`;
       this.mh.text.textContent = hud.text;
       this.mh.dist.textContent = hud.dist !== null ? `Ziel: ${hud.dist} m` : '';
-      this.mh.time.textContent = hud.timeLeft !== null ? `Zeit: ${hud.timeLeft} s` : (stars > 0 ? `Fahndung ${'★'.repeat(stars)}` : '');
+      this.mh.time.textContent = hud.timeLeft !== null ? `Zeit: ${hud.timeLeft} s` : (stars > 0 ? `Fahndung: ${stars} Sterne` : '');
       this.mh.prog.style.width = `${Math.round((hud.progress || 0) * 100)}%`;
     }
   }
@@ -675,6 +846,7 @@ export class UIController {
 
   // force=false: periodischer Aufbau, wird verschoben, solange die Maus im Panel ist
   renderRightPanel(force = false) {
+    if (!this.journalOpen) return;
     if (!force && this.panelHover) { this.pendingPanel = true; return; }
     const scroll = this.elTabContent.scrollTop;
     const t = this.activeTab;
@@ -689,15 +861,18 @@ export class UIController {
     else if (t === 'log') html = this._logTab();
     else html = this._helpTab();
     this.elTabContent.innerHTML = html;
+    hydrateIcons(this.elTabContent);
     this.elTabContent.scrollTop = scroll;
   }
 
-  _card({ title, tag, tagClass = '', desc = '', body = '', actions = '', cls = '', titleColor }) {
-    return `<div class="card ${cls}">
-      <div class="card-head"><span class="card-title" ${titleColor ? `style="color:${titleColor}"` : ''}>${title}</span>${tag ? `<span class="card-tag ${tagClass}">${tag}</span>` : ''}</div>
-      ${desc ? `<div class="card-desc">${desc}</div>` : ''}${body}
-      ${actions ? `<div class="card-actions">${actions}</div>` : ''}
-    </div>`;
+  _card({ title, tag, tagClass = '', desc = '', body = '', actions = '', cls = '', titleColor, portrait = null, portraitOpts = {} }) {
+    const head = `<div class="card-head"><span class="card-title" ${titleColor ? `style="color:${inkColor(titleColor)}"` : ''}>${title}</span>${tag ? `<span class="card-tag ${tagClass}">${tag}</span>` : ''}</div>`;
+    const inner = `${desc ? `<div class="card-desc">${desc}</div>` : ''}${body}`;
+    const acts = actions ? `<div class="card-actions">${actions}</div>` : '';
+    if (portrait) {
+      return `<div class="card ${cls}">${head}<div class="card-offer">${portraitImg(portrait, portraitOpts, 48)}<div>${inner}</div></div>${acts}</div>`;
+    }
+    return `<div class="card ${cls}">${head}${inner}${acts}</div>`;
   }
 
   _tierCard() {
@@ -731,7 +906,7 @@ export class UIController {
     if (e.isJailed()) {
       const d = Math.floor(s.jailUntil / 24) + 1;
       const h = s.jailUntil % 24;
-      html += this._card({ title: 'IN U-HAFT', tag: 'JVA MOABIT', tagClass: 'red', cls: 'highlight', desc: `Du kommst an Tag ${d} um ${String(h).padStart(2, '0')}:00 frei. Deine Leute, Aufgaben, Rackets und Firmen laufen weiter.` });
+      html += this._card({ title: 'IN U-HAFT', tag: 'U-HAFT', tagClass: 'red', cls: 'highlight', desc: `Du kommst an Tag ${d} um ${String(h).padStart(2, '0')}:00 frei. Deine Leute, Aufgaben, Rackets und Firmen laufen weiter.` });
     }
     if (hud) {
       html += this._card({
@@ -768,7 +943,7 @@ export class UIController {
     else if (this.offerFilter === 'erledigt') list = s.offers.filter((o) => o.status === 'erledigt');
     else if (this.offerFilter === 'gescheitert') list = s.offers.filter((o) => ['gescheitert', 'abgelehnt', 'abgelaufen'].includes(o.status));
     if (!list.length) {
-      html += `<div class="card-desc">${this.offerFilter === 'offen' ? 'Gerade keine Aufträge. Kontakte melden sich regelmäßig per Handy – oder sprich Leute mit gelbem <b style="color:#facc15">!</b> auf der Straße an (Taste E).' : 'Noch nichts.'}</div>`;
+      html += `<div class="card-desc">${this.offerFilter === 'offen' ? 'Gerade keine Aufträge. Kontakte melden sich regelmäßig per Handy – oder sprich Leute mit gelbem <b>!</b> auf der Straße an (Taste E).' : 'Noch nichts.'}</div>`;
     }
     const busy = !!hud || e.isJailed();
     list.slice(0, 30).forEach((o) => {
@@ -799,16 +974,17 @@ export class UIController {
       const done = !['neu', 'angenommen', 'aktiv'].includes(o.status);
       html += this._card({
         cls: done ? 'compact' : (o.status === 'aktiv' ? 'highlight' : ''),
-        title: tpl.name, titleColor: cat.color,
+        title: tpl.name, titleColor: inkColor(cat.color),
+        portrait: done ? null : (o.sourceName || o.sourceId),
         tag: OFFER_TXT[o.status], tagClass: { erledigt: 'green', gescheitert: 'red', abgelehnt: 'red', abgelaufen: 'red', aktiv: 'gold', neu: 'gold' }[o.status] || '',
-        desc: `<span class="offer-src">${o.sourceKind === 'kontakt' ? '📱' : '🗣'} ${o.sourceName} · ${kd ? kd.name : ''}${!done ? ` · noch ${left} h` : ''}</span><br>${done ? (o.result || '') : tpl.desc}`,
+        desc: `<span class="offer-src">${o.sourceKind === 'kontakt' ? 'Anruf von' : 'Auf der Straße:'} ${o.sourceName} · ${kd ? kd.name : ''}${!done ? ` · noch ${left} h` : ''}</span><br>${done ? (o.result || '') : tpl.desc}`,
         body: done ? '' : `<div class="card-stats">
-          <span class="pill" style="color:${cat.color}">${cat.name}</span>
+          <span class="pill" style="color:${inkColor(cat.color)}">${cat.name}</span>
           ${pay ? `<span class="pill dirty">~${fmtEur(pay)}</span>` : ''}
           ${r.respect ? `<span class="pill gold">+${r.respect} Respekt</span>` : ''}
           ${r.inf ? `<span class="pill clean">+${r.inf}% Einfluss</span>` : ''}
           ${extras.map((x) => `<span class="pill clean">${x}</span>`).join('')}
-          ${maxStars ? `<span class="pill heat">${'★'.repeat(maxStars)}</span>` : ''}
+          ${maxStars ? `<span class="pill heat">Fahndung ${maxStars}★</span>` : ''}
           ${armed ? '<span class="pill heat">bewaffnete Gegner</span>' : ''}
           ${tpl.timeLimit ? `<span class="pill">${tpl.timeLimit} s</span>` : ''}
         </div>`,
@@ -1110,7 +1286,7 @@ export class UIController {
     let html = this._card({
       title: 'BERLINER UNTERWELT', tag: `${s.rivals.filter((r) => r.alive).length} AKTIV`, tagClass: 'gold',
       desc: 'Die Gruppen bekämpfen sich auch gegenseitig und schließen Bündnisse. Verbündete greifen deine Feinde an; Feinde deiner Verbündeten werden deine Feinde. Geschwächte Gruppen kannst du ab Stufe 3 komplett übernehmen – mit Revieren und Leuten.',
-      body: wars.length ? `<div>${wars.map((w) => `<span class="rel-chip ${w.kind === 'krieg' ? 'war' : 'ally'}">${w.kind === 'krieg' ? '⚔' : '🤝'} ${e.rival(w.a).name} – ${e.rival(w.b).name}</span>`).join('')}</div>` : '<div class="card-desc">Gerade herrscht ein brüchiger Frieden zwischen den anderen Gruppen.</div>'
+      body: wars.length ? `<div>${wars.map((w) => `<span class="rel-chip ${w.kind === 'krieg' ? 'war' : 'ally'}">${w.kind === 'krieg' ? 'Krieg:' : 'Bündnis:'} ${e.rival(w.a).name} – ${e.rival(w.b).name}</span>`).join('')}</div>` : '<div class="card-desc">Gerade herrscht ein brüchiger Frieden zwischen den anderen Gruppen.</div>'
     });
     s.rivals.forEach((r) => {
       const kz = s.kieze.filter((k) => k.owner === r.id);
@@ -1151,7 +1327,7 @@ export class UIController {
       html += this._card({ cls: `compact ${t.id === s.tier ? 'highlight' : ''}`, title: `${t.id}. ${t.name}`, tag: t.id === s.tier ? 'JETZT' : (t.id < s.tier ? '✔' : ''), tagClass: 'green', desc: t.description });
     });
     html += '<div class="section-title">CHRONIK</div>';
-    s.logs.slice(0, 30).forEach((l) => { html += `<div class="card compact"><div class="card-desc" style="color:#d6e2ff">${l}</div></div>`; });
+    s.logs.slice(0, 30).forEach((l) => { html += `<div class="card compact"><div class="card-desc">${l}</div></div>`; });
     return html;
   }
 
@@ -1196,7 +1372,7 @@ export class UIController {
     const cx = c.width / 2;
     const cy = c.height / 2;
     const toMap = (wx, wz) => [cx + (wx - refX) * scale, cy + (wz - refZ) * scale];
-    ctx.fillStyle = '#0f1f33';
+    ctx.fillStyle = '#ecdfbc';
     ctx.fillRect(0, 0, c.width, c.height);
     const drawFlat = (flat) => {
       ctx.beginPath();
@@ -1205,15 +1381,23 @@ export class UIController {
         if (i === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
       }
     };
-    ctx.fillStyle = '#1e4f7a';
+    ctx.fillStyle = '#8cc6e4';
     OSM_OVERVIEW.water.forEach((rings) => { drawFlat(rings[0]); ctx.closePath(); ctx.fill(); });
     if (mode === 'street') {
       const radius = (c.width / 2) / scale + 50;
       const roads = this.world.tiles.roadsNear(refX, refZ, radius);
       roads.sort((a, b) => b.c - a.c);
+      // erst dunkle Ränder, dann helle Fahrbahn: wirkt wie ein gezeichneter Stadtplan
       roads.forEach((r) => {
         if (r.c >= 8) return;
-        ctx.strokeStyle = r.c <= 2 ? '#c9a14a' : (r.c <= 4 ? '#8ea2bd' : '#4b6180');
+        ctx.strokeStyle = '#a88c63';
+        ctx.lineWidth = Math.max(2, r.w * scale + 2);
+        drawFlat(r.pts);
+        ctx.stroke();
+      });
+      roads.forEach((r) => {
+        if (r.c >= 8) return;
+        ctx.strokeStyle = r.c <= 2 ? '#f6c945' : '#fffaf0';
         ctx.lineWidth = Math.max(1, r.w * scale);
         drawFlat(r.pts);
         ctx.stroke();
@@ -1226,7 +1410,7 @@ export class UIController {
         ctx.lineWidth = d.id === this.engine.state.selectedDistrictId ? 2.5 : 1;
         polys.forEach((rings) => { drawFlat(rings[0]); ctx.closePath(); ctx.stroke(); });
       });
-      ctx.strokeStyle = '#8ea2bd';
+      ctx.strokeStyle = '#b39a74';
       ctx.lineWidth = 0.8;
       OSM_OVERVIEW.roads.forEach(([code, flat]) => {
         if (code > 2) return;
@@ -1272,14 +1456,14 @@ export class UIController {
 
     this.world.businessMeshes.forEach((b) => {
       const [mx, my] = toMap(b.x, b.z);
-      ctx.fillStyle = '#38d9a9';
+      ctx.fillStyle = '#4f8f2e';
       ctx.fillRect(mx - 2, my - 2, 4, 4);
     });
 
     const flash = Math.floor(performance.now() / 200) % 2 === 0;
     this.world.traffic.policeCars.forEach((p) => {
       const [mx, my] = toMap(p.mesh.position.x, p.mesh.position.z);
-      ctx.fillStyle = flash ? '#38bdf8' : '#ef4444';
+      ctx.fillStyle = flash ? '#2f6c99' : '#d9533b';
       ctx.fillRect(mx - 3, my - 3, 6, 6);
     });
 
@@ -1289,12 +1473,14 @@ export class UIController {
         const [mx, my] = toMap(m.x, m.z);
         if (mx < -10 || my < -10 || mx > w + 10 || my > h + 10) return;
         if (m.kind === 'npc') {
-          ctx.fillStyle = '#facc15';
-          ctx.font = 'bold 11px monospace';
-          ctx.fillText('!', mx - 3, my + 4);
+          ctx.fillStyle = '#3a2614';
+          ctx.fillRect(mx - 3, my - 7, 6, 11);
+          ctx.fillStyle = '#f6c945';
+          ctx.fillRect(mx - 1, my - 5, 2, 5);
+          ctx.fillRect(mx - 1, my + 1, 2, 2);
         } else {
           ctx.fillStyle = '#f4c430';
-          ctx.strokeStyle = '#000';
+          ctx.strokeStyle = '#3a2614';
           ctx.lineWidth = 1;
           ctx.fillRect(mx - 4, my - 4, 8, 8);
           ctx.strokeRect(mx - 4, my - 4, 8, 8);
@@ -1318,7 +1504,7 @@ export class UIController {
       ms.enemies.forEach((en) => {
         if (en.hp <= 0) return;
         const [mx, my] = toMap(en.x, en.z);
-        ctx.fillStyle = '#ef4444';
+        ctx.fillStyle = '#b8432f';
         ctx.beginPath(); ctx.arc(mx, my, 2.5, 0, Math.PI * 2); ctx.fill();
       });
       const tg = ms.active.target;
@@ -1330,18 +1516,18 @@ export class UIController {
         const maxR = w / 2 - 8;
         if (r > maxR) { mx = cx + (dx / r) * maxR; my = cy + (dy / r) * maxR; }
         ctx.fillStyle = (MISSION_CATS[ms.active.job.cat] || MISSION_CATS.deal).color;
-        ctx.strokeStyle = '#000';
+        ctx.strokeStyle = '#3a2614';
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(mx, my, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
     }
 
     const [px, py] = toMap(this.world.player.pos.x, this.world.player.pos.z);
-    ctx.fillStyle = '#facc15';
+    ctx.fillStyle = '#d9533b';
     ctx.beginPath();
-    ctx.arc(px, py, 4, 0, Math.PI * 2);
+    ctx.arc(px, py, 4.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#000';
+    ctx.strokeStyle = '#fff6df';
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
@@ -1352,12 +1538,23 @@ export class UIController {
     const visibleIds = new Set(projected.map((p) => p.id));
     this.labelEls.forEach((el, id) => { el.style.display = visibleIds.has(id) ? 'block' : 'none'; });
     const state = this.engine.state;
-    projected.forEach((p) => {
+    // Schilder dürfen sich nicht überdecken: von oben nach unten setzen und bei Überlappung ausweichen
+    const placed = [];
+    projected.slice().sort((a, b) => a.y - b.y).forEach((p) => {
       const el = this.labelEls.get(p.id);
       const d = state.districts.find((x) => x.id === p.id);
       if (!el || !d) return;
+      const w = el.offsetWidth || 120;
+      const h = el.offsetHeight || 34;
+      let y = p.y;
+      for (let tries = 0; tries < 6; tries++) {
+        const hit = placed.find((q) => Math.abs(q.x - p.x) < (q.w + w) / 2 + 4 && Math.abs(q.y - y) < (q.h + h) / 2 + 3);
+        if (!hit) break;
+        y = hit.y + (hit.h + h) / 2 + 4;
+      }
+      placed.push({ x: p.x, y, w, h });
       el.style.left = `${Math.round(p.x)}px`;
-      el.style.top = `${Math.round(p.y)}px`;
+      el.style.top = `${Math.round(y)}px`;
       el.classList.toggle('selected', d.id === state.selectedDistrictId);
       const span = el.querySelector('.lbl-ctrl');
       const txt = `${d.control}% KONTROLLE`;

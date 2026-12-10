@@ -2,6 +2,7 @@
 // sobald die Spielerin/der Spieler das Gezeigte getan hat. Jederzeit abschaltbar.
 import { settings, keyLabel } from '../engine/settings.js';
 import { sfx } from '../engine/sound.js';
+import { portraitFor } from './portrait.js';
 
 const k = (action) => keyLabel((settings.values.keys[action] || [])[0]);
 
@@ -13,12 +14,12 @@ export const STEPS = [
   },
   {
     id: 'offers',
-    text: () => 'Rechts unter <strong>AUFTRÄGE</strong> stehen Angebote deiner Kontakte. Starte einen mit <strong>LOS</strong> – oder nimm ihn für später an.',
+    text: () => `Rechts auf dem Zettel stehen Aufträge. Klick drauf oder öffne die <strong>Akte (${k('journal')})</strong> und starte einen mit <strong>LOS</strong>.`,
     done: (c) => Boolean(c.engine.activeJob) || c.s.stats.missions > 0
   },
   {
     id: 'mission',
-    text: () => 'Folge dem <strong>gelben Marker</strong> und der Anzeige oben. Linksklick oder <strong>' + k('attack') + '</strong> greift an, <strong>' + k('reload') + '</strong> lädt nach.',
+    text: () => 'Folge dem <strong>gelben Marker</strong>; der Zettel rechts sagt dir, was zu tun ist. Linksklick oder <strong>' + k('attack') + '</strong> greift an, <strong>' + k('reload') + '</strong> lädt nach.',
     done: (c) => c.s.stats.missions > 0
   },
   {
@@ -33,7 +34,7 @@ export const STEPS = [
   },
   {
     id: 'crew',
-    text: () => 'Mit Geld und Respekt holst du dir Leute: Tab <strong>CREW</strong> → anwerben oder Söldner bezahlen.',
+    text: () => `Mit Geld und Respekt holst du dir Leute: <strong>Akte (${k('journal')}) → Crew</strong> → anwerben oder Söldner bezahlen.`,
     done: (c) => c.s.crew.length > 1
   },
   {
@@ -43,7 +44,7 @@ export const STEPS = [
   },
   {
     id: 'end',
-    text: () => 'Das Wichtigste sitzt. Ziel: <strong>Großfamilie</strong> werden. Achte auf deine LKA-Akte und zahl pünktlich. <strong>ESC</strong> öffnet das Menü.',
+    text: () => `Das Wichtigste sitzt. Ziel: <strong>Großfamilie</strong> werden. <strong>${k('mode')}</strong> zeigt den Stadtplan, <strong>${k('journal')}</strong> die Akte, <strong>${k('pause')}</strong> das Menü. Zahl pünktlich – und pass auf die Polizei auf.`,
     done: (c) => c.t > 14
   }
 ];
@@ -56,6 +57,8 @@ export class Tutorial {
     this.elStep = document.getElementById('tutorial-step');
     this.elText = document.getElementById('tutorial-text');
     document.getElementById('tutorial-skip').addEventListener('click', () => this.skip());
+    const face = document.getElementById('tutorial-portrait');
+    if (face) face.src = portraitFor('Kalle', { hairStyle: 'glatze', beard: true, shirt: '#2f3a4f' });
     this.reset();
   }
 

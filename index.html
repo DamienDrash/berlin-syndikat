@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Berlin Syndikat – ein Spiel über den Aufstieg in der Berliner Unterwelt auf einer echten Karte der Stadt. Empfohlen ab 18 Jahren." />
   <meta name="rating" content="adult" />
-  <meta name="theme-color" content="#090c15" />
-  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#4a2b16" />
+  <meta name="color-scheme" content="light" />
   <link rel="icon" type="image/png" sizes="32x32" href="./brand/favicon-32.png" />
   <link rel="apple-touch-icon" href="./brand/apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
@@ -30,145 +30,137 @@
     <div class="boot-foot">Empfohlen ab 18 · Kartendaten © OpenStreetMap-Mitwirkende (ODbL)</div>
   </div>
   <div id="game-root">
-    <!-- Three.js 48-Bit Pixel Art Canvas Container -->
+    <!-- Spielwelt (three.js, als Pixelgrafik gezeichnet) -->
     <div id="canvas-container"></div>
 
-    <!-- Subtle CRT / 48-Bit Dither Overlay -->
+    <!-- Leichte Vignette und Papierkorn über der Welt -->
     <div id="pixel-overlay" aria-hidden="true"></div>
 
     <div id="hurt-flash" aria-hidden="true"></div>
 
-    <!-- Floating District Labels Layer -->
+    <!-- Bezirks- und Kiezschilder im Stadtplan -->
     <div id="district-labels"></div>
 
-    <!-- TOP HUD -->
-    <header id="top-hud" class="pixel-panel">
-      <div class="hud-brand">
-        <div class="brand-badge">64-BIT</div>
-        <div class="brand-info">
-          <div id="org-name-display" class="org-name">BERLIN SYNDIKAT</div>
-          <div id="org-tier-display" class="org-tier">Stufe 1: Einzelgänger</div>
+    <!-- HOLZSCHILD OBEN LINKS: wer du bist und was du hast -->
+    <header id="hud-sign" class="wood-frame">
+      <img id="hud-portrait" class="portrait" width="44" height="44" alt="" />
+      <div class="sign-main">
+        <div id="org-name-display" class="org-name">BERLIN SYNDIKAT</div>
+        <div id="org-tier-display" class="org-tier">Stufe 1: Einzelgänger</div>
+        <div class="sign-money">
+          <span class="coin dirty" title="Schwarzgeld – schnell verdient, bei Razzien gefährdet"><i data-icon="cash" data-size="20"></i><b id="stat-dirty">0 €</b></span>
+          <span class="coin clean" title="Sauberes Geld – für Firmen, Anwälte und den Aufstieg"><i data-icon="bank" data-size="20"></i><b id="stat-clean">0 €</b></span>
         </div>
-      </div>
-
-      <div class="hud-stats">
-        <div class="mode-switch">
-          <button id="btn-mode-street" class="px-btn sm active" title="Straße: selbst spielen (WASD laufen, F Fahrzeug)">STRASSE</button>
-          <button id="btn-mode-city" class="px-btn sm" title="Stadt: Übersicht über alle 12 Bezirke">STADT</button>
-        </div>
-        <div class="stat-box dirty" title="Schwarzgeld – schnell verdient, aber bei Razzien gefährdet">
-          <span class="stat-label">SCHWARZGELD</span>
-          <span id="stat-dirty" class="stat-val">1.200 €</span>
-        </div>
-        <div class="stat-box clean" title="Sauberes Geld (Bank) – für Immobilien, Anwälte & Aufstieg">
-          <span class="stat-label">SAUBERES GELD</span>
-          <span id="stat-clean" class="stat-val">800 €</span>
-        </div>
-        <div class="stat-box respect" title="Respekt im Berliner Milieu">
-          <span class="stat-label">RESPEKT</span>
-          <span id="stat-respect" class="stat-val">15</span>
-        </div>
-        <div class="stat-box crew" title="Mitglieder deiner Organisation">
-          <span class="stat-label">CREW</span>
-          <span id="stat-crew" class="stat-val">1 / 1</span>
-        </div>
-        <div class="stat-box turf" title="Eigene Kieze von 36">
-          <span class="stat-label">REVIERE</span>
-          <span id="stat-turf" class="stat-val">0 / 36</span>
-        </div>
-        <div class="stat-box heat" title="Fahndung (Sterne, live) und LKA-Akte (langfristige Ermittlungen)">
-          <span class="stat-label">FAHNDUNG <span id="wanted-stars" class="wanted-stars">☆☆☆☆☆</span></span>
-          <div class="heat-bar-wrap">
-            <div id="heat-bar-fill" class="heat-bar-fill" style="width: 5%"></div>
-          </div>
-          <span id="stat-heat" class="stat-val-sm">LKA-AKTE 5%</span>
-        </div>
-      </div>
-
-      <div class="hud-time">
-        <div id="clock-display" class="clock-text">TAG 1 · 19:00</div>
-        <div class="speed-controls">
-          <button class="px-btn sm" data-speed="0" title="Pause">II</button>
-          <button class="px-btn sm active" data-speed="1" title="Normal">1x</button>
-          <button class="px-btn sm" data-speed="2" title="Schnell">2x</button>
-          <button class="px-btn sm" data-speed="4" title="Turbo">4x</button>
-          <button id="btn-sound" class="px-btn sm" title="Sound an/aus">SFX</button>
-          <button id="btn-save" class="px-btn sm" title="Schnellspeichern in den aktuellen Platz">SAVE</button>
-          <button id="btn-menu" class="px-btn sm" title="Menü (ESC)">MENÜ</button>
+        <div class="sign-row">
+          <span title="Respekt im Milieu"><i data-icon="star" data-size="20"></i><b id="stat-respect">0</b></span>
+          <span title="Deine Leute"><i data-icon="crew" data-size="20"></i><b id="stat-crew">1</b></span>
+          <span title="Eigene Kieze von 36"><i data-icon="flag" data-size="20"></i><b id="stat-turf">0 / 36</b></span>
         </div>
       </div>
     </header>
 
-    <!-- LEFT DISTRICT BAR -->
-    <aside id="district-sidebar" class="pixel-panel">
-      <div class="panel-header">
-        <span>BERLINER BEZIRKE</span>
-        <span class="sub-tag">12 BEZIRKE</span>
+    <!-- RECHTE SPALTE: Uhr, Knöpfe, Auftragszettel -->
+    <div id="hud-right">
+    <section id="hud-clock" class="wood-frame">
+      <div class="clock-face">
+        <i id="clock-icon" data-icon="sun" data-size="30"></i>
+        <div>
+          <div id="clock-day" class="clock-day">Tag 1</div>
+          <div id="clock-display" class="clock-text">19:00</div>
+        </div>
       </div>
-      <div id="district-list" class="district-list"></div>
-      <div id="selected-district-card" class="district-detail"></div>
-    </aside>
+      <div class="speed-controls" role="group" aria-label="Spieltempo">
+        <button class="px-btn sm" data-speed="0" title="Anhalten">II</button>
+        <button class="px-btn sm active" data-speed="1" title="Normal">1×</button>
+        <button class="px-btn sm" data-speed="2" title="Schnell">2×</button>
+        <button class="px-btn sm" data-speed="4" title="Sehr schnell">4×</button>
+      </div>
+      <div class="wanted" title="Fahndung (Sterne) und Akte beim LKA (langfristige Ermittlungen)">
+        <span id="wanted-stars" class="wanted-stars"></span>
+        <div class="heat-row"><i data-icon="badge" data-size="20"></i><div class="heat-bar-wrap"><div id="heat-bar-fill" class="heat-bar-fill" style="width: 5%"></div></div><span id="stat-heat" class="stat-val-sm">5%</span></div>
+      </div>
+    </section>
 
-    <!-- RIGHT MANAGEMENT PANEL -->
-    <aside id="right-panel" class="pixel-panel">
-      <nav class="tab-bar">
-        <button class="tab-btn active" data-tab="missions">AUFTRÄGE</button>
-        <button class="tab-btn" data-tab="me">ICH</button>
-        <button class="tab-btn" data-tab="crew">CREW</button>
-        <button class="tab-btn" data-tab="turf">REVIERE</button>
-        <button class="tab-btn" data-tab="fronts">FIRMEN</button>
-        <button class="tab-btn" data-tab="officials">GEHALTSLISTE</button>
-        <button class="tab-btn" data-tab="rivals">FRAKTIONEN</button>
-        <button class="tab-btn" data-tab="log">CHRONIK</button>
-        <button class="tab-btn" data-tab="help">HILFE</button>
-      </nav>
-      <div id="tab-content" class="tab-content"></div>
-    </aside>
+    <!-- KNÖPFE UNTER DER UHR -->
+    <nav id="hud-buttons" aria-label="Spielmenü">
+      <button id="btn-journal" class="icon-btn" title="Akte öffnen (J)"><i data-icon="book" data-size="30"></i><span>Akte</span><kbd>J</kbd></button>
+      <button id="btn-mode-city" class="icon-btn" title="Stadtplan (Tab)"><i data-icon="map" data-size="30"></i><span>Stadt</span><kbd>Tab</kbd></button>
+      <button id="btn-mode-street" class="icon-btn hidden" title="Zurück auf die Straße (Tab)"><i data-icon="street" data-size="30"></i><span>Straße</span><kbd>Tab</kbd></button>
+      <button id="btn-save" class="icon-btn" title="Schnell speichern"><i data-icon="save" data-size="30"></i><span>Sichern</span></button>
+      <button id="btn-sound" class="icon-btn" title="Ton an/aus"><i data-icon="sound" data-size="30"></i><span>Ton</span></button>
+      <button id="btn-menu" class="icon-btn" title="Menü (Esc)"><i data-icon="menu" data-size="30"></i><span>Menü</span><kbd>Esc</kbd></button>
+    </nav>
 
-    <!-- STREET MODE CIRCULAR MINIMAP RADAR & STREET BANNER -->
-    <div id="street-radar-wrap">
-      <div id="armor-wrap" title="Schutzweste"><div id="armor-fill"></div></div>
-      <div id="health-wrap" title="Gesundheit"><div id="health-fill"></div></div>
-      <div id="weapon-hud" class="pixel-panel"><span id="wh-name">Fäuste</span><span id="wh-ammo"></span></div>
-      <canvas id="minimap-canvas" width="136" height="136"></canvas>
-      <div id="street-banner" class="pixel-panel">Sonnenallee · Neukölln</div>
+    <!-- AUFTRAGSZETTEL RECHTS: was gerade ansteht -->
+    <aside id="quest-tracker" class="paper-note" aria-live="polite">
+      <div id="mission-hud" class="hidden">
+        <div class="mh-top"><span id="mh-cat" class="mh-cat">JOB</span><span id="mh-step" class="mh-step"></span></div>
+        <div id="mh-title" class="mh-title"></div>
+        <div id="mh-text" class="mh-text"></div>
+        <div class="mh-bottom"><span id="mh-dist"></span><span id="mh-time"></span></div>
+        <div class="mh-prog-wrap"><div id="mh-prog" class="mh-prog"></div></div>
+        <div class="mh-keys">X abbrechen</div>
+      </div>
+      <div id="quest-offers"></div>
+    </aside>
     </div>
 
-    <!-- MISSIONS-HUD -->
-    <div id="mission-hud" class="pixel-panel hidden">
-      <div class="mh-top"><span id="mh-cat" class="mh-cat">JOB</span><span id="mh-title" class="mh-title"></span><span id="mh-step" class="mh-step"></span></div>
-      <div id="mh-text" class="mh-text"></div>
-      <div class="mh-bottom"><span id="mh-dist"></span><span id="mh-time"></span><span class="mh-keys">KLICK/LEERTASTE Angriff · F Fahrzeug · X Abbrechen</span></div>
-      <div class="mh-prog-wrap"><div id="mh-prog" class="mh-prog"></div></div>
+    <!-- MINIKARTE UNTEN LINKS mit Straßenschild -->
+    <div id="street-radar-wrap">
+      <div class="radar-ring"><canvas id="minimap-canvas" width="136" height="136"></canvas><span class="north">N</span></div>
+      <div id="street-banner" class="street-sign">Sonnenallee</div>
+    </div>
+
+    <!-- WAFFENLEISTE UNTEN MITTE mit Leben und Weste -->
+    <div id="hotbar-wrap">
+      <div class="vitals">
+        <div class="vital"><i data-icon="heart" data-size="20"></i><div id="health-wrap" class="vbar"><div id="health-fill"></div></div></div>
+        <div class="vital" id="armor-row"><i data-icon="armor" data-size="20"></i><div id="armor-wrap" class="vbar"><div id="armor-fill"></div></div></div>
+      </div>
+      <div id="hotbar" class="wood-frame" role="toolbar" aria-label="Waffen (Tasten 1–9)"></div>
+      <div id="weapon-hud"><span id="wh-name">Fäuste</span><span id="wh-ammo"></span></div>
     </div>
 
     <!-- Aktionshinweis (Knacken, Ansprechen, Hehler) -->
-    <div id="action-hud" class="pixel-panel hidden">
+    <div id="action-hud" class="paper-note hidden">
       <div id="ah-text"></div>
       <div class="mh-prog-wrap"><div id="ah-prog" class="mh-prog"></div></div>
     </div>
 
-    <!-- BOTTOM NEWS TICKER & LOG -->
-    <footer id="bottom-bar" class="pixel-panel">
-      <div class="ticker-badge">KIEZ-FUNK</div>
-      <div id="ticker-text" class="ticker-text">
-        Allein in Berlin. Aufträge kommen von Kontakten und von Leuten auf der Straße (gelbes !). WASD laufen · F Fahrzeug knacken · E ansprechen · Klick Angriff · TAB Übersicht.
+    <!-- Zuletzt Gemeldetes (früher Laufschrift) – nur für Bildschirmleser -->
+    <div id="ticker-text" class="sr-only" aria-live="polite"></div>
+
+    <!-- AKTE: alles zur Organisation, aufklappbar -->
+    <div id="journal" class="journal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Akte">
+      <div class="journal-book">
+        <nav class="tab-bar" aria-label="Kapitel der Akte">
+          <button class="tab-btn active" data-tab="missions"><i data-icon="bang" data-size="20"></i>Aufträge</button>
+          <button class="tab-btn" data-tab="me"><i data-icon="street" data-size="20"></i>Ich</button>
+          <button class="tab-btn" data-tab="crew"><i data-icon="crew" data-size="20"></i>Crew</button>
+          <button class="tab-btn" data-tab="turf"><i data-icon="flag" data-size="20"></i>Reviere</button>
+          <button class="tab-btn" data-tab="fronts"><i data-icon="bank" data-size="20"></i>Firmen</button>
+          <button class="tab-btn" data-tab="officials"><i data-icon="cash" data-size="20"></i>Gehaltsliste</button>
+          <button class="tab-btn" data-tab="rivals"><i data-icon="badge" data-size="20"></i>Rivalen</button>
+          <button class="tab-btn" data-tab="log"><i data-icon="clock" data-size="20"></i>Chronik</button>
+          <button class="tab-btn" data-tab="help"><i data-icon="book" data-size="20"></i>Hilfe</button>
+        </nav>
+        <button id="journal-close" class="journal-close" title="Schließen (J / Esc)">✕</button>
+        <div class="journal-pages">
+          <aside id="district-sidebar" class="journal-left">
+            <div class="page-title">Berliner Bezirke</div>
+            <div id="district-list" class="district-list"></div>
+            <div id="selected-district-card" class="district-detail"></div>
+          </aside>
+          <div id="right-panel" class="journal-right">
+            <div id="tab-content" class="tab-content"></div>
+          </div>
+        </div>
       </div>
-      <div class="camera-hints">
-        <button id="btn-rot-left" class="px-btn sm" title="Kamera 90° links (Q)">↺ Q</button>
-        <button id="btn-rot-right" class="px-btn sm" title="Kamera 90° rechts (E)">↻ E</button>
-        <span>WASD Laufen/Fahren</span>
-        <span>F Knacken/Aussteigen</span>
-        <span>E Ansprechen</span>
-        <span>KLICK Angriff · R Laden · 1–9 Waffe</span>
-        <span>TAB Modus · ESC Menü</span>
-        <span class="legal-mini">Karte © OpenStreetMap-Mitwirkende (ODbL) · ab 18</span>
-      </div>
-    </footer>
+    </div>
 
     <!-- START / SETUP MODAL -->
     <div id="start-modal" class="modal-backdrop hidden">
-      <div class="modal-box pixel-panel creator-box">
+      <div class="modal-box paper-box creator-box">
         <div class="modal-title-bar">
           <span>BERLIN SYNDIKAT · WER BIST DU?</span>
           <span class="badge-gold">FIGUR ERSTELLEN</span>
@@ -207,12 +199,13 @@
 
     <!-- EVENT MODAL -->
     <div id="event-modal" class="modal-backdrop hidden">
-      <div class="modal-box pixel-panel event-box">
+      <div class="modal-box paper-box event-box">
         <div class="modal-title-bar">
           <span id="event-title">EREIGNIS</span>
           <span id="event-tag" class="badge-red">LKA / KIEZ</span>
         </div>
-        <div class="modal-body">
+        <div class="modal-body event-body">
+          <img id="event-portrait" class="portrait event-portrait" width="80" height="80" alt="" />
           <p id="event-desc" class="event-desc"></p>
           <div id="event-choices" class="event-choices"></div>
         </div>
@@ -220,7 +213,8 @@
     </div>
 
     <!-- EINFÜHRUNG -->
-    <div id="tutorial-card" class="tutorial-card pixel-panel hidden" role="status" aria-live="polite">
+    <div id="tutorial-card" class="tutorial-card speech hidden" role="status" aria-live="polite">
+      <img id="tutorial-portrait" class="portrait" width="56" height="56" alt="" />
       <div id="tutorial-step" class="tutorial-step"></div>
       <div id="tutorial-text" class="tutorial-text"></div>
       <button id="tutorial-skip" class="px-btn sm" title="Einführung beenden">ÜBERSPRINGEN</button>
