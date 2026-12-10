@@ -1,0 +1,27 @@
+// Englische Texte für Steuerung (Touch, Gamepad), Fahransichten und Spielfigur
+export default {
+  'Angriff': 'Attack',
+  'Gas': 'Gas',
+  'E': 'E',
+  'Ein/Aus': 'In/Out',
+  'Rennen': 'Run',
+  'Handbremse': 'Handbrake',
+  'Bremse': 'Brake',
+  'Nachladen': 'Reload',
+  'Waffe': 'Weapon',
+  'Ansicht': 'View',
+  'Radio': 'Radio',
+  'Abbrechen': 'Cancel',
+  'Bitte das Gerät ins Querformat drehen.': 'Please turn your device to landscape.',
+  'Ansicht: {name}': 'View: {name}',
+  'Verfolger': 'Chase',
+  'Cockpit': 'Cockpit',
+  'Draufsicht': 'Top-down',
+  '{vehicle}: los geht\'s!': '{vehicle}: let\'s roll!',
+  'Fahrzeug': 'Vehicle',
+  'Ausgestiegen': 'Got out',
+  'Eingestiegen': 'Got in',
+  'Kein Fahrzeug in der Nähe': 'No vehicle nearby',
+  'Gamepad verbunden': 'Gamepad connected',
+  'Gamepad getrennt': 'Gamepad disconnected'
+};

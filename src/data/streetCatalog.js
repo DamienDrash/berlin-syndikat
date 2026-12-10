@@ -1,3 +1,5 @@
+import { localize } from '../i18n/index.js';
+
 // ---------------------------------------------------------------------------
 // Straßen-Katalog: Figur, Hintergründe, Waffen, Fahrzeuge, Kontakte, Aufträge,
 // Crew-Aufgaben, Polizeistufen. Alle Personen sind fiktiv.
@@ -317,3 +319,20 @@ export const RIVAL_TENSIONS = [
 export const MERC_ROLES = ['vollstrecker', 'schlaeger', 'fahrer'];
 // Erpressbare Spezialisten
 export const BLACKMAIL_ROLES = ['anwalt', 'buchhalter', 'hacker', 'fahrer'];
+
+// ---------------------------------------------------------------------------
+// Übersetzung (nur bei LANG === 'en'; Schlüssel sind die deutschen Texte)
+// ---------------------------------------------------------------------------
+localize(ATTRS, ['name', 'desc']);
+localize(BACKGROUNDS, ['name', 'perk', 'desc']);
+localize(WEAPONS, ['name']);
+localize(ARMOR, ['name']);
+localize(VEHICLE_STATS, ['name']);
+localize(CHOP_SHOPS, ['name']);
+localize(CONTACTS, ['name', 'role', 'desc']);
+localize(STREET_NPCS, ['name']);
+localize(MISSION_CATS, ['name']);
+localize(MISSIONS, ['name', 'desc']);
+MISSIONS.forEach((m) => localize(m.steps, ['text']));
+localize(TASKS, ['name', 'desc']);
+localize(POLICE_LEVELS, ['name']);

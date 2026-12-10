@@ -1,10 +1,15 @@
 // Start: Ladebildschirm, Kartenübersicht laden, dann das Spiel nachladen.
+import { translateDom, LANG, t } from './i18n/index.js';
 import { loadOverview } from './data/berlinMapGeo.js';
 // Pixelschriften (SIL Open Font License), werden mit dem Spiel ausgeliefert
 import '@fontsource/pixelify-sans/latin-400.css';
 import '@fontsource/pixelify-sans/latin-600.css';
 import '@fontsource/pixelify-sans/latin-700.css';
 import '@fontsource/jersey-10/latin-400.css';
+
+document.documentElement.lang = LANG;
+translateDom(document.body);
+document.title = `BERLIN SYNDIKAT – ${t('Vom Einzelgänger zur Großfamilie')}`;
 
 const loader = document.getElementById('boot-loader');
 const bar = document.getElementById('boot-bar');
@@ -16,13 +21,13 @@ function setProgress(p, text) {
 }
 
 function fail(err) {
-  if (label) label.textContent = 'Start fehlgeschlagen';
+  if (label) label.textContent = t('Start fehlgeschlagen');
   const box = document.createElement('div');
   box.className = 'startup-error';
   const webgl = /webgl/i.test(String(err && err.message));
-  box.innerHTML = `<h2>Berlin Syndikat kann nicht starten</h2><p>${webgl
-    ? 'Dein Browser oder deine Grafikkarte unterstützt kein WebGL 2. Bitte aktiviere die Hardwarebeschleunigung oder nutze einen aktuellen Browser.'
-    : 'Die Spieldaten konnten nicht geladen werden. Prüfe deine Verbindung und lade die Seite neu.'}</p><pre></pre><button type="button">NEU LADEN</button>`;
+  box.innerHTML = `<h2>${t('Berlin Syndikat kann nicht starten')}</h2><p>${webgl
+    ? t('Dein Browser oder deine Grafikkarte unterstützt kein WebGL 2. Bitte aktiviere die Hardwarebeschleunigung oder nutze einen aktuellen Browser.')
+    : t('Die Spieldaten konnten nicht geladen werden. Prüfe deine Verbindung und lade die Seite neu.')}</p><pre></pre><button type="button">${t('NEU LADEN')}</button>`;
   box.querySelector('pre').textContent = String((err && (err.stack || err.message)) || err).slice(0, 800);
   box.querySelector('button').addEventListener('click', () => window.location.reload());
   document.body.appendChild(box);
@@ -43,14 +48,14 @@ function hasWebGL2() {
 (async () => {
   try {
     if (!hasWebGL2()) throw new Error('WebGL 2 nicht verfügbar');
-    setProgress(0.02, 'Lade Stadtplan …');
+    setProgress(0.02, t('Lade Stadtplan …'));
     // Spielcode und Karte parallel laden
     const game = import('./game.js');
-    await loadOverview((p) => setProgress(0.05 + p * 0.75, 'Lade Stadtplan …'));
-    setProgress(0.85, 'Baue Berlin …');
+    await loadOverview((p) => setProgress(0.05 + p * 0.75, t('Lade Stadtplan …')));
+    setProgress(0.85, t('Baue Berlin …'));
     const { startGame } = await game;
     startGame();
-    setProgress(1, 'Bereit');
+    setProgress(1, t('Bereit'));
     if (loader) {
       loader.classList.add('done');
       setTimeout(() => loader.remove(), 450);

@@ -8,10 +8,11 @@ import {
 } from '../data/streetCatalog.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
 import { SaveStore, SAVE_VERSION } from './saveStore.js';
+import { t, eur } from '../i18n/index.js';
 
 const TIER_UPKEEP = [0, 80, 350, 1400, 4500];   // Unterschlupf, Fahrzeuge, Handys, Anwälte pro Tag
 const CONTACT_BY_NPC = { dealer: 'lena_grosshandel', kiosk: 'kiosk_hassan', fahrer: 'mehmet_taxi', schrauber: 'dragan_hehler', informant: 'ivo_waffen' };
-const fmt = (v) => `${Math.round(v).toLocaleString('de-DE')} €`;
+const fmt = (v) => eur(v);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const rint = (a, b) => Math.round(rnd(a, b));
@@ -131,7 +132,7 @@ export class GameEngine {
       tutorial: { step: 0, done: false, skipped: false },
       playMinutes: 0,
       victory: false,
-      logs: [`${bossName}, ${bg.name}, steht allein an der ${home.name}. Wenig Geld, keine Leute – nur ein Ziel: Berlin.`]
+      logs: [t('{boss}, {bg}, steht allein an der {kiez}. Wenig Geld, keine Leute – nur ein Ziel: Berlin.', { boss: bossName, bg: bg.name, kiez: home.name })]
     };
     this._recalcControl(state);
     return state;
@@ -324,15 +325,15 @@ export class GameEngine {
     const s = this.state;
     const r = t.req;
     const list = [];
-    if (r.respect) list.push({ label: `${r.respect} Respekt`, ok: s.respect >= r.respect, have: Math.round(s.respect) });
-    if (r.dirty) list.push({ label: `${fmt(r.dirty)} Schwarzgeld`, ok: s.dirtyCash >= r.dirty, have: fmt(s.dirtyCash) });
-    if (r.crew) list.push({ label: `${r.crew} Leute (inkl. dir)`, ok: s.crew.length >= r.crew, have: s.crew.length });
-    if (r.kieze) list.push({ label: `${r.kieze} eigene Kieze`, ok: this.ownedKieze().length >= r.kieze, have: this.ownedKieze().length });
-    if (r.fronts) list.push({ label: `${r.fronts} Tarnfirmen`, ok: s.fronts.length >= r.fronts, have: s.fronts.length });
-    if (r.officials) list.push({ label: `${r.officials} Beamte auf der Gehaltsliste`, ok: this.officialsOnPayroll().length >= r.officials, have: this.officialsOnPayroll().length });
+    if (r.respect) list.push({ label: t('{n} Respekt', { n: r.respect }), ok: s.respect >= r.respect, have: Math.round(s.respect) });
+    if (r.dirty) list.push({ label: t('{sum} Schwarzgeld', { sum: fmt(r.dirty) }), ok: s.dirtyCash >= r.dirty, have: fmt(s.dirtyCash) });
+    if (r.crew) list.push({ label: t('{n} Leute (inkl. dir)', { n: r.crew }), ok: s.crew.length >= r.crew, have: s.crew.length });
+    if (r.kieze) list.push({ label: t('{n} eigene Kieze', { n: r.kieze }), ok: this.ownedKieze().length >= r.kieze, have: this.ownedKieze().length });
+    if (r.fronts) list.push({ label: t('{n} Tarnfirmen', { n: r.fronts }), ok: s.fronts.length >= r.fronts, have: s.fronts.length });
+    if (r.officials) list.push({ label: t('{n} Beamte auf der Gehaltsliste', { n: r.officials }), ok: this.officialsOnPayroll().length >= r.officials, have: this.officialsOnPayroll().length });
     if (r.highOfficial) {
       const ok = this.officialsOnPayroll().some((id) => OFFICIALS.find((o) => o.id === id)?.high);
-      list.push({ label: 'Ein hohes Amt (Justiz/Politik) gekauft', ok, have: ok ? 'ja' : 'nein' });
+      list.push({ label: t('Ein hohes Amt (Justiz/Politik) gekauft'), ok, have: ok ? t('ja') : t('nein') });
     }
     return list;
   }
@@ -349,13 +350,13 @@ export class GameEngine {
 
   upgradeTier() {
     const next = this.nextTier();
-    if (!next) return { ok: false, msg: 'Höchste Stufe erreicht.' };
+    if (!next) return { ok: false, msg: t('Höchste Stufe erreicht.') };
     const missing = this.tierChecklist(next).filter((c) => !c.ok);
-    if (missing.length) return { ok: false, msg: `Fehlt: ${missing.map((m) => m.label).join(', ')}` };
+    if (missing.length) return { ok: false, msg: t('Fehlt: {list}', { list: missing.map((m) => m.label).join(', ') }) };
     this.state.tier = next.id;
     this.state.respect += next.id * 20;
     this.refreshRecruits(true);
-    const msg = `AUFSTIEG! ${this.state.orgName} ist jetzt eine ${next.name}.`;
+    const msg = t('AUFSTIEG! {org} ist jetzt eine {tier}.', { org: this.state.orgName, tier: next.name });
     this.log(msg);
     this._emit();
     return { ok: true, msg, tier: next };
@@ -385,8 +386,8 @@ export class GameEngine {
       p.attrXp[id] -= this.attrXpNeed(id);
       p.attrs[id] += 1;
       const name = ATTRS.find((a) => a.id === id)?.name || id;
-      this.log(`Du wirst besser: ${name} jetzt ${p.attrs[id]}.`);
-      if (this.cb.onToast) this.cb.onToast(`${name} steigt auf ${p.attrs[id]}!`, 'success');
+      this.log(t('Du wirst besser: {attr} jetzt {n}.', { attr: name, n: p.attrs[id] }));
+      if (this.cb.onToast) this.cb.onToast(t('{attr} steigt auf {n}!', { attr: name, n: p.attrs[id] }), 'success');
       if (id === 'kampf') { const b = this.member('boss'); if (b) b.kampf += 2; }
     }
   }
@@ -400,10 +401,10 @@ export class GameEngine {
   ammoPrice(def) { return Math.round(def.ammoPrice * (1 - this.state.player.weaponDiscount)); }
 
   equip(id) {
-    if (!(id in this.state.player.weapons)) return { ok: false, msg: 'Diese Waffe hast du nicht.' };
+    if (!(id in this.state.player.weapons)) return { ok: false, msg: t('Diese Waffe hast du nicht.') };
     this.state.player.equipped = id;
     this._emit();
-    return { ok: true, msg: `${this.weaponDef(id).name} gezogen.` };
+    return { ok: true, msg: t('{weapon} gezogen.', { weapon: this.weaponDef(id).name }) };
   }
 
   cycleWeapon(dir = 1) {
@@ -416,30 +417,30 @@ export class GameEngine {
   buyWeapon(id) {
     const s = this.state;
     const def = this.weaponDef(id);
-    if (!def) return { ok: false, msg: 'Unbekannt' };
-    if (id in s.player.weapons) return { ok: false, msg: 'Hast du schon.' };
-    if (s.tier < def.minTier) return { ok: false, msg: `Erst ab Stufe ${def.minTier}` };
-    if (def.type === 'gun' && !this.canBuyGuns()) return { ok: false, msg: 'Für Schusswaffen brauchst du Kontakt zu Ivo (Waffenhändler).' };
+    if (!def) return { ok: false, msg: t('Unbekannt') };
+    if (id in s.player.weapons) return { ok: false, msg: t('Hast du schon.') };
+    if (s.tier < def.minTier) return { ok: false, msg: t('Erst ab Stufe {n}', { n: def.minTier }) };
+    if (def.type === 'gun' && !this.canBuyGuns()) return { ok: false, msg: t('Für Schusswaffen brauchst du Kontakt zu Ivo (Waffenhändler).') };
     const price = this.weaponPrice(def);
-    if (s.dirtyCash < price) return { ok: false, msg: `Du brauchst ${fmt(price)}.` };
+    if (s.dirtyCash < price) return { ok: false, msg: t('Du brauchst {sum}.', { sum: fmt(price) }) };
     s.dirtyCash -= price;
     s.player.weapons[id] = def.type === 'gun' ? def.mag * 2 : 0;
     s.player.equipped = id;
-    this.log(`${def.name} gekauft.`);
+    this.log(t('{item} gekauft.', { item: def.name }));
     this._emit();
-    return { ok: true, msg: `${def.name} gekauft und gezogen.` };
+    return { ok: true, msg: t('{item} gekauft und gezogen.', { item: def.name }) };
   }
 
   buyAmmo(id) {
     const s = this.state;
     const def = this.weaponDef(id);
-    if (!def || def.type !== 'gun' || !(id in s.player.weapons)) return { ok: false, msg: 'Nicht möglich.' };
+    if (!def || def.type !== 'gun' || !(id in s.player.weapons)) return { ok: false, msg: t('Nicht möglich.') };
     const price = this.ammoPrice(def);
-    if (s.dirtyCash < price) return { ok: false, msg: `Du brauchst ${fmt(price)}.` };
+    if (s.dirtyCash < price) return { ok: false, msg: t('Du brauchst {sum}.', { sum: fmt(price) }) };
     s.dirtyCash -= price;
     s.player.weapons[id] += def.mag * 2;
     this._emit();
-    return { ok: true, msg: `+${def.mag * 2} Schuss für ${def.name}.` };
+    return { ok: true, msg: t('+{n} Schuss für {weapon}.', { n: def.mag * 2, weapon: def.name }) };
   }
 
   spendAmmo(id, n = 1) {
@@ -450,14 +451,14 @@ export class GameEngine {
   buyGear(id) {
     const s = this.state;
     const def = ARMOR.find((a) => a.id === id);
-    if (!def) return { ok: false, msg: 'Unbekannt' };
-    if (s.tier < def.minTier) return { ok: false, msg: `Erst ab Stufe ${def.minTier}` };
-    if (s.dirtyCash < def.price) return { ok: false, msg: `Du brauchst ${fmt(def.price)}.` };
-    if (def.armor && s.player.armor >= def.armor) return { ok: false, msg: 'Deine Weste ist noch intakt.' };
+    if (!def) return { ok: false, msg: t('Unbekannt') };
+    if (s.tier < def.minTier) return { ok: false, msg: t('Erst ab Stufe {n}', { n: def.minTier }) };
+    if (s.dirtyCash < def.price) return { ok: false, msg: t('Du brauchst {sum}.', { sum: fmt(def.price) }) };
+    if (def.armor && s.player.armor >= def.armor) return { ok: false, msg: t('Deine Weste ist noch intakt.') };
     s.dirtyCash -= def.price;
     if (def.armor) s.player.armor = def.armor;
     this._emit();
-    return { ok: true, msg: `${def.name} gekauft.`, heal: def.heal || 0 };
+    return { ok: true, msg: t('{item} gekauft.', { item: def.name }), heal: def.heal || 0 };
   }
 
   vehicleStolen(type, police = false) {
@@ -477,11 +478,11 @@ export class GameEngine {
 
   sellVehicle(type) {
     const val = this.vehicleValue(type);
-    if (!val) return { ok: false, msg: 'Das nimmt dir keiner ab.' };
+    if (!val) return { ok: false, msg: t('Das nimmt dir keiner ab.') };
     this.state.dirtyCash += val;
     this.state.respect += 2;
     this.gainAttrXp('knacken', 6);
-    const msg = `${VEHICLE_STATS[type].name} beim Hehler verkauft: +${fmt(val)}`;
+    const msg = t('{vehicle} beim Hehler verkauft: +{sum}', { vehicle: VEHICLE_STATS[type].name, sum: fmt(val) });
     this.log(msg);
     this._emit();
     return { ok: true, msg };
@@ -502,8 +503,8 @@ export class GameEngine {
     if (!def) return false;
     s.contacts[id] = { trust: 0, met: s.day };
     if (!quiet) {
-      this.log(`Neuer Kontakt: ${def.name} (${def.role}).`);
-      if (this.cb.onToast) this.cb.onToast(`Neuer Kontakt: ${def.name}, ${def.role}`, 'success');
+      this.log(t('Neuer Kontakt: {name} ({role}).', { name: def.name, role: def.role }));
+      if (this.cb.onToast) this.cb.onToast(t('Neuer Kontakt: {name}, {role}', { name: def.name, role: def.role }), 'success');
     }
     return true;
   }
@@ -570,7 +571,7 @@ export class GameEngine {
       const tpl = this._pickTpl(def.pool);
       if (!tpl) return;
       this._makeOffer(tpl, { kind: 'kontakt', id: cid, name: `${def.name} (${def.role})` }, this._offerKiez());
-      if (!force && this.cb.onToast) this.cb.onToast(`📱 ${def.name}: neuer Auftrag „${tpl.name}“`, 'info');
+      if (!force && this.cb.onToast) this.cb.onToast(t('📱 {name}: neuer Auftrag „{job}“', { name: def.name, job: tpl.name }), 'info');
     });
   }
 
@@ -584,12 +585,12 @@ export class GameEngine {
     const introduce = CONTACT_BY_NPC[npc.id];
     const kd = KIEZ_DEF.get(o.kiezId);
     this._openEvent({
-      id: 'angebot', tag: 'ANGEBOT', title: `${npc.name}: „${tpl.name}“`,
-      desc: `${tpl.desc}\n\nOrt: ${kd ? kd.name : 'hier'} · Belohnung etwa ${fmt(this.offerPay(o))}${tpl.reward.respect ? ` · +${tpl.reward.respect} Respekt` : ''}${tpl.timeLimit ? ` · Zeitlimit ${tpl.timeLimit} s` : ''}`,
+      id: 'angebot', tag: t('ANGEBOT'), title: t('{name}: „{job}“', { name: npc.name, job: tpl.name }),
+      desc: `${tpl.desc}\n\n${t('Ort: {place} · Belohnung etwa {sum}', { place: kd ? kd.name : t('hier'), sum: fmt(this.offerPay(o)) })}${tpl.reward.respect ? ` · ${t('+{n} Respekt', { n: tpl.reward.respect })}` : ''}${tpl.timeLimit ? ` · ${t('Zeitlimit {n} s', { n: tpl.timeLimit })}` : ''}`,
       choices: [
-        { label: 'Annehmen und sofort los', canUse: (e) => !e.activeJob && !e.isJailed(), effect: (e) => { o.status = 'angenommen'; e.meetContact(introduce); e.pendingStart = o.uid; return `Auftrag angenommen: ${tpl.name}.`; } },
-        { label: 'Annehmen, später erledigen', effect: (e) => { o.status = 'angenommen'; e.meetContact(introduce); return `„${tpl.name}“ steht in deiner Auftragsliste.`; } },
-        { label: 'Ablehnen', effect: () => { o.status = 'abgelehnt'; return `Du lässt ${npc.name} stehen.`; } }
+        { label: t('Annehmen und sofort los'), canUse: (e) => !e.activeJob && !e.isJailed(), effect: (e) => { o.status = 'angenommen'; e.meetContact(introduce); e.pendingStart = o.uid; return t('Auftrag angenommen: {job}.', { job: tpl.name }); } },
+        { label: t('Annehmen, später erledigen'), effect: (e) => { o.status = 'angenommen'; e.meetContact(introduce); return t('„{job}“ steht in deiner Auftragsliste.', { job: tpl.name }); } },
+        { label: t('Ablehnen'), effect: () => { o.status = 'abgelehnt'; return t('Du lässt {name} stehen.', { name: npc.name }); } }
       ]
     });
     return o;
@@ -608,33 +609,33 @@ export class GameEngine {
 
   acceptOffer(uid) {
     const o = this.offer(uid);
-    if (!o || o.status !== 'neu') return { ok: false, msg: 'Nicht mehr verfügbar.' };
+    if (!o || o.status !== 'neu') return { ok: false, msg: t('Nicht mehr verfügbar.') };
     o.status = 'angenommen';
     o.expiresAt = Math.max(o.expiresAt, this.now + 24);
     this._emit();
-    return { ok: true, msg: `Angenommen: ${this.missionTpl(o.tplId).name}` };
+    return { ok: true, msg: t('Angenommen: {job}', { job: this.missionTpl(o.tplId).name }) };
   }
 
   declineOffer(uid) {
     const o = this.offer(uid);
-    if (!o || (o.status !== 'neu' && o.status !== 'angenommen')) return { ok: false, msg: 'Nicht möglich.' };
+    if (!o || (o.status !== 'neu' && o.status !== 'angenommen')) return { ok: false, msg: t('Nicht möglich.') };
     const was = o.status;
     o.status = 'abgelehnt';
     const c = this.state.contacts[o.sourceId];
     if (c && was === 'angenommen') c.trust = Math.max(0, c.trust - 2);
     this._emit();
-    return { ok: true, msg: 'Auftrag abgelehnt.' };
+    return { ok: true, msg: t('Auftrag abgelehnt.') };
   }
 
   canStartMission(uid) {
     const o = this.offer(uid);
-    if (!o || (o.status !== 'neu' && o.status !== 'angenommen')) return { ok: false, msg: 'Auftrag nicht verfügbar.' };
+    if (!o || (o.status !== 'neu' && o.status !== 'angenommen')) return { ok: false, msg: t('Auftrag nicht verfügbar.') };
     const tpl = this.missionTpl(o.tplId);
-    if (!tpl) return { ok: false, msg: 'Unbekannter Auftrag' };
-    if (this.activeJob) return { ok: false, msg: 'Du bist schon auf einem Auftrag.' };
-    if (this.isJailed()) return { ok: false, msg: 'Du sitzt in U-Haft.' };
+    if (!tpl) return { ok: false, msg: t('Unbekannter Auftrag') };
+    if (this.activeJob) return { ok: false, msg: t('Du bist schon auf einem Auftrag.') };
+    if (this.isJailed()) return { ok: false, msg: t('Du sitzt in U-Haft.') };
     if (tpl.steps.some((st) => st.toKiez === 'rival') && !this.state.kieze.some((k) => k.owner && k.owner !== 'player')) {
-      return { ok: false, msg: 'Kein feindliches Revier mehr übrig.' };
+      return { ok: false, msg: t('Kein feindliches Revier mehr übrig.') };
     }
     return { ok: true, offer: o, tpl };
   }
@@ -655,8 +656,8 @@ export class GameEngine {
     if (!r || this.activeJob || this.isJailed()) return null;
     const t = this.state.tier;
     const job = {
-      id: 'ambush', uid: 'ambush', cat: 'gewalt', name: `Überfall: ${r.name}`, desc: '',
-      steps: [{ type: 'fight', enemies: { count: 1 + t, hp: 55 + t * 12, weapon: t >= 3 ? 'pistole' : (t >= 2 ? 'messer' : 'faust') }, rival: true, text: `Leute von ${r.name} greifen dich an!` }],
+      id: 'ambush', uid: 'ambush', cat: 'gewalt', name: t('Überfall: {gang}', { gang: r.name }), desc: '',
+      steps: [{ type: 'fight', enemies: { count: 1 + t, hp: 55 + t * 12, weapon: t >= 3 ? 'pistole' : (t >= 2 ? 'messer' : 'faust') }, rival: true, text: t('Leute von {gang} greifen dich an!', { gang: r.name }) }],
       reward: { dirty: 250 * t, respect: 12, rivalHit: 3 }
     };
     this.activeJob = { uid: 'ambush', job, rivalId, started: performance.now() };
@@ -705,24 +706,24 @@ export class GameEngine {
 
     const parts = [];
     if (dirty) parts.push(`+${fmt(dirty)}`);
-    if (clean) parts.push(`+${fmt(clean)} sauber`);
-    if (respect) parts.push(`+${respect} Respekt`);
-    if (r.heat) parts.push(`Akte ${r.heat}`);
-    if (r.kompromat) { s.kompromat += r.kompromat; parts.push('+1 Kompromat'); }
+    if (clean) parts.push(t('+{sum} sauber', { sum: fmt(clean) }));
+    if (respect) parts.push(t('+{n} Respekt', { n: respect }));
+    if (r.heat) parts.push(t('Akte {n}', { n: r.heat }));
+    if (r.kompromat) { s.kompromat += r.kompromat; parts.push(t('+1 Kompromat')); }
     if (r.attr) Object.entries(r.attr).forEach(([a, v]) => { s.player.attrs[a] = Math.min(ATTR_MAX, s.player.attrs[a] + v); parts.push(`${ATTRS.find((x) => x.id === a).name} +${v}`); });
     if (r.xp) Object.entries(r.xp).forEach(([a, v]) => this.gainAttrXp(a, v));
-    if (r.weaponDiscount) { s.player.weaponDiscount = Math.min(0.4, s.player.weaponDiscount + 0.1); parts.push('Ivo gibt dir Rabatt'); }
+    if (r.weaponDiscount) { s.player.weaponDiscount = Math.min(0.4, s.player.weaponDiscount + 0.1); parts.push(t('Ivo gibt dir Rabatt')); }
     if (r.recruits && (!r.recruits.chance || Math.random() < r.recruits.chance)) {
       for (let i = 0; i < r.recruits.count; i++) {
         const m = this._addMember(r.recruits.role, { type: job.cat === 'crew' ? 'uebernommen' : 'normal', loyal: rint(55, 75) });
-        parts.push(`${m.name} schließt sich an`);
+        parts.push(t('{name} schließt sich an', { name: m.name }));
       }
     }
     if (k) {
       if (k.owner === null || k.owner === 'player') {
         const before = k.inf;
         k.inf = clamp(k.inf + (r.inf || 0), 0, 100);
-        if (k.inf > before) parts.push(`Einfluss ${kd.name} ${Math.round(k.inf)}%`);
+        if (k.inf > before) parts.push(t('Einfluss {kiez} {n}%', { kiez: kd.name, n: Math.round(k.inf) }));
       } else {
         const rv = this.rival(k.owner);
         const hit = (r.inf || 0) * 0.6 + (r.rivalHit || 0);
@@ -732,10 +733,10 @@ export class GameEngine {
           rv.strength = Math.max(10, rv.strength - (r.rivalHit || 0) * 0.5);
           rv.relation = Math.max(-100, rv.relation - 8);
         }
-        parts.push(`Verteidigung ${kd.name} ↓ ${Math.round(k.defense)}`);
+        parts.push(t('Verteidigung {kiez} ↓ {n}', { kiez: kd.name, n: Math.round(k.defense) }));
         if (k.defense <= 2 && s.tier >= 2) {
           this._takeKiez(k, rv);
-          parts.push(`${kd.name} erobert!`);
+          parts.push(t('{kiez} erobert!', { kiez: kd.name }));
         }
       }
     }
@@ -780,7 +781,8 @@ export class GameEngine {
       if (c && reason !== 'abgebrochen') c.trust = Math.max(0, c.trust - 1);
     }
     this.state.respect = Math.max(0, this.state.respect - (reason === 'abgebrochen' ? 1 : 3));
-    const msg = `${job ? job.name : 'Auftrag'} ${reason === 'abgebrochen' ? 'abgebrochen' : `gescheitert: ${reason}`}`;
+    const jn = job ? job.name : t('Auftrag');
+    const msg = reason === 'abgebrochen' ? t('{job} abgebrochen', { job: jn }) : t('{job} gescheitert: {reason}', { job: jn, reason });
     this.log(msg);
     this._emit();
     return msg;
@@ -829,11 +831,11 @@ export class GameEngine {
     if (eq && eq.type === 'gun') {
       delete s.player.weapons[eq.id];
       s.player.equipped = 'faust';
-      lost = `, ${eq.name} eingezogen`;
+      lost = t(', {weapon} eingezogen', { weapon: eq.name });
     }
     s.player.armor = 0;
-    if (this.activeJob) this.failMission(this.activeJob.uid, 'Festnahme');
-    const msg = `FESTNAHME! ${fmt(seized)} Schwarzgeld beschlagnahmt${lost}, ${hours} h U-Haft.`;
+    if (this.activeJob) this.failMission(this.activeJob.uid, t('Festnahme'));
+    const msg = t('FESTNAHME! {sum} Schwarzgeld beschlagnahmt{lost}, {h} h U-Haft.', { sum: fmt(seized), lost, h: hours });
     this.log(msg);
     this._emit();
     return msg;
@@ -844,7 +846,7 @@ export class GameEngine {
     s.weakUntil = this.now + 36;
     s.watchUntil = this.now + 72;
     s.wanted = 0;
-    this.log(`${s.bossName} ist wieder draußen – ausgezehrt und unter Beobachtung (3 Tage).`);
+    this.log(t('{boss} ist wieder draußen – ausgezehrt und unter Beobachtung (3 Tage).', { boss: s.bossName }));
     if (this.cb.onBossReleased) this.cb.onBossReleased();
   }
 
@@ -854,8 +856,8 @@ export class GameEngine {
     s.dirtyCash -= lost;
     s.respect = Math.max(0, s.respect - 8);
     s.wanted = 0;
-    if (this.activeJob) this.failMission(this.activeJob.uid, 'Du wurdest niedergeschlagen');
-    const msg = `Im Krankenhaus aufgewacht. ${fmt(lost)} sind weg.`;
+    if (this.activeJob) this.failMission(this.activeJob.uid, t('Du wurdest niedergeschlagen'));
+    const msg = t('Im Krankenhaus aufgewacht. {sum} sind weg.', { sum: fmt(lost) });
     this.log(msg);
     this._emit();
     return msg;
@@ -923,15 +925,15 @@ export class GameEngine {
   hireMerc(roleId) {
     const s = this.state;
     const role = CREW_ROLES.find((r) => r.id === roleId);
-    if (!role || !MERC_ROLES.includes(roleId)) return { ok: false, msg: 'Nicht verfügbar.' };
-    if (s.tier < role.minTier) return { ok: false, msg: `Erst ab Stufe ${role.minTier}` };
+    if (!role || !MERC_ROLES.includes(roleId)) return { ok: false, msg: t('Nicht verfügbar.') };
+    if (s.tier < role.minTier) return { ok: false, msg: t('Erst ab Stufe {n}', { n: role.minTier }) };
     const c = this.mercCost(roleId);
-    if (s.dirtyCash < c.upfront) return { ok: false, msg: `Handgeld: ${fmt(c.upfront)}` };
+    if (s.dirtyCash < c.upfront) return { ok: false, msg: t('Handgeld: {sum}', { sum: fmt(c.upfront) }) };
     s.dirtyCash -= c.upfront;
     const m = this._addMember(roleId, { type: 'soeldner', loyal: 40, boost: 6 + s.tier * 2 });
     m.wage = c.wage;
-    m.name = `${m.name.split(' ')[0]} „Söldner“`;
-    const msg = `${m.name} (${role.name}) arbeitet für dich – solange das Geld stimmt (${fmt(c.wage)}/Tag).`;
+    m.name = t('{name} „Söldner“', { name: m.name.split(' ')[0] });
+    const msg = t('{name} ({role}) arbeitet für dich – solange das Geld stimmt ({sum}/Tag).', { name: m.name, role: role.name, sum: fmt(c.wage) });
     this.log(msg);
     this._emit();
     return { ok: true, msg };
@@ -941,11 +943,11 @@ export class GameEngine {
   blackmailRecruit(roleId) {
     const s = this.state;
     const role = CREW_ROLES.find((r) => r.id === roleId);
-    if (!role || !BLACKMAIL_ROLES.includes(roleId)) return { ok: false, msg: 'Nicht verfügbar.' };
-    if (s.kompromat < 1) return { ok: false, msg: 'Du brauchst Kompromat (Aufträge, Spionage-Aufgabe, Ereignisse).' };
+    if (!role || !BLACKMAIL_ROLES.includes(roleId)) return { ok: false, msg: t('Nicht verfügbar.') };
+    if (s.kompromat < 1) return { ok: false, msg: t('Du brauchst Kompromat (Aufträge, Spionage-Aufgabe, Ereignisse).') };
     s.kompromat -= 1;
     const m = this._addMember(roleId, { type: 'erpresst', loyal: 30, wageMult: 0.3, boost: 2 });
-    const msg = `${m.name} (${role.name}) arbeitet jetzt für dich – nicht freiwillig. Behalte ihn im Auge.`;
+    const msg = t('{name} ({role}) arbeitet jetzt für dich – nicht freiwillig. Behalte ihn im Auge.', { name: m.name, role: role.name });
     this.log(msg);
     this._emit();
     return { ok: true, msg };
@@ -962,11 +964,11 @@ export class GameEngine {
   absorbRival(rid) {
     const s = this.state;
     const r = this.rival(rid);
-    if (!r || !r.alive) return { ok: false, msg: 'Diese Gruppe gibt es nicht mehr.' };
-    if (s.tier < 3) return { ok: false, msg: 'Übernahmen erst als Straßenbande (Stufe 3).' };
-    if (!this.canAbsorb(r)) return { ok: false, msg: `Zu schwach: Stärke ${Math.round(this.myPower())}, nötig ${Math.round(r.strength * 1.6)}.` };
+    if (!r || !r.alive) return { ok: false, msg: t('Diese Gruppe gibt es nicht mehr.') };
+    if (s.tier < 3) return { ok: false, msg: t('Übernahmen erst als Straßenbande (Stufe 3).') };
+    if (!this.canAbsorb(r)) return { ok: false, msg: t('Zu schwach: Stärke {have}, nötig {need}.', { have: Math.round(this.myPower()), need: Math.round(r.strength * 1.6) }) };
     const cost = this.absorbCost(r);
-    if (s.dirtyCash < cost) return { ok: false, msg: `Abfindungen für die Anführer: ${fmt(cost)}` };
+    if (s.dirtyCash < cost) return { ok: false, msg: t('Abfindungen für die Anführer: {sum}', { sum: fmt(cost) }) };
     s.dirtyCash -= cost;
     const n = clamp(Math.round(r.strength / 12), 2, 8);
     const roles = ['schlaeger', 'dealer', 'laeufer', 'fahrer', 'vollstrecker'].filter((id) => CREW_ROLES.find((x) => x.id === id).minTier <= s.tier);
@@ -983,7 +985,7 @@ export class GameEngine {
     // Verbündete der übernommenen Gruppe sind empört
     s.rivals.forEach((x) => { if (x.alive && this.rivalRel(x.id, r.id) >= 45) x.relation -= 25; });
     this._recalcControl(s);
-    const msg = `ÜBERNAHME: ${r.name} gehört jetzt zu ${s.orgName}. ${n} Leute laufen über${taken ? `, ${taken} Kieze wechseln die Seite` : ''}.`;
+    const msg = t('ÜBERNAHME: {gang} gehört jetzt zu {org}. {n} Leute laufen über{extra}.', { gang: r.name, org: s.orgName, n, extra: taken ? t(', {n} Kieze wechseln die Seite', { n: taken }) : '' });
     this.log(msg);
     this._emit();
     return { ok: true, msg };
@@ -998,30 +1000,30 @@ export class GameEngine {
     const s = this.state;
     const m = this.member(uid);
     const def = this.taskDef(taskId);
-    if (!m || !def || m.uid === 'boss') return { ok: false, msg: 'Nicht möglich.' };
-    if (m.status === 'haft' || m.status === 'verletzt' || m.status === 'einsatz') return { ok: false, msg: `${m.name} ist nicht verfügbar.` };
-    if (s.tier < def.minTier) return { ok: false, msg: `${def.name} erst ab Stufe ${def.minTier}` };
+    if (!m || !def || m.uid === 'boss') return { ok: false, msg: t('Nicht möglich.') };
+    if (m.status === 'haft' || m.status === 'verletzt' || m.status === 'einsatz') return { ok: false, msg: t('{name} ist nicht verfügbar.', { name: m.name }) };
+    if (s.tier < def.minTier) return { ok: false, msg: t('{task} erst ab Stufe {n}', { task: def.name, n: def.minTier }) };
     const kid = def.noKiez ? null : (kiezId || m.kiezId || s.selectedKiezId);
     const k = kid ? this.kiez(kid) : null;
-    if (def.ownOnly && (!k || k.owner !== 'player')) return { ok: false, msg: `${def.name} nur in eigenen Revieren.` };
+    if (def.ownOnly && (!k || k.owner !== 'player')) return { ok: false, msg: t('{task} nur in eigenen Revieren.', { task: def.name }) };
     this.clearTask(uid, true);
     if (taskId === 'wache') return this.assignGuard(uid, kid);
     m.status = 'aufgabe';
     m.task = taskId;
     m.kiezId = kid;
     this._emit();
-    return { ok: true, msg: `${m.name}: ${def.name}${k ? ` in ${KIEZ_DEF.get(kid).name}` : ''}.` };
+    return { ok: true, msg: `${m.name}: ${def.name}${k ? t(' in {kiez}', { kiez: KIEZ_DEF.get(kid).name }) : ''}.` };
   }
 
   clearTask(uid, quiet = false) {
     const m = this.member(uid);
-    if (!m) return { ok: false, msg: 'Nicht möglich.' };
+    if (!m) return { ok: false, msg: t('Nicht möglich.') };
     if (m.status === 'wache') this._releaseGuard(m);
     if (m.status === 'wache' || m.status === 'aufgabe') m.status = 'frei';
     m.task = null;
     if (m.status === 'frei') m.kiezId = null;
     if (!quiet) this._emit();
-    return { ok: true, msg: `${m.name} ist wieder frei.` };
+    return { ok: true, msg: t('{name} ist wieder frei.', { name: m.name }) };
   }
 
   // Erwartetes Einkommen einer Aufgabe pro Stunde
@@ -1067,7 +1069,7 @@ export class GameEngine {
         if (r) r.relation = Math.max(-100, r.relation - 0.15);
         if (Math.random() < 0.012) {
           this.injureMember(m.uid, 24);
-          this.log(`${m.name} wurde in ${kd.name} von Leuten von ${r ? r.name : 'Rivalen'} zusammengeschlagen.`);
+          this.log(t('{name} wurde in {kiez} von Leuten von {gang} zusammengeschlagen.', { name: m.name, kiez: kd.name, gang: r ? r.name : t('Rivalen') }));
           return;
         }
       }
@@ -1075,23 +1077,23 @@ export class GameEngine {
       const risk = def.risk * 0.35 * pol * pl.raidMult * Math.max(0.3, 1 - m.geschick / 60);
       if (Math.random() < risk) {
         this._takeOut(m, 'haft', 48 * (1 + this.mods().jailMult));
-        this.log(`${m.name} wurde bei „${def.name}“ festgenommen.`);
-        if (this.cb.onToast) this.cb.onToast(`${m.name} festgenommen!`, 'error');
+        this.log(t('{name} wurde bei „{task}“ festgenommen.', { name: m.name, task: def.name }));
+        if (this.cb.onToast) this.cb.onToast(t('{name} festgenommen!', { name: m.name }), 'error');
         return;
       }
       if (def.injury && Math.random() < def.injury) {
         this.injureMember(m.uid, 24);
-        this.log(`${m.name} wurde bei „${def.name}“ verletzt.`);
+        this.log(t('{name} wurde bei „{task}“ verletzt.', { name: m.name, task: def.name }));
         return;
       }
       if (m.task === 'anwerben' && Math.random() < 0.03 && s.recruits.length < 8) {
         const roles = CREW_ROLES.filter((r) => r.minTier <= Math.max(2, s.tier));
         s.recruits.push(this.makeRecruit(pick(roles).id));
-        this.log(`${m.name} hat jemanden gefunden, der mitmachen will.`);
+        this.log(t('{name} hat jemanden gefunden, der mitmachen will.', { name: m.name }));
       }
       if (m.task === 'spionage' && Math.random() < 0.012) {
         s.kompromat += 1;
-        this.log(`${m.name} hat Kompromat beschafft.`);
+        this.log(t('{name} hat Kompromat beschafft.', { name: m.name }));
       }
     });
     s.dirtyCash += income;
@@ -1101,22 +1103,22 @@ export class GameEngine {
   refreshRecruits(free = false) {
     const s = this.state;
     if (!free) {
-      if (s.dirtyCash < 300) return { ok: false, msg: 'Du brauchst 300 € für die Runde im Kiez.' };
+      if (s.dirtyCash < 300) return { ok: false, msg: t('Du brauchst {sum} für die Runde im Kiez.', { sum: fmt(300) }) };
       s.dirtyCash -= 300;
     }
     const roles = CREW_ROLES.filter((r) => r.minTier <= Math.max(2, s.tier));
     s.recruits = Array.from({ length: 4 }, () => this.makeRecruit(pick(roles).id));
     s.recruitRefreshAt = this.now + 24;
     this._emit();
-    return { ok: true, msg: 'Neue Leute haben sich gemeldet.' };
+    return { ok: true, msg: t('Neue Leute haben sich gemeldet.') };
   }
 
   hireRecruit(uid) {
     const s = this.state;
     const r = s.recruits.find((x) => x.uid === uid);
-    if (!r) return { ok: false, msg: 'Nicht mehr verfügbar.' };
+    if (!r) return { ok: false, msg: t('Nicht mehr verfügbar.') };
     const cost = this.recruitCost(r);
-    if (s.dirtyCash < cost) return { ok: false, msg: `Du brauchst ${fmt(cost)} Schwarzgeld.` };
+    if (s.dirtyCash < cost) return { ok: false, msg: t('Du brauchst {sum} Schwarzgeld.', { sum: fmt(cost) }) };
     s.dirtyCash -= cost;
     s.recruits = s.recruits.filter((x) => x.uid !== uid);
     const m = { ...r };
@@ -1125,7 +1127,7 @@ export class GameEngine {
     s.crew.push(m);
     s.respect += 4;
     const role = CREW_ROLES.find((x) => x.id === m.role);
-    const msg = `${m.name} (${role.name}) gehört jetzt zu ${s.orgName}.`;
+    const msg = t('{name} ({role}) gehört jetzt zu {org}.', { name: m.name, role: role.name, org: s.orgName });
     this.log(msg);
     this._emit();
     return { ok: true, msg };
@@ -1141,12 +1143,12 @@ export class GameEngine {
 
   fireMember(uid) {
     const m = this.member(uid);
-    if (!m || m.uid === 'boss') return { ok: false, msg: 'Nicht möglich.' };
-    if (m.status === 'einsatz') return { ok: false, msg: 'Ist gerade im Einsatz.' };
+    if (!m || m.uid === 'boss') return { ok: false, msg: t('Nicht möglich.') };
+    if (m.status === 'einsatz') return { ok: false, msg: t('Ist gerade im Einsatz.') };
     this.removeMember(uid);
-    if (m.type === 'erpresst') { this.addHeat(10); this.log(`${m.name} geht direkt zur Polizei.`); }
+    if (m.type === 'erpresst') { this.addHeat(10); this.log(t('{name} geht direkt zur Polizei.', { name: m.name })); }
     if (m.loyal < 40) this.addHeat(6);
-    const msg = `${m.name} wurde rausgeworfen.`;
+    const msg = t('{name} wurde rausgeworfen.', { name: m.name });
     this.log(msg);
     this._emit();
     return { ok: true, msg };
@@ -1154,14 +1156,14 @@ export class GameEngine {
 
   payBail(uid) {
     const m = this.member(uid);
-    if (!m || m.status !== 'haft') return { ok: false, msg: 'Niemand in Haft.' };
+    if (!m || m.status !== 'haft') return { ok: false, msg: t('Niemand in Haft.') };
     const cost = this.bailCost();
-    if (this.state.cleanCash + this.state.dirtyCash < cost) return { ok: false, msg: `Kaution: ${fmt(cost)}` };
+    if (this.state.cleanCash + this.state.dirtyCash < cost) return { ok: false, msg: t('Kaution: {sum}', { sum: fmt(cost) }) };
     this._pay(cost, true);
     m.status = 'frei';
     m.until = 0;
     m.loyal = Math.min(100, m.loyal + 10);
-    const msg = `${m.name} ist gegen Kaution draußen.`;
+    const msg = t('{name} ist gegen Kaution draußen.', { name: m.name });
     this.log(msg);
     this._emit();
     return { ok: true, msg };
@@ -1174,25 +1176,25 @@ export class GameEngine {
   assignGuard(uid, kiezId) {
     const m = this.member(uid);
     const k = this.kiez(kiezId);
-    if (!m || !k || m.uid === 'boss') return { ok: false, msg: 'Nicht möglich.' };
-    if (k.owner !== 'player') return { ok: false, msg: 'Nur in eigenen Kiezen.' };
-    if (m.status !== 'frei') return { ok: false, msg: `${m.name} ist nicht verfügbar.` };
+    if (!m || !k || m.uid === 'boss') return { ok: false, msg: t('Nicht möglich.') };
+    if (k.owner !== 'player') return { ok: false, msg: t('Nur in eigenen Kiezen.') };
+    if (m.status !== 'frei') return { ok: false, msg: t('{name} ist nicht verfügbar.', { name: m.name }) };
     m.status = 'wache';
     m.task = 'wache';
     m.kiezId = kiezId;
     k.guards.push(uid);
     this._emit();
-    return { ok: true, msg: `${m.name} sichert jetzt ${KIEZ_DEF.get(kiezId).name}.` };
+    return { ok: true, msg: t('{name} sichert jetzt {kiez}.', { name: m.name, kiez: KIEZ_DEF.get(kiezId).name }) };
   }
 
   unassignGuard(uid) {
     const m = this.member(uid);
-    if (!m || m.status !== 'wache') return { ok: false, msg: 'Nicht möglich.' };
+    if (!m || m.status !== 'wache') return { ok: false, msg: t('Nicht möglich.') };
     this._releaseGuard(m);
     m.status = 'frei';
     m.task = null;
     this._emit();
-    return { ok: true, msg: `${m.name} ist abgezogen.` };
+    return { ok: true, msg: t('{name} ist abgezogen.', { name: m.name }) };
   }
 
   _releaseGuard(m) {
@@ -1211,7 +1213,7 @@ export class GameEngine {
       m.kampf += 2;
       m.geschick += 2;
       m.wage = Math.round(m.wage * 1.08);
-      this.log(`${m.name} ist jetzt Level ${m.lvl}.`);
+      this.log(t('{name} ist jetzt Level {n}.', { name: m.name, n: m.lvl }));
     }
   }
 
@@ -1249,16 +1251,16 @@ export class GameEngine {
   startOp(opId, kiezId) {
     const s = this.state;
     const op = CREW_OPS.find((o) => o.id === opId);
-    if (!op) return { ok: false, msg: 'Unbekannter Auftrag' };
-    if (s.tier < op.minTier) return { ok: false, msg: `Erst ab Stufe ${op.minTier}` };
+    if (!op) return { ok: false, msg: t('Unbekannter Auftrag') };
+    if (s.tier < op.minTier) return { ok: false, msg: t('Erst ab Stufe {n}', { n: op.minTier }) };
     const k = this.kiez(kiezId);
-    if (op.targetRival && (!k || !k.owner || k.owner === 'player')) return { ok: false, msg: 'Wähle einen Kiez, der einem Rivalen gehört.' };
+    if (op.targetRival && (!k || !k.owner || k.owner === 'player')) return { ok: false, msg: t('Wähle einen Kiez, der einem Rivalen gehört.') };
     const uids = this.autoTeam(opId);
-    if (uids.length < op.members) return { ok: false, msg: `Du brauchst ${op.members} freie Leute.` };
+    if (uids.length < op.members) return { ok: false, msg: t('Du brauchst {n} freie Leute.', { n: op.members }) };
     const chance = this.opChance(opId, uids);
     uids.forEach((u) => { const m = this.member(u); m.status = 'einsatz'; });
     s.ops.push({ uid: `op_${Date.now()}`, opId, kiezId, members: uids, endsAt: this.now + op.hours, chance });
-    const msg = `${op.name} gestartet (${Math.round(chance * 100)} % Erfolgschance, ${op.hours} h).`;
+    const msg = t('{op} gestartet ({n} % Erfolgschance, {h} h).', { op: op.name, n: Math.round(chance * 100), h: op.hours });
     this.log(msg);
     this._emit();
     return { ok: true, msg };
@@ -1295,10 +1297,10 @@ export class GameEngine {
       members.forEach((m) => this._gainXp(m, 20 + op.hours));
       const parts = [];
       if (dirty) parts.push(`+${fmt(dirty)}`);
-      if (op.reward.kompromat) parts.push('+1 Kompromat');
-      if (op.reward.inf) parts.push(`Einfluss in ${kd.name}`);
-      this.log(`✔ ${op.name} erfolgreich: ${parts.join(', ')} (+${op.reward.respect} Respekt)`);
-      if (this.cb.onToast) this.cb.onToast(`${op.name} erfolgreich!`, 'success');
+      if (op.reward.kompromat) parts.push(t('+1 Kompromat'));
+      if (op.reward.inf) parts.push(t('Einfluss in {kiez}', { kiez: kd.name }));
+      this.log(t('✔ {op} erfolgreich: {parts} (+{n} Respekt)', { op: op.name, parts: parts.join(', '), n: op.reward.respect }));
+      if (this.cb.onToast) this.cb.onToast(t('{op} erfolgreich!', { op: op.name }), 'success');
     } else {
       this.addHeat(op.heat * pol * 1.5);
       const hurt = [];
@@ -1306,17 +1308,17 @@ export class GameEngine {
         const r = Math.random();
         if (r < op.risk * 1.6) {
           this._takeOut(m, 'haft', 48 * (1 + this.mods().jailMult));
-          hurt.push(`${m.name} verhaftet`);
+          hurt.push(t('{name} verhaftet', { name: m.name }));
         } else if (r < op.risk * 3) {
           m.status = 'verletzt';
           m.until = this.now + 24;
-          hurt.push(`${m.name} verletzt`);
+          hurt.push(t('{name} verletzt', { name: m.name }));
         } else {
           this._gainXp(m, 8);
         }
       });
-      this.log(`✘ ${op.name} gescheitert${hurt.length ? `: ${hurt.join(', ')}` : '.'}`);
-      if (this.cb.onToast) this.cb.onToast(`${op.name} gescheitert!`, 'error');
+      this.log(`✘ ${t('{op} gescheitert', { op: op.name })}${hurt.length ? `: ${hurt.join(', ')}` : '.'}`);
+      if (this.cb.onToast) this.cb.onToast(t('{op} gescheitert!', { op: op.name }), 'error');
     }
     this._recalcControl(s);
   }
@@ -1331,16 +1333,16 @@ export class GameEngine {
   claimKiez(kiezId) {
     const s = this.state;
     const k = this.kiez(kiezId);
-    if (!k) return { ok: false, msg: 'Unbekannter Kiez' };
-    if (s.tier < 2) return { ok: false, msg: 'Allein kannst du kein Revier halten – gründe erst eine Clique.' };
-    if (k.owner) return { ok: false, msg: 'Dieser Kiez gehört schon jemandem.' };
-    if (k.inf < 100) return { ok: false, msg: `Dein Einfluss reicht noch nicht (${Math.round(k.inf)} / 100 %).` };
+    if (!k) return { ok: false, msg: t('Unbekannter Kiez') };
+    if (s.tier < 2) return { ok: false, msg: t('Allein kannst du kein Revier halten – gründe erst eine Clique.') };
+    if (k.owner) return { ok: false, msg: t('Dieser Kiez gehört schon jemandem.') };
+    if (k.inf < 100) return { ok: false, msg: t('Dein Einfluss reicht noch nicht ({n} / 100 %).', { n: Math.round(k.inf) }) };
     const cost = this.claimCost(k);
-    if (s.dirtyCash < cost) return { ok: false, msg: `Du brauchst ${fmt(cost)} für Leute und Absprachen.` };
+    if (s.dirtyCash < cost) return { ok: false, msg: t('Du brauchst {sum} für Leute und Absprachen.', { sum: fmt(cost) }) };
     s.dirtyCash -= cost;
     this._takeKiez(k, null);
     this._emit();
-    return { ok: true, msg: `${KIEZ_DEF.get(kiezId).name} gehört jetzt dir!` };
+    return { ok: true, msg: t('{kiez} gehört jetzt dir!', { kiez: KIEZ_DEF.get(kiezId).name }) };
   }
 
   _takeKiez(k, fromRival) {
@@ -1356,7 +1358,7 @@ export class GameEngine {
       fromRival.war = true;
       fromRival.strength = Math.max(10, fromRival.strength - 6);
     }
-    this.log(`REVIER ÜBERNOMMEN: ${KIEZ_DEF.get(k.id).name}${fromRival ? ` (vorher ${fromRival.name})` : ''}.`);
+    this.log(t('REVIER ÜBERNOMMEN: {kiez}{prev}.', { kiez: KIEZ_DEF.get(k.id).name, prev: fromRival ? t(' (vorher {gang})', { gang: fromRival.name }) : '' }));
     this._recalcControl(this.state);
     this._checkRivalCollapse();
   }
@@ -1376,12 +1378,12 @@ export class GameEngine {
   attackKiez(kiezId) {
     const s = this.state;
     const k = this.kiez(kiezId);
-    if (!k || !k.owner || k.owner === 'player') return { ok: false, msg: 'Kein feindlicher Kiez.' };
-    if (s.tier < 2) return { ok: false, msg: 'Allein greifst du kein Revier an – gründe erst eine Clique.' };
+    if (!k || !k.owner || k.owner === 'player') return { ok: false, msg: t('Kein feindlicher Kiez.') };
+    if (s.tier < 2) return { ok: false, msg: t('Allein greifst du kein Revier an – gründe erst eine Clique.') };
     const r = this.rival(k.owner);
-    if (r && r.relation >= 25 && !r.war) return { ok: false, msg: `Du hast einen Waffenstillstand mit ${r.name}.` };
+    if (r && r.relation >= 25 && !r.war) return { ok: false, msg: t('Du hast einen Waffenstillstand mit {gang}.', { gang: r.name }) };
     const pv = this.attackPreview(kiezId);
-    if (pv.team.length < this.minAttackTeam()) return { ok: false, msg: `Du brauchst mindestens ${this.minAttackTeam()} freie Leute.` };
+    if (pv.team.length < this.minAttackTeam()) return { ok: false, msg: t('Du brauchst mindestens {n} freie Leute.', { n: this.minAttackTeam() }) };
     const win = Math.random() < pv.chance;
     const kd = KIEZ_DEF.get(kiezId);
     const dist = s.districts.find((d) => d.id === kd.districtId);
@@ -1396,17 +1398,17 @@ export class GameEngine {
       this._takeKiez(k, r);
       s.dirtyCash += 1500 * kd.wealth;
       this._emit();
-      return { ok: true, msg: `Sieg! ${kd.name} gehört jetzt dir.`, victory: true };
+      return { ok: true, msg: t('Sieg! {kiez} gehört jetzt dir.', { kiez: kd.name }), victory: true };
     }
     const hurt = [];
     members.forEach((m) => {
       const x = Math.random();
-      if (x < 0.15) { this._takeOut(m, 'haft', 48); hurt.push(`${m.name} verhaftet`); } else if (x < 0.5) { this._takeOut(m, 'verletzt', 24); hurt.push(`${m.name} verletzt`); }
+      if (x < 0.15) { this._takeOut(m, 'haft', 48); hurt.push(t('{name} verhaftet', { name: m.name })); } else if (x < 0.5) { this._takeOut(m, 'verletzt', 24); hurt.push(t('{name} verletzt', { name: m.name })); }
     });
     k.defense = Math.max(0, k.defense - pv.power * 0.25);
     s.respect = Math.max(0, s.respect - 15);
     if (r) { r.relation -= 20; r.war = true; }
-    const msg = `Niederlage in ${kd.name}. ${hurt.join(', ')}`;
+    const msg = t('Niederlage in {kiez}. {hurt}', { kiez: kd.name, hurt: hurt.join(', ') });
     this.log(msg);
     this._emit();
     return { ok: false, msg };
@@ -1416,19 +1418,19 @@ export class GameEngine {
     const s = this.state;
     const k = this.kiez(kiezId);
     const r = RACKETS.find((x) => x.id === racketId);
-    if (!k || !r) return { ok: false, msg: 'Nicht möglich.' };
-    if (k.owner !== 'player') return { ok: false, msg: 'Nur in eigenen Kiezen.' };
-    if (s.tier < r.minTier) return { ok: false, msg: `Erst ab Stufe ${r.minTier}` };
+    if (!k || !r) return { ok: false, msg: t('Nicht möglich.') };
+    if (k.owner !== 'player') return { ok: false, msg: t('Nur in eigenen Kiezen.') };
+    if (s.tier < r.minTier) return { ok: false, msg: t('Erst ab Stufe {n}', { n: r.minTier }) };
     if (r.needsOfficial && !s.officials[r.needsOfficial]) {
-      return { ok: false, msg: `Braucht ${OFFICIALS.find((o) => o.id === r.needsOfficial).name} auf der Gehaltsliste.` };
+      return { ok: false, msg: t('Braucht {official} auf der Gehaltsliste.', { official: OFFICIALS.find((o) => o.id === r.needsOfficial).name }) };
     }
-    if (k.rackets.includes(racketId)) return { ok: false, msg: 'Läuft hier schon.' };
+    if (k.rackets.includes(racketId)) return { ok: false, msg: t('Läuft hier schon.') };
     const slots = RACKET_SLOTS[KIEZ_DEF.get(kiezId).wealth];
-    if (k.rackets.length >= slots) return { ok: false, msg: `Kein Platz mehr (${slots} Rackets in diesem Kiez).` };
-    if (s.dirtyCash < r.cost) return { ok: false, msg: `Du brauchst ${fmt(r.cost)}.` };
+    if (k.rackets.length >= slots) return { ok: false, msg: t('Kein Platz mehr ({n} Rackets in diesem Kiez).', { n: slots }) };
+    if (s.dirtyCash < r.cost) return { ok: false, msg: t('Du brauchst {sum}.', { sum: fmt(r.cost) }) };
     s.dirtyCash -= r.cost;
     k.rackets.push(racketId);
-    const msg = `${r.name} in ${KIEZ_DEF.get(kiezId).name} aufgezogen.`;
+    const msg = t('{racket} in {kiez} aufgezogen.', { racket: r.name, kiez: KIEZ_DEF.get(kiezId).name });
     this.log(msg);
     this._emit();
     return { ok: true, msg };
@@ -1457,13 +1459,13 @@ export class GameEngine {
     const s = this.state;
     const def = FRONTS.find((f) => f.id === frontId);
     const k = this.kiez(kiezId);
-    if (!def || !k) return { ok: false, msg: 'Nicht möglich.' };
-    if (s.tier < def.minTier) return { ok: false, msg: `Erst ab Stufe ${def.minTier}` };
-    if (k.owner && k.owner !== 'player') return { ok: false, msg: 'Der Kiez gehört einem Rivalen – keine Chance.' };
-    if (k.owner !== 'player' && k.inf < 40) return { ok: false, msg: 'Du brauchst mindestens 40 % Einfluss oder das Revier.' };
+    if (!def || !k) return { ok: false, msg: t('Nicht möglich.') };
+    if (s.tier < def.minTier) return { ok: false, msg: t('Erst ab Stufe {n}', { n: def.minTier }) };
+    if (k.owner && k.owner !== 'player') return { ok: false, msg: t('Der Kiez gehört einem Rivalen – keine Chance.') };
+    if (k.owner !== 'player' && k.inf < 40) return { ok: false, msg: t('Du brauchst mindestens 40 % Einfluss oder das Revier.') };
     const cost = this.frontCost(def);
-    if (s.dirtyCash < cost.dirty) return { ok: false, msg: `Du brauchst ${fmt(cost.dirty)} Schwarzgeld.` };
-    if (s.cleanCash < cost.clean) return { ok: false, msg: `Du brauchst ${fmt(cost.clean)} sauberes Geld.` };
+    if (s.dirtyCash < cost.dirty) return { ok: false, msg: t('Du brauchst {sum} Schwarzgeld.', { sum: fmt(cost.dirty) }) };
+    if (s.cleanCash < cost.clean) return { ok: false, msg: t('Du brauchst {sum} sauberes Geld.', { sum: fmt(cost.clean) }) };
     s.dirtyCash -= cost.dirty;
     s.cleanCash -= cost.clean;
     const kd = KIEZ_DEF.get(kiezId);
@@ -1482,7 +1484,7 @@ export class GameEngine {
     s.fronts.push(biz);
     s.respect += 5 * def.minTier;
     k.inf = clamp(k.inf + 10, 0, 100);
-    const msg = `${def.name} in ${kd.name} eröffnet.`;
+    const msg = t('{front} in {kiez} eröffnet.', { front: def.name, kiez: kd.name });
     this.log(msg);
     this._emit();
     return { ok: true, msg, business: biz };
@@ -1508,14 +1510,14 @@ export class GameEngine {
   approachOfficial(id, useKompromat = false) {
     const s = this.state;
     const def = OFFICIALS.find((o) => o.id === id);
-    if (!def) return { ok: false, msg: 'Unbekannt' };
-    if (s.officials[id]) return { ok: false, msg: 'Steht schon auf deiner Liste.' };
-    if (s.tier < def.minTier) return { ok: false, msg: `Erst ab Stufe ${def.minTier}` };
-    if (s.respect < def.minRespect) return { ok: false, msg: `Du brauchst ${def.minRespect} Respekt, damit man dich ernst nimmt.` };
-    if ((s.officialCooldown[id] || 0) > this.now) return { ok: false, msg: 'Nach dem letzten Versuch ist er/sie noch misstrauisch.' };
-    if (useKompromat && s.kompromat < 1) return { ok: false, msg: 'Kein Kompromat vorhanden.' };
+    if (!def) return { ok: false, msg: t('Unbekannt') };
+    if (s.officials[id]) return { ok: false, msg: t('Steht schon auf deiner Liste.') };
+    if (s.tier < def.minTier) return { ok: false, msg: t('Erst ab Stufe {n}', { n: def.minTier }) };
+    if (s.respect < def.minRespect) return { ok: false, msg: t('Du brauchst {n} Respekt, damit man dich ernst nimmt.', { n: def.minRespect }) };
+    if ((s.officialCooldown[id] || 0) > this.now) return { ok: false, msg: t('Nach dem letzten Versuch ist er/sie noch misstrauisch.') };
+    if (useKompromat && s.kompromat < 1) return { ok: false, msg: t('Kein Kompromat vorhanden.') };
     const cost = this.officialCost(def, useKompromat);
-    if (s.dirtyCash < cost) return { ok: false, msg: `Du brauchst ${fmt(cost)} in bar.` };
+    if (s.dirtyCash < cost) return { ok: false, msg: t('Du brauchst {sum} in bar.', { sum: fmt(cost) }) };
     const chance = this.officialChance(id, useKompromat);
     if (useKompromat) s.kompromat -= 1;
     if (Math.random() < chance) {
@@ -1523,7 +1525,7 @@ export class GameEngine {
       s.officials[id] = { loyal: useKompromat ? 55 : 75, wageMult: useKompromat ? 0.6 : 1, since: this.now };
       s.respect += 10 * def.minTier;
       this.gainAttrXp('charisma', 15 + def.minTier * 5);
-      const msg = `${def.person} (${def.name}) steht jetzt auf deiner Gehaltsliste.`;
+      const msg = t('{person} ({office}) steht jetzt auf deiner Gehaltsliste.', { person: def.person, office: def.name });
       this.log(msg);
       this._emit();
       return { ok: true, msg };
@@ -1531,7 +1533,7 @@ export class GameEngine {
     s.dirtyCash -= Math.round(cost * 0.3);
     this.addHeat(10 + def.minTier * 3);
     s.officialCooldown[id] = this.now + 48;
-    const msg = `${def.person} lehnt ab und meldet den Vorfall. Akte steigt.`;
+    const msg = t('{person} lehnt ab und meldet den Vorfall. Akte steigt.', { person: def.person });
     this.log(msg);
     this._emit();
     return { ok: false, msg };
@@ -1539,10 +1541,10 @@ export class GameEngine {
 
   dropOfficial(id) {
     const def = OFFICIALS.find((o) => o.id === id);
-    if (!this.state.officials[id]) return { ok: false, msg: 'Nicht auf der Liste.' };
+    if (!this.state.officials[id]) return { ok: false, msg: t('Nicht auf der Liste.') };
     delete this.state.officials[id];
     this.addHeat(4);
-    const msg = `Zahlungen an ${def.person} eingestellt.`;
+    const msg = t('Zahlungen an {person} eingestellt.', { person: def.person });
     this.log(msg);
     this._emit();
     return { ok: true, msg };
@@ -1566,14 +1568,14 @@ export class GameEngine {
   rivalAction(rid, mode) {
     const s = this.state;
     const r = this.rival(rid);
-    if (!r || !r.alive) return { ok: false, msg: 'Diese Gruppe gibt es nicht mehr.' };
+    if (!r || !r.alive) return { ok: false, msg: t('Diese Gruppe gibt es nicht mehr.') };
     if (mode === 'truce') {
       const cost = this.truceCost(r);
-      if (s.dirtyCash < cost) return { ok: false, msg: `Der Friedensrichter verlangt ${fmt(cost)}.` };
+      if (s.dirtyCash < cost) return { ok: false, msg: t('Der Friedensrichter verlangt {sum}.', { sum: fmt(cost) }) };
       s.dirtyCash -= cost;
       r.relation = Math.max(r.relation, 30);
       r.war = false;
-      const msg = `Waffenstillstand mit ${r.name} über einen Friedensrichter.`;
+      const msg = t('Waffenstillstand mit {gang} über einen Friedensrichter.', { gang: r.name });
       this.log(msg);
       this._emit();
       return { ok: true, msg };
@@ -1585,21 +1587,21 @@ export class GameEngine {
       s.rivals.forEach((x) => { if (x.alive && x.id !== r.id && this.rivalRel(x.id, r.id) >= 45) { x.relation -= 30; if (x.relation <= -50) x.war = true; } });
       r.relation = Math.min(r.relation, -60);
       s.respect += 20;
-      const msg = `Krieg gegen ${r.name}!`;
+      const msg = t('Krieg gegen {gang}!', { gang: r.name });
       this.log(msg);
       this._emit();
       return { ok: true, msg };
     }
     if (mode === 'alliance') {
-      if (r.war) return { ok: false, msg: 'Erst Waffenstillstand schließen.' };
-      if (r.relation < 40) return { ok: false, msg: `Beziehung zu schlecht (${Math.round(r.relation)}, nötig 40).` };
+      if (r.war) return { ok: false, msg: t('Erst Waffenstillstand schließen.') };
+      if (r.relation < 40) return { ok: false, msg: t('Beziehung zu schlecht ({n}, nötig 40).', { n: Math.round(r.relation) }) };
       const cost = Math.round(this.truceCost(r) * 1.5);
-      if (s.dirtyCash < cost) return { ok: false, msg: `Gastgeschenke und Hochzeitsgeld: ${fmt(cost)}` };
+      if (s.dirtyCash < cost) return { ok: false, msg: t('Gastgeschenke und Hochzeitsgeld: {sum}', { sum: fmt(cost) }) };
       s.dirtyCash -= cost;
       r.allied = true;
       r.relation = Math.max(r.relation, 65);
       s.respect += 25;
-      const msg = `Bündnis mit ${r.name} geschlossen. Ihre Feinde sind jetzt auch deine.`;
+      const msg = t('Bündnis mit {gang} geschlossen. Ihre Feinde sind jetzt auch deine.', { gang: r.name });
       s.rivals.forEach((x) => { if (x.alive && x.id !== r.id && this.rivalRel(x.id, r.id) <= -50) x.relation -= 20; });
       this.log(msg);
       this._emit();
@@ -1608,26 +1610,26 @@ export class GameEngine {
     if (mode === 'breakAlliance') {
       r.allied = false;
       r.relation -= 40;
-      const msg = `Bündnis mit ${r.name} aufgekündigt.`;
+      const msg = t('Bündnis mit {gang} aufgekündigt.', { gang: r.name });
       this.log(msg);
       this._emit();
       return { ok: true, msg };
     }
     if (mode === 'tribute') {
-      if (r.tributeAt > this.now) return { ok: false, msg: 'Erst vor kurzem kassiert.' };
+      if (r.tributeAt > this.now) return { ok: false, msg: t('Erst vor kurzem kassiert.') };
       const myPower = this.crewPower(this.state.crew.map((m) => m.uid)) + this.ownedKieze().length * 8;
-      if (myPower < r.strength * 1.3) return { ok: false, msg: `Zu schwach: ${Math.round(myPower)} vs. ${Math.round(r.strength * 1.3)} nötig.` };
+      if (myPower < r.strength * 1.3) return { ok: false, msg: t('Zu schwach: {have} vs. {need} nötig.', { have: Math.round(myPower), need: Math.round(r.strength * 1.3) }) };
       const sum = Math.round(r.strength * 120 * s.tier);
       s.dirtyCash += sum;
       r.relation -= 15;
       r.tributeAt = this.now + 72;
       s.respect += 25;
-      const msg = `${r.name} zahlt dir ${fmt(sum)} Tribut.`;
+      const msg = t('{gang} zahlt dir {sum} Tribut.', { gang: r.name, sum: fmt(sum) });
       this.log(msg);
       this._emit();
       return { ok: true, msg };
     }
-    return { ok: false, msg: 'Unbekannt' };
+    return { ok: false, msg: t('Unbekannt') };
   }
 
   _checkRivalCollapse() {
@@ -1640,7 +1642,7 @@ export class GameEngine {
         this.state.respect += 100;
         const n = 2;
         for (let i = 0; i < n; i++) this._addMember(pick(['schlaeger', 'dealer', 'laeufer']), { type: 'uebernommen', loyal: rint(35, 55) });
-        this.log(`${r.name} ist zerschlagen. ${n} ihrer Leute laufen zu dir über, der Rest verschwindet aus Berlin.`);
+        this.log(t('{gang} ist zerschlagen. {n} ihrer Leute laufen zu dir über, der Rest verschwindet aus Berlin.', { gang: r.name, n }));
       }
     });
   }
@@ -1659,7 +1661,7 @@ export class GameEngine {
       if (daily && !r.war && !r.allied && r.relation > -10) r.relation -= 1;
       if (daily && r.allied) {
         s.respect += 1;
-        if (r.relation < 20) { r.allied = false; this.log(`Das Bündnis mit ${r.name} ist zerbrochen.`); }
+        if (r.relation < 20) { r.allied = false; this.log(t('Das Bündnis mit {gang} ist zerbrochen.', { gang: r.name })); }
       }
 
       // Angriff auf ein Revier des Spielers
@@ -1681,13 +1683,13 @@ export class GameEngine {
             target.inf = 30;
             target.defense = Math.round(r.strength * 0.3);
             r.relation -= 10;
-            this.log(`ANGRIFF! ${r.name} hat ${kd.name} übernommen.`);
-            if (this.cb.onToast) this.cb.onToast(`${r.name} hat ${kd.name} erobert!`, 'error');
+            this.log(t('ANGRIFF! {gang} hat {kiez} übernommen.', { gang: r.name, kiez: kd.name }));
+            if (this.cb.onToast) this.cb.onToast(t('{gang} hat {kiez} erobert!', { gang: r.name, kiez: kd.name }), 'error');
           } else {
             target.guards.forEach((uid) => { const g = this.member(uid); if (g) this._gainXp(g, 15); });
             r.strength = Math.max(10, r.strength - 3);
             s.respect += 12;
-            this.log(`${r.name} greift ${kd.name} an – deine Leute halten stand.`);
+            this.log(t('{gang} greift {kiez} an – deine Leute halten stand.', { gang: r.name, kiez: kd.name }));
           }
         }
       }
@@ -1704,7 +1706,7 @@ export class GameEngine {
             k.owner = r.id;
             k.defense = Math.round(r.strength * 0.35 + 8 * KIEZ_DEF.get(k.id).wealth);
             k.inf = Math.min(k.inf, 40);
-            this.log(`${r.name} breitet sich nach ${KIEZ_DEF.get(k.id).name} aus.`);
+            this.log(t('{gang} breitet sich nach {kiez} aus.', { gang: r.name, kiez: KIEZ_DEF.get(k.id).name }));
           }
         }
       }
@@ -1753,10 +1755,10 @@ export class GameEngine {
         if (a.war && b.war) v += 2;
         this._setRivalRel(a.id, b.id, v);
         const after = this.rivalRel(a.id, b.id);
-        if (before > -50 && after <= -50) this.log(`KRIEG in der Unterwelt: ${a.name} gegen ${b.name}.`);
-        if (before <= -50 && after > -50) this.log(`${a.name} und ${b.name} beenden ihren Krieg.`);
-        if (before < 45 && after >= 45) this.log(`BÜNDNIS: ${a.name} und ${b.name} arbeiten jetzt zusammen.`);
-        if (before >= 45 && after < 45) this.log(`Das Bündnis zwischen ${a.name} und ${b.name} ist zerbrochen.`);
+        if (before > -50 && after <= -50) this.log(t('KRIEG in der Unterwelt: {a} gegen {b}.', { a: a.name, b: b.name }));
+        if (before <= -50 && after > -50) this.log(t('{a} und {b} beenden ihren Krieg.', { a: a.name, b: b.name }));
+        if (before < 45 && after >= 45) this.log(t('BÜNDNIS: {a} und {b} arbeiten jetzt zusammen.', { a: a.name, b: b.name }));
+        if (before >= 45 && after < 45) this.log(t('Das Bündnis zwischen {a} und {b} ist zerbrochen.', { a: a.name, b: b.name }));
       }));
       // Verbündete deiner Feinde mögen dich nicht – deine Verbündeten helfen dir
       alive.forEach((r) => {
@@ -1770,7 +1772,7 @@ export class GameEngine {
               enemy.strength = Math.max(10, enemy.strength - 3);
               const ek = s.kieze.filter((k) => k.owner === enemy.id);
               if (ek.length) { const k = pick(ek); k.defense = Math.max(0, k.defense - 10); }
-              this.log(`Deine Verbündeten von ${r.name} schlagen gegen ${enemy.name} los.`);
+              this.log(t('Deine Verbündeten von {gang} schlagen gegen {enemy} los.', { gang: r.name, enemy: enemy.name }));
             }
           });
         }
@@ -1796,12 +1798,12 @@ export class GameEngine {
         k.rackets = [];
         atk.strength = Math.max(10, atk.strength - 2);
         def.strength = Math.max(10, def.strength - 5);
-        this.log(`${atk.name} entreißt ${def.name} den Kiez ${kd.name}.`);
+        this.log(t('{a} entreißt {b} den Kiez {kiez}.', { a: atk.name, b: def.name, kiez: kd.name }));
       } else {
         atk.strength = Math.max(10, atk.strength - 3);
         def.strength = Math.max(10, def.strength - 1);
         this._setRivalRel(atk.id, def.id, this.rivalRel(atk.id, def.id) - 3);
-        this.log(`${atk.name} greift ${def.name} in ${kd.name} an – ohne Erfolg.`);
+        this.log(t('{a} greift {b} in {kiez} an – ohne Erfolg.', { a: atk.name, b: def.name, kiez: kd.name }));
       }
     }));
     this._checkRivalCollapse();
@@ -1828,19 +1830,19 @@ export class GameEngine {
     const onStreet = s.crew.filter((c) => c.status === 'aufgabe' || c.status === 'wache');
     if (s.heat > 30 && onStreet.length && Math.random() < pl.caseChance * (s.heat / 60)) {
       if (m.blocksIndictment && Math.random() < 0.6) {
-        this.log('Dein Mann in der Justiz lässt ein Verfahren gegen deine Leute versanden.');
+        this.log(t('Dein Mann in der Justiz lässt ein Verfahren gegen deine Leute versanden.'));
       } else {
         const c = pick(onStreet);
         this._takeOut(c, 'haft', 96 * (1 + m.jailMult));
-        this.log(`STAATSANWALTSCHAFT: Haftbefehl gegen ${c.name} (${pl.name}).`);
-        if (this.cb.onToast) this.cb.onToast(`Haftbefehl gegen ${c.name}!`, 'error');
+        this.log(t('STAATSANWALTSCHAFT: Haftbefehl gegen {name} ({level}).', { name: c.name, level: pl.name }));
+        if (this.cb.onToast) this.cb.onToast(t('Haftbefehl gegen {name}!', { name: c.name }), 'error');
       }
     }
     // Haftbefehl gegen den Boss
     if (s.heat >= pl.indict && !this.activeEvent) {
       if (m.blocksIndictment) {
         this.addHeat(-30);
-        this.log('Dein Richter lässt den Haftbefehl gegen dich platzen. Akte –30.');
+        this.log(t('Dein Richter lässt den Haftbefehl gegen dich platzen. Akte –30.'));
       } else {
         this._indictment();
       }
@@ -1850,8 +1852,8 @@ export class GameEngine {
     if (ids.length && Math.random() < s.heat / 900) {
       const lost = this.loseRandomOfficial();
       this.addHeat(8);
-      this.log(`SKANDAL: Die Presse enthüllt Zahlungen an ${lost}. Verbindung gekappt, Akte +8.`);
-      if (this.cb.onToast) this.cb.onToast(`Skandal: ${lost} ist aufgeflogen!`, 'error');
+      this.log(t('SKANDAL: Die Presse enthüllt Zahlungen an {person}. Verbindung gekappt, Akte +8.', { person: lost }));
+      if (this.cb.onToast) this.cb.onToast(t('Skandal: {person} ist aufgeflogen!', { person: lost }), 'error');
     }
   }
 
@@ -1867,8 +1869,8 @@ export class GameEngine {
       this._takeOut(guard, 'haft', 72 * (1 + this.mods().jailMult));
     }
     this.addHeat(-10);
-    this.log(`RAZZIA in ${kd.name}: ${rname} hochgenommen, ${fmt(seized)} beschlagnahmt${guard ? `, ${guard.name} verhaftet` : ''}.`);
-    if (this.cb.onToast) this.cb.onToast(`Razzia in ${kd.name}!`, 'error');
+    this.log(t('RAZZIA in {kiez}: {racket} hochgenommen, {sum} beschlagnahmt{extra}.', { kiez: kd.name, racket: rname, sum: fmt(seized), extra: guard ? t(', {name} verhaftet', { name: guard.name }) : '' }));
+    if (this.cb.onToast) this.cb.onToast(t('Razzia in {kiez}!', { kiez: kd.name }), 'error');
     if (this.cb.onPolicePatrol) this.cb.onPolicePatrol(kd.districtId);
   }
 
@@ -1876,11 +1878,11 @@ export class GameEngine {
     const kd = KIEZ_DEF.get(k.id);
     const cost = 1500 * this.state.tier;
     this._openEvent({
-      id: 'razzia_warnung', title: 'Tipp vom Maulwurf: Razzia steht bevor', tag: 'WARNUNG',
-      desc: `Dein Kontakt bei der Polizei warnt dich: Morgen früh geht eine Hundertschaft in ${kd.name} rein.`,
+      id: 'razzia_warnung', title: t('Tipp vom Maulwurf: Razzia steht bevor'), tag: t('WARNUNG'),
+      desc: t('Dein Kontakt bei der Polizei warnt dich: Morgen früh geht eine Hundertschaft in {kiez} rein.', { kiez: kd.name }),
       choices: [
-        { label: `Ware und Kasse wegschaffen (${fmt(cost)})`, canUse: (e) => e.state.dirtyCash >= cost, effect: (e) => { e.state.dirtyCash -= cost; e.addHeat(-6); return `Die Beamten finden in ${kd.name} nur leere Räume.`; } },
-        { label: 'Riskieren', effect: (e) => { if (Math.random() < 0.5) { e._executeRaid(k); return `Die Razzia in ${kd.name} trifft dich.`; } return 'Die Razzia wurde kurzfristig abgesagt. Glück gehabt.'; } }
+        { label: t('Ware und Kasse wegschaffen ({sum})', { sum: fmt(cost) }), canUse: (e) => e.state.dirtyCash >= cost, effect: (e) => { e.state.dirtyCash -= cost; e.addHeat(-6); return t('Die Beamten finden in {kiez} nur leere Räume.', { kiez: kd.name }); } },
+        { label: t('Riskieren'), effect: (e) => { if (Math.random() < 0.5) { e._executeRaid(k); return t('Die Razzia in {kiez} trifft dich.', { kiez: kd.name }); } return t('Die Razzia wurde kurzfristig abgesagt. Glück gehabt.'); } }
       ]
     });
   }
@@ -1889,12 +1891,12 @@ export class GameEngine {
     const s = this.state;
     const lawyer = Math.round(20000 * s.tier);
     this._openEvent({
-      id: 'anklage', title: 'Haftbefehl gegen dich', tag: 'JUSTIZ',
-      desc: 'Die Staatsanwaltschaft hat genug gesammelt. Ein Haftbefehl gegen dich ist unterschrieben.',
+      id: 'anklage', title: t('Haftbefehl gegen dich'), tag: t('JUSTIZ'),
+      desc: t('Die Staatsanwaltschaft hat genug gesammelt. Ein Haftbefehl gegen dich ist unterschrieben.'),
       choices: [
-        { label: `Top-Kanzlei beauftragen (${fmt(lawyer)} sauber, Akte –35)`, canUse: (e) => e.state.cleanCash >= lawyer, effect: (e) => { e.state.cleanCash -= lawyer; e.addHeat(-35); return 'Formfehler, Beweisverwertungsverbot – der Haftbefehl wird aufgehoben.'; } },
-        { label: 'Untertauchen (–25 % Schwarzgeld, –40 Respekt, Akte –25)', effect: (e) => { e.state.dirtyCash = Math.round(e.state.dirtyCash * 0.75); e.state.respect = Math.max(0, e.state.respect - 40); e.addHeat(-25); return 'Du verschwindest für eine Weile ins Ausland. Deine Leute halten die Stellung.'; } },
-        { label: 'Stellen (72 h Haft, –40 % Schwarzgeld, Akte auf 25)', effect: (e) => { e.state.dirtyCash = Math.round(e.state.dirtyCash * 0.6); e.state.heat = 25; e.state.jailUntil = e.now + 72; e.state.crew.forEach((c) => { c.loyal = Math.max(0, c.loyal - 15); }); return 'Du sitzt in Moabit ein. Draußen läuft das Geschäft ohne dich weiter.'; } }
+        { label: t('Top-Kanzlei beauftragen ({sum} sauber, Akte –35)', { sum: fmt(lawyer) }), canUse: (e) => e.state.cleanCash >= lawyer, effect: (e) => { e.state.cleanCash -= lawyer; e.addHeat(-35); return t('Formfehler, Beweisverwertungsverbot – der Haftbefehl wird aufgehoben.'); } },
+        { label: t('Untertauchen (–25 % Schwarzgeld, –40 Respekt, Akte –25)'), effect: (e) => { e.state.dirtyCash = Math.round(e.state.dirtyCash * 0.75); e.state.respect = Math.max(0, e.state.respect - 40); e.addHeat(-25); return t('Du verschwindest für eine Weile ins Ausland. Deine Leute halten die Stellung.'); } },
+        { label: t('Stellen (72 h Haft, –40 % Schwarzgeld, Akte auf 25)'), effect: (e) => { e.state.dirtyCash = Math.round(e.state.dirtyCash * 0.6); e.state.heat = 25; e.state.jailUntil = e.now + 72; e.state.crew.forEach((c) => { c.loyal = Math.max(0, c.loyal - 15); }); return t('Du sitzt in Moabit ein. Draußen läuft das Geschäft ohne dich weiter.'); } }
       ]
     });
   }
@@ -1946,10 +1948,10 @@ export class GameEngine {
         let back = '';
         if (m.lastTask) {
           const r = this.assignTask(m.uid, m.lastTask, m.lastKiez);
-          if (r.ok) back = ` und macht weiter: ${this.taskDef(m.lastTask).name}`;
+          if (r.ok) back = t(' und macht weiter: {task}', { task: this.taskDef(m.lastTask).name });
           m.lastTask = null;
         }
-        this.log(`${m.name} ist wieder da (${was === 'haft' ? 'aus der U-Haft entlassen' : 'genesen'})${back}.`);
+        this.log(t('{name} ist wieder da ({why}){back}.', { name: m.name, why: was === 'haft' ? t('aus der U-Haft entlassen') : t('genesen'), back }));
       }
     });
     if (s.jailUntil && s.jailUntil === now) this._bossReleased();
@@ -1996,12 +1998,12 @@ export class GameEngine {
         o.loyal = Math.min(100, o.loyal + 1);
       } else {
         o.loyal -= 25;
-        this.log(`${def.person} hat kein Geld bekommen und wird nervös.`);
+        this.log(t('{person} hat kein Geld bekommen und wird nervös.', { person: def.person }));
         if (o.loyal <= 0) {
           delete s.officials[id];
           this.addHeat(20);
-          this.log(`${def.person} packt bei den Ermittlern aus! Akte +20.`);
-          if (this.cb.onToast) this.cb.onToast(`${def.person} packt aus!`, 'error');
+          this.log(t('{person} packt bei den Ermittlern aus! Akte +20.', { person: def.person }));
+          if (this.cb.onToast) this.cb.onToast(t('{person} packt aus!', { person: def.person }), 'error');
         }
       }
     });
@@ -2020,25 +2022,25 @@ export class GameEngine {
     const paid = Math.max(0, s.dirtyCash + s.cleanCash);
     s.dirtyCash = 0;
     s.cleanCash = 0;
-    this.log(`KASSE LEER! Nur ${fmt(paid)} für Löhne und Kosten da (${s.unpaidDays}. Tag in Folge).`);
-    if (this.cb.onToast) this.cb.onToast('Die Kasse ist leer – deine Leute bekommen keinen Lohn!', 'error');
+    this.log(t('KASSE LEER! Nur {sum} für Löhne und Kosten da ({n}. Tag in Folge).', { sum: fmt(paid), n: s.unpaidDays }));
+    if (this.cb.onToast) this.cb.onToast(t('Die Kasse ist leer – deine Leute bekommen keinen Lohn!'), 'error');
     // Söldner gehen sofort
     s.crew.filter((m) => m.type === 'soeldner' && m.status !== 'einsatz').forEach((m) => {
       this.removeMember(m.uid);
-      this.log(`${m.name} arbeitet nicht umsonst und ist weg.`);
+      this.log(t('{name} arbeitet nicht umsonst und ist weg.', { name: m.name }));
     });
     s.crew.forEach((m) => { if (m.uid !== 'boss') m.loyal = Math.max(0, m.loyal - 15); });
     s.respect = Math.max(0, s.respect - 5 * s.unpaidDays);
     s.crew.filter((m) => m.uid !== 'boss' && m.loyal <= 0 && m.status !== 'einsatz').forEach((m) => {
       this.removeMember(m.uid);
-      this.log(`${m.name} hat die Organisation verlassen.`);
+      this.log(t('{name} hat die Organisation verlassen.', { name: m.name }));
     });
     if (s.unpaidDays >= 2) {
       const snitch = s.crew.filter((m) => m.uid !== 'boss' && m.loyal < 35);
       if (snitch.length) {
         const m = pick(snitch);
         this.addHeat(12);
-        this.log(`${m.name} redet mit den Ermittlern, weil kein Geld kommt. Akte +12.`);
+        this.log(t('{name} redet mit den Ermittlern, weil kein Geld kommt. Akte +12.', { name: m.name }));
       }
     }
     if (s.unpaidDays >= 3) {
@@ -2051,7 +2053,7 @@ export class GameEngine {
           const m = pick(g);
           this.removeMember(m.uid);
           r.strength += 4;
-          this.log(`${m.name} läuft mit Wissen über ${KIEZ_DEF.get(k.id).name} zu ${r.name} über.`);
+          this.log(t('{name} läuft mit Wissen über {kiez} zu {gang} über.', { name: m.name, kiez: KIEZ_DEF.get(k.id).name, gang: r.name }));
         }
         if (k.rackets.length) this._executeRaid(k);
       }
@@ -2069,16 +2071,16 @@ export class GameEngine {
       if (x < 0.4) {
         const stolen = Math.round(s.dirtyCash * 0.06);
         s.dirtyCash -= stolen;
-        this.log(`${m.name} hat ${fmt(stolen)} aus der Kasse abgezweigt.`);
+        this.log(t('{name} hat {sum} aus der Kasse abgezweigt.', { name: m.name, sum: fmt(stolen) }));
       } else if (x < 0.75) {
         this.addHeat(8);
-        this.log(`${m.name} hat bei der Polizei geplaudert. Akte +8.`);
+        this.log(t('{name} hat bei der Polizei geplaudert. Akte +8.', { name: m.name }));
       } else {
         const r = s.rivals.filter((y) => y.alive).sort(() => Math.random() - 0.5)[0];
         this.removeMember(m.uid);
         if (r) r.strength += 2;
-        this.log(`${m.name} ist zu ${r ? r.name : 'der Konkurrenz'} übergelaufen.`);
-        if (this.cb.onToast) this.cb.onToast(`${m.name} ist übergelaufen!`, 'error');
+        this.log(t('{name} ist zu {gang} übergelaufen.', { name: m.name, gang: r ? r.name : t('der Konkurrenz') }));
+        if (this.cb.onToast) this.cb.onToast(t('{name} ist übergelaufen!', { name: m.name }), 'error');
       }
     });
     // Gute Stimmung: Leute mit Aufgabe und Respekt der Organisation werden treuer
@@ -2099,7 +2101,7 @@ export class GameEngine {
     if (s.victory) return;
     if (s.tier >= VICTORY.tier && this.ownedKieze().length >= VICTORY.kieze && VICTORY.officials.every((id) => s.officials[id])) {
       s.victory = true;
-      this.log(`${s.orgName} regiert die Unterwelt Berlins.`);
+      this.log(t('{org} regiert die Unterwelt Berlins.', { org: s.orgName }));
       if (this.cb.onVictory) this.cb.onVictory();
     }
   }
@@ -2139,7 +2141,7 @@ export class GameEngine {
 
   // -------------------------------------------------------------------------
   log(msg) {
-    this.state.logs.unshift(`[Tag ${this.state.day} · ${String(this.state.hour).padStart(2, '0')}:00] ${msg}`);
+    this.state.logs.unshift(`[${t('Tag {day}', { day: this.state.day })} · ${String(this.state.hour).padStart(2, '0')}:00] ${msg}`);
     if (this.state.logs.length > 60) this.state.logs.pop();
     if (this.cb.onTicker) this.cb.onTicker(msg);
   }

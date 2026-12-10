@@ -1,4 +1,5 @@
 import berlinData from '../../knowledge/berlin-data.json';
+import { t, eur, localize } from '../i18n/index.js';
 
 // ---------------------------------------------------------------------------
 // Berlin Syndikat – Spielkatalog
@@ -222,7 +223,7 @@ export const OFFICIALS = [
 // ---------------------------------------------------------------------------
 // Ereignisse – effect(engine) gibt den Ergebnistext zurück
 // ---------------------------------------------------------------------------
-const fmt = (v) => `${Math.round(v).toLocaleString('de-DE')} €`;
+const fmt = eur;
 
 export const EVENTS = [
   {
@@ -230,9 +231,9 @@ export const EVENTS = [
     when: (e) => e.state.heat >= 30 && e.ownedKieze().some((k) => k.rackets.length > 0),
     desc: 'Polizei, Zoll und Ordnungsamt kontrollieren gleichzeitig Läden in deinen Revieren.',
     choices: [
-      { label: 'Bußgelder zahlen und kooperieren', effect: (e) => { const loss = Math.round(e.state.dirtyCash * 0.15); e.state.dirtyCash -= loss; e.addHeat(-12); return `Bußgelder und sichergestellte Kassen: –${fmt(loss)}. Die Lage beruhigt sich.`; } },
-      { label: 'Anwalt einschalten (5.000 € sauber)', canUse: (e) => e.state.cleanCash >= 5000, effect: (e) => { e.state.cleanCash -= 5000; e.addHeat(-18); e.state.respect += 10; return 'Dein Anwalt ficht die Durchsuchungen an. Akte –18.'; } },
-      { label: 'Ware über den Hinterhof retten', effect: (e) => { e.addHeat(10); e.state.respect += 20; return 'Die Ware ist weg, bevor die Beamten im Laden sind. Der Kiez feiert euch – das LKA notiert alles.'; } }
+      { label: 'Bußgelder zahlen und kooperieren', effect: (e) => { const loss = Math.round(e.state.dirtyCash * 0.15); e.state.dirtyCash -= loss; e.addHeat(-12); return t('Bußgelder und sichergestellte Kassen: –{amount}. Die Lage beruhigt sich.', { amount: fmt(loss) }); } },
+      { label: 'Anwalt einschalten (5.000 € sauber)', canUse: (e) => e.state.cleanCash >= 5000, effect: (e) => { e.state.cleanCash -= 5000; e.addHeat(-18); e.state.respect += 10; return t('Dein Anwalt ficht die Durchsuchungen an. Akte –18.'); } },
+      { label: 'Ware über den Hinterhof retten', effect: (e) => { e.addHeat(10); e.state.respect += 20; return t('Die Ware ist weg, bevor die Beamten im Laden sind. Der Kiez feiert euch – das LKA notiert alles.'); } }
     ]
   },
   {
@@ -240,21 +241,21 @@ export const EVENTS = [
     when: (e) => e.state.crew.some((m) => m.uid !== 'boss' && m.loyal < 45),
     desc: 'Es gibt Gerüchte: Einer deiner Leute redet mit der Polizei.',
     setup: (e) => { const m = e.state.crew.filter((x) => x.uid !== 'boss').sort((a, b) => a.loyal - b.loyal)[0]; return { uid: m.uid, name: m.name }; },
-    descFn: (e, d) => `Es gibt Gerüchte: ${d.name} trifft sich heimlich mit Ermittlern.`,
+    descFn: (e, d) => t('Es gibt Gerüchte: {name} trifft sich heimlich mit Ermittlern.', { name: d.name }),
     choices: [
-      { label: 'Rauswerfen und Spuren verwischen (–20 Respekt)', effect: (e, d) => { e.removeMember(d.uid); e.state.respect = Math.max(0, e.state.respect - 20); e.addHeat(-5); return `${d.name} ist raus. Niemand redet mehr über die Sache.`; } },
-      { label: 'Mit Geld zurückgewinnen (3.000 €)', canUse: (e) => e.state.dirtyCash >= 3000, effect: (e, d) => { e.state.dirtyCash -= 3000; const m = e.member(d.uid); if (m) m.loyal = 80; return `${d.name} schwört dir neue Treue.`; } },
-      { label: 'Ignorieren', effect: (e) => { e.addHeat(18); return 'Die Ermittler wissen jetzt mehr über deine Organisation. Akte +18.'; } }
+      { label: 'Rauswerfen und Spuren verwischen (–20 Respekt)', effect: (e, d) => { e.removeMember(d.uid); e.state.respect = Math.max(0, e.state.respect - 20); e.addHeat(-5); return t('{name} ist raus. Niemand redet mehr über die Sache.', { name: d.name }); } },
+      { label: 'Mit Geld zurückgewinnen (3.000 €)', canUse: (e) => e.state.dirtyCash >= 3000, effect: (e, d) => { e.state.dirtyCash -= 3000; const m = e.member(d.uid); if (m) m.loyal = 80; return t('{name} schwört dir neue Treue.', { name: d.name }); } },
+      { label: 'Ignorieren', effect: (e) => { e.addHeat(18); return t('Die Ermittler wissen jetzt mehr über deine Organisation. Akte +18.'); } }
     ]
   },
   {
     id: 'rivalen_angebot', title: 'Ein Rivale bittet um ein Gespräch', tag: 'MILIEU',
     when: (e) => e.state.tier >= 2 && e.state.rivals.some((r) => r.alive && r.relation < 0),
     setup: (e) => { const r = e.state.rivals.filter((x) => x.alive && x.relation < 0).sort(() => Math.random() - 0.5)[0]; return { rid: r.id, name: r.name, price: 2000 * e.state.tier }; },
-    descFn: (e, d) => `${d.name} schlägt über einen Friedensrichter einen Waffenstillstand vor – gegen ${fmt(d.price)} Ausgleich.`,
+    descFn: (e, d) => t('{name} schlägt über einen Friedensrichter einen Waffenstillstand vor – gegen {price} Ausgleich.', { name: d.name, price: fmt(d.price) }),
     choices: [
-      { label: 'Zahlen und Waffenstillstand', canUse: (e, d) => e.state.dirtyCash >= d.price, effect: (e, d) => { e.state.dirtyCash -= d.price; const r = e.rival(d.rid); r.relation = 30; r.war = false; return `Waffenstillstand mit ${d.name}. Eure Leute gehen sich aus dem Weg.`; } },
-      { label: 'Ablehnen und Stärke zeigen (+30 Respekt)', effect: (e, d) => { const r = e.rival(d.rid); r.relation -= 20; e.state.respect += 30; return `Du lässt ${d.name} abblitzen. Die Straße hat es gehört.`; } }
+      { label: 'Zahlen und Waffenstillstand', canUse: (e, d) => e.state.dirtyCash >= d.price, effect: (e, d) => { e.state.dirtyCash -= d.price; const r = e.rival(d.rid); r.relation = 30; r.war = false; return t('Waffenstillstand mit {name}. Eure Leute gehen sich aus dem Weg.', { name: d.name }); } },
+      { label: 'Ablehnen und Stärke zeigen (+30 Respekt)', effect: (e, d) => { const r = e.rival(d.rid); r.relation -= 20; e.state.respect += 30; return t('Du lässt {name} abblitzen. Die Straße hat es gehört.', { name: d.name }); } }
     ]
   },
   {
@@ -262,9 +263,9 @@ export const EVENTS = [
     when: (e) => e.state.tier >= 3,
     desc: 'Eine Reporterin einer großen Berliner Zeitung stellt Fragen über deine Firmen und deine Kontakte ins Rathaus.',
     choices: [
-      { label: 'Anwälte schicken Unterlassungserklärungen (10.000 € sauber)', canUse: (e) => e.state.cleanCash >= 10000, effect: (e) => { e.state.cleanCash -= 10000; return 'Die Zeitung zieht den Artikel zurück.'; } },
-      { label: 'Ihr „nahelegen“, aufzuhören', effect: (e) => { e.addHeat(15); e.state.respect += 25; return 'Die Recherche endet – aber die Polizei ermittelt jetzt wegen Bedrohung. Akte +15.'; } },
-      { label: 'Ignorieren', effect: (e) => { e.addHeat(10); const lost = e.loseRandomOfficial(0.5); return lost ? `Der Artikel erscheint. ${lost} lässt dich fallen. Akte +10.` : 'Der Artikel erscheint. Akte +10.'; } }
+      { label: 'Anwälte schicken Unterlassungserklärungen (10.000 € sauber)', canUse: (e) => e.state.cleanCash >= 10000, effect: (e) => { e.state.cleanCash -= 10000; return t('Die Zeitung zieht den Artikel zurück.'); } },
+      { label: 'Ihr „nahelegen“, aufzuhören', effect: (e) => { e.addHeat(15); e.state.respect += 25; return t('Die Recherche endet – aber die Polizei ermittelt jetzt wegen Bedrohung. Akte +15.'); } },
+      { label: 'Ignorieren', effect: (e) => { e.addHeat(10); const lost = e.loseRandomOfficial(0.5); return lost ? t('Der Artikel erscheint. {official} lässt dich fallen. Akte +10.', { official: lost }) : t('Der Artikel erscheint. Akte +10.'); } }
     ]
   },
   {
@@ -272,8 +273,8 @@ export const EVENTS = [
     when: (e) => e.state.tier >= 2 && e.state.crew.length < e.maxCrew(),
     desc: 'Ein paar Jungs aus dem Kiez haben gesehen, was ihr erreicht habt, und wollen dazugehören.',
     choices: [
-      { label: 'Einen aufnehmen (kostenlos)', effect: (e) => { const m = e.makeRecruit('schlaeger'); m.loyal = 85; e.state.crew.push(m); return `${m.name} ist jetzt dabei.`; } },
-      { label: 'Wegschicken', effect: () => 'Du schickst sie nach Hause. Noch nicht.' }
+      { label: 'Einen aufnehmen (kostenlos)', effect: (e) => { const m = e.makeRecruit('schlaeger'); m.loyal = 85; e.state.crew.push(m); return t('{name} ist jetzt dabei.', { name: m.name }); } },
+      { label: 'Wegschicken', effect: () => t('Du schickst sie nach Hause. Noch nicht.') }
     ]
   },
   {
@@ -281,8 +282,8 @@ export const EVENTS = [
     when: (e) => e.state.tier >= 4,
     desc: 'Ein Neffe heiratet. Halb Berlin erwartet eine Einladung – auch Leute aus Politik und Verwaltung.',
     choices: [
-      { label: 'Prunkvoll feiern (40.000 € sauber, +150 Respekt)', canUse: (e) => e.state.cleanCash >= 40000, effect: (e) => { e.state.cleanCash -= 40000; e.state.respect += 150; Object.values(e.state.officials).forEach((o) => { o.loyal = Math.min(100, o.loyal + 20); }); return 'Ein Fest, über das die ganze Stadt redet. Deine Beamten sind dir noch enger verbunden.'; } },
-      { label: 'Im kleinen Kreis (+20 Respekt)', effect: (e) => { e.state.respect += 20; return 'Eine ruhige Feier unter Familie.'; } }
+      { label: 'Prunkvoll feiern (40.000 € sauber, +150 Respekt)', canUse: (e) => e.state.cleanCash >= 40000, effect: (e) => { e.state.cleanCash -= 40000; e.state.respect += 150; Object.values(e.state.officials).forEach((o) => { o.loyal = Math.min(100, o.loyal + 20); }); return t('Ein Fest, über das die ganze Stadt redet. Deine Beamten sind dir noch enger verbunden.'); } },
+      { label: 'Im kleinen Kreis (+20 Respekt)', effect: (e) => { e.state.respect += 20; return t('Eine ruhige Feier unter Familie.'); } }
     ]
   },
   {
@@ -290,8 +291,8 @@ export const EVENTS = [
     when: (e) => e.state.tier >= 2,
     desc: 'Ein Bekannter aus der Logistikbranche bietet dir Route und Zeitplan eines Werttransports an.',
     choices: [
-      { label: 'Kaufen (2.500 €) – nächster Raub bringt +50 %', canUse: (e) => e.state.dirtyCash >= 2500, effect: (e) => { e.state.dirtyCash -= 2500; e.state.nextRaubBonus = 1.5; return 'Der Tipp ist bezahlt. Der nächste Raub lohnt sich doppelt.'; } },
-      { label: 'Ablehnen', effect: () => 'Du traust dem Typen nicht.' }
+      { label: 'Kaufen (2.500 €) – nächster Raub bringt +50 %', canUse: (e) => e.state.dirtyCash >= 2500, effect: (e) => { e.state.dirtyCash -= 2500; e.state.nextRaubBonus = 1.5; return t('Der Tipp ist bezahlt. Der nächste Raub lohnt sich doppelt.'); } },
+      { label: 'Ablehnen', effect: () => t('Du traust dem Typen nicht.') }
     ]
   }
 ];
@@ -304,3 +305,19 @@ export const RAID_WARNING = {
 export const INDICTMENT = {
   id: 'anklage', title: 'Haftbefehl gegen dich', tag: 'JUSTIZ'
 };
+
+// ---------------------------------------------------------------------------
+// Übersetzung (nur bei LANG === 'en'; Schlüssel sind die deutschen Texte)
+// ---------------------------------------------------------------------------
+localize(DISTRICTS, ['landmark', 'description']);
+localize(RIVALS, ['type', 'bio']);
+localize(TIERS, ['name', 'subtitle', 'description']);
+localize(CREW_ROLES, ['name', 'desc']);
+CREW_NICKS.forEach((n, i) => { CREW_NICKS[i] = t(n); });
+localize(CREW_OPS, ['name', 'desc']);
+localize(RACKETS, ['name', 'desc']);
+localize(FRONTS, ['name', 'desc']);
+localize(OFFICIALS, ['name', 'rank', 'desc']);
+localize(EVENTS, ['title', 'tag', 'desc']);
+EVENTS.forEach((ev) => localize(ev.choices, ['label']));
+localize([RAID_WARNING, INDICTMENT], ['title', 'tag']);

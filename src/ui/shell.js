@@ -5,11 +5,12 @@ import { SLOTS } from '../engine/saveStore.js';
 import { sfx } from '../engine/sound.js';
 import { APP_VERSION, BUILD_ID, AGE_MIN, IMPRESSUM, GITHUB_REPO, REPORT_ENDPOINT } from '../config.js';
 import { TIERS } from '../data/gameCatalog.js';
+import { t, LANG, LOCALE, eur, setLang } from '../i18n/index.js';
 
 const AGE_KEY = 'berlin_syndikat_age_ok';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const slotName = (s) => (s === 'auto' ? 'AUTOSAVE' : `PLATZ ${s}`);
-const fmtDate = (ts) => (ts ? new Date(ts).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '');
+const slotName = (s) => (s === 'auto' ? t('AUTOSAVE') : t('PLATZ {n}', { n: s }));
+const fmtDate = (ts) => (ts ? new Date(ts).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' }) : '');
 
 export class Shell {
   constructor({ engine, world, ui, reporter }) {
@@ -40,15 +41,15 @@ export class Shell {
       <div id="jail-screen" class="jail-screen hidden" role="dialog" aria-modal="true">
         <div class="jail-bars"></div>
         <div class="jail-card pixel-panel">
-          <div class="jail-title">U-HAFT</div>
+          <div class="jail-title">${t('U-HAFT')}</div>
           <div id="jail-text" class="jail-text"></div>
           <div class="jail-clock" id="jail-clock"></div>
-          <p class="jail-note">Draußen läuft das Geschäft weiter: Deine Leute arbeiten, Löhne werden fällig, Rivalen schlafen nicht.</p>
-          <button class="px-btn primary lg" data-shell="serve">ZEIT ABSITZEN</button>
+          <p class="jail-note">${t('Draußen läuft das Geschäft weiter: Deine Leute arbeiten, Löhne werden fällig, Rivalen schlafen nicht.')}</p>
+          <button class="px-btn primary lg" data-shell="serve">${t('ZEIT ABSITZEN')}</button>
         </div>
       </div>
       <div id="fps-meter" class="fps-meter hidden"></div>
-      <div id="watch-badge" class="watch-badge hidden" title="Nach der U-Haft: Fahndung und Akte steigen schneller."></div>`;
+      <div id="watch-badge" class="watch-badge hidden" title="${esc(t('Nach der U-Haft: Fahndung und Akte steigen schneller.'))}"></div>`;
     document.getElementById('game-root').appendChild(root);
     this.elBackdrop = root.querySelector('#shell-backdrop');
     this.elBox = root.querySelector('#shell-box');
@@ -161,18 +162,16 @@ export class Shell {
         <div class="age-gate">
           <div class="age-big">${AGE_MIN}</div>
           <div>
-            <p><strong>Nur für Erwachsene.</strong> Dieses Spiel enthält realistische Gewalt mit Schuss- und Stichwaffen,
-            Drogenhandel, Erpressung, Prostitution als Spielthema, Bestechung und grobe Sprache.</p>
-            <p class="dim">Selbstkennzeichnung der Entwickler: empfohlen ab ${AGE_MIN} Jahren. Eine Prüfung durch USK/IARC liegt noch nicht vor.</p>
-            <p class="dim">Alle Personen, Gruppen und Handlungen sind frei erfunden. Ähnlichkeiten mit realen Personen sind nicht beabsichtigt.
-            Das Spiel verherrlicht keine Kriminalität.</p>
+            <p><strong>${t('Nur für Erwachsene.')}</strong> ${t('Dieses Spiel enthält realistische Gewalt mit Schuss- und Stichwaffen, Drogenhandel, Erpressung, Prostitution als Spielthema, Bestechung und grobe Sprache.')}</p>
+            <p class="dim">${t('Selbstkennzeichnung der Entwickler: empfohlen ab {age} Jahren. Eine Prüfung durch USK/IARC liegt noch nicht vor.', { age: AGE_MIN })}</p>
+            <p class="dim">${t('Alle Personen, Gruppen und Handlungen sind frei erfunden. Ähnlichkeiten mit realen Personen sind nicht beabsichtigt. Das Spiel verherrlicht keine Kriminalität.')}</p>
           </div>
         </div>
         <div class="shell-actions">
-          <button class="px-btn primary lg" data-shell="age-ok">ICH BIN ${AGE_MIN} ODER ÄLTER</button>
-          <button class="px-btn lg" data-shell="age-no">VERLASSEN</button>
+          <button class="px-btn primary lg" data-shell="age-ok">${t('ICH BIN {age} ODER ÄLTER', { age: AGE_MIN })}</button>
+          <button class="px-btn lg" data-shell="age-no">${t('VERLASSEN')}</button>
         </div>
-        <div class="shell-actions"><button class="px-btn" data-shell="legal">IMPRESSUM · DATENSCHUTZ</button></div>
+        <div class="shell-actions"><button class="px-btn" data-shell="legal">${t('IMPRESSUM · DATENSCHUTZ')}</button></div>
       </div>`;
   }
 
@@ -184,16 +183,16 @@ export class Shell {
     return `${this._head('BERLIN SYNDIKAT', `<span class="age-badge">${AGE_MIN}+</span>`)}
       <div class="modal-body shell-body title-body">
         <img class="title-logo-img" src="./brand/logo.png" width="900" height="339" alt="BERLIN SYNDIKAT">
-        <div class="title-sub">Vom Einzelgänger zur Großfamilie</div>
+        <div class="title-sub">${t('Vom Einzelgänger zur Großfamilie')}</div>
         ${err}
         <div class="title-menu">
-          ${latest ? `<button class="px-btn primary lg" data-shell="continue">WEITERSPIELEN<small>${esc(meta?.bossName || '')} · Tag ${meta?.day || '?'} · ${esc(TIERS[(meta?.tier || 1) - 1]?.name || '')}</small></button>` : ''}
-          <button class="px-btn ${latest ? '' : 'primary'} lg" data-shell="new">NEUES SPIEL</button>
-          <button class="px-btn lg" data-shell="slots" ${store.hasAny() ? '' : 'disabled'}>SPIELSTAND LADEN</button>
-          <button class="px-btn lg" data-shell="settings">EINSTELLUNGEN</button>
-          <button class="px-btn lg" data-shell="legal">IMPRESSUM · DATENSCHUTZ · LIZENZEN</button>
+          ${latest ? `<button class="px-btn primary lg" data-shell="continue">${t('WEITERSPIELEN')}<small>${esc(meta?.bossName || '')} · ${t('Tag {day}', { day: meta?.day || '?' })} · ${esc(TIERS[(meta?.tier || 1) - 1]?.name || '')}</small></button>` : ''}
+          <button class="px-btn ${latest ? '' : 'primary'} lg" data-shell="new">${t('NEUES SPIEL')}</button>
+          <button class="px-btn lg" data-shell="slots" ${store.hasAny() ? '' : 'disabled'}>${t('SPIELSTAND LADEN')}</button>
+          <button class="px-btn lg" data-shell="settings">${t('EINSTELLUNGEN')}</button>
+          <button class="px-btn lg" data-shell="legal">${t('IMPRESSUM · DATENSCHUTZ · LIZENZEN')}</button>
         </div>
-        <div class="title-foot">v${esc(APP_VERSION)} · Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Fiktion, empfohlen ab ${AGE_MIN}</div>
+        <div class="title-foot">v${esc(APP_VERSION)} · ${t('Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Fiktion, empfohlen ab {age}', { age: AGE_MIN })}</div>
       </div>`;
   }
 
@@ -202,15 +201,15 @@ export class Shell {
     const mins = Math.round(s.playMinutes || 0);
     return `${this._head('PAUSE', '<span class="badge-gold">ESC</span>')}
       <div class="modal-body shell-body">
-        <div class="pause-info">${esc(s.orgName)} · Tag ${s.day}, ${String(s.hour).padStart(2, '0')}:00 · Spielzeit ${Math.floor(mins / 60)} h ${mins % 60} min</div>
+        <div class="pause-info">${esc(s.orgName)} · ${t('Tag {day}, {time} · Spielzeit {h} h {m} min', { day: s.day, time: `${String(s.hour).padStart(2, '0')}:00`, h: Math.floor(mins / 60), m: mins % 60 })}</div>
         <div class="title-menu">
-          <button class="px-btn primary lg" data-shell="resume">WEITER</button>
-          <button class="px-btn lg" data-shell="slots">SPEICHERN / LADEN</button>
-          <button class="px-btn lg" data-shell="settings">EINSTELLUNGEN</button>
-          <button class="px-btn lg" data-shell="help">HILFE & STEUERUNG</button>
-          <button class="px-btn lg" data-shell="legal">RECHTLICHES & LIZENZEN</button>
-          <button class="px-btn lg" data-shell="errors">FEHLERBERICHTE</button>
-          <button class="px-btn lg danger" data-shell="to-title">ZUM HAUPTMENÜ</button>
+          <button class="px-btn primary lg" data-shell="resume">${t('WEITER')}</button>
+          <button class="px-btn lg" data-shell="slots">${t('SPEICHERN / LADEN')}</button>
+          <button class="px-btn lg" data-shell="settings">${t('EINSTELLUNGEN')}</button>
+          <button class="px-btn lg" data-shell="help">${t('HILFE & STEUERUNG')}</button>
+          <button class="px-btn lg" data-shell="legal">${t('RECHTLICHES & LIZENZEN')}</button>
+          <button class="px-btn lg" data-shell="errors">${t('FEHLERBERICHTE')}</button>
+          <button class="px-btn lg danger" data-shell="to-title">${t('ZUM HAUPTMENÜ')}</button>
         </div>
       </div>`;
   }
@@ -222,28 +221,27 @@ export class Shell {
       const m = meta[slot];
       const has = store.has(slot);
       const info = has && m
-        ? `<div class="slot-info"><strong>${esc(m.orgName)}</strong> · ${esc(m.bossName)}<br>Tag ${m.day} · ${esc(TIERS[(m.tier || 1) - 1]?.name || '')} · ${Math.round(m.cash || 0).toLocaleString('de-DE')} €<br><span class="dim">${fmtDate(m.savedAt)}${m.legacy ? ' · aus alter Version übernommen' : ''}</span></div>`
-        : '<div class="slot-info dim">– leer –</div>';
+        ? `<div class="slot-info"><strong>${esc(m.orgName)}</strong> · ${esc(m.bossName)}<br>${t('Tag {day}', { day: m.day })} · ${esc(TIERS[(m.tier || 1) - 1]?.name || '')} · ${eur(m.cash || 0)}<br><span class="dim">${fmtDate(m.savedAt)}${m.legacy ? ` · ${t('aus alter Version übernommen')}` : ''}</span></div>`
+        : `<div class="slot-info dim">${t('– leer –')}</div>`;
       const canSave = this.inGame && slot !== 'auto';
       return `<div class="slot-row ${store.currentSlot === slot && this.inGame ? 'current' : ''}">
         <div class="slot-name">${slotName(slot)}</div>
         ${info}
         <div class="slot-btns">
-          ${canSave ? `<button class="px-btn sm primary" data-shell="save-slot" data-slot="${slot}">SPEICHERN</button>` : ''}
-          <button class="px-btn sm" data-shell="load-slot" data-slot="${slot}" ${has ? '' : 'disabled'}>LADEN</button>
-          <button class="px-btn sm" data-shell="export-slot" data-slot="${slot}" ${has ? '' : 'disabled'}>EXPORT</button>
-          <button class="px-btn sm danger" data-shell="delete-slot" data-slot="${slot}" ${has ? '' : 'disabled'}>LÖSCHEN</button>
+          ${canSave ? `<button class="px-btn sm primary" data-shell="save-slot" data-slot="${slot}">${t('SPEICHERN')}</button>` : ''}
+          <button class="px-btn sm" data-shell="load-slot" data-slot="${slot}" ${has ? '' : 'disabled'}>${t('LADEN')}</button>
+          <button class="px-btn sm" data-shell="export-slot" data-slot="${slot}" ${has ? '' : 'disabled'}>${t('EXPORT')}</button>
+          <button class="px-btn sm danger" data-shell="delete-slot" data-slot="${slot}" ${has ? '' : 'disabled'}>${t('LÖSCHEN')}</button>
         </div>
       </div>`;
     }).join('');
-    return `${this._head('SPIELSTÄNDE', '<span class="badge-gold">LOKAL</span>')}
+    return `${this._head(t('SPIELSTÄNDE'), `<span class="badge-gold">${t('LOKAL')}</span>`)}
       <div class="modal-body shell-body">
-        <p class="dim">Automatisch gespeichert wird alle 90 Sekunden und zu jedem neuen Spieltag. Jeder Platz behält eine Rückfallkopie.
-        Spielstände liegen nur in diesem Browser – sichere wichtige Stände per Export als Datei.</p>
+        <p class="dim">${t('Automatisch gespeichert wird alle 90 Sekunden und zu jedem neuen Spieltag. Jeder Platz behält eine Rückfallkopie. Spielstände liegen nur in diesem Browser – sichere wichtige Stände per Export als Datei.')}</p>
         <div class="slot-list">${rows}</div>
         <div class="shell-actions">
-          <label class="px-btn">DATEI IMPORTIEREN<input type="file" accept=".json,application/json" data-shell-file="import" hidden></label>
-          <button class="px-btn" data-shell="back">ZURÜCK</button>
+          <label class="px-btn">${t('DATEI IMPORTIEREN')}<input type="file" accept=".json,application/json" data-shell-file="import" hidden></label>
+          <button class="px-btn" data-shell="back">${t('ZURÜCK')}</button>
         </div>
       </div>`;
   }
@@ -253,21 +251,21 @@ export class Shell {
     const q = settings.resolvedQuality();
     const tab = this.settingsTab || 'grafik';
     const tabs = [['grafik', 'GRAFIK'], ['ton', 'TON'], ['steuerung', 'STEUERUNG'], ['anzeige', 'ANZEIGE'], ['daten', 'DATENSCHUTZ']]
-      .map(([id, l]) => `<button class="px-btn sm ${tab === id ? 'active' : ''}" data-shell="stab" data-tab="${id}">${l}</button>`).join('');
-    const range = (key, label) => `<label class="set-row"><span>${label}</span><input type="range" min="0" max="1" step="0.05" value="${v[key]}" data-set="${key}"><b>${Math.round(v[key] * 100)} %</b></label>`;
-    const check = (key, label, hint = '') => `<label class="set-row"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><input type="checkbox" data-set="${key}" ${v[key] ? 'checked' : ''}></label>`;
+      .map(([id, l]) => `<button class="px-btn sm ${tab === id ? 'active' : ''}" data-shell="stab" data-tab="${id}">${t(l)}</button>`).join('');
+    const range = (key, label) => `<label class="set-row"><span>${t(label)}</span><input type="range" min="0" max="1" step="0.05" value="${v[key]}" data-set="${key}"><b>${Math.round(v[key] * 100)} %</b></label>`;
+    const check = (key, label, hint = '') => `<label class="set-row"><span>${t(label)}${hint ? `<small>${t(hint)}</small>` : ''}</span><input type="checkbox" data-set="${key}" ${v[key] ? 'checked' : ''}></label>`;
     let body = '';
     if (tab === 'grafik') {
-      body = `<label class="set-row"><span>Grafikstufe<small>Auto wählt nach Gerät und senkt bei Bedarf die Auflösung, um flüssig zu bleiben.</small></span>
+      body = `<label class="set-row"><span>${t('Grafikstufe')}<small>${t('Auto wählt nach Gerät und senkt bei Bedarf die Auflösung, um flüssig zu bleiben.')}</small></span>
         <select data-set="quality">
-          <option value="auto" ${v.quality === 'auto' ? 'selected' : ''}>Automatisch (${q.label || QUALITY[q.id].label})</option>
-          ${Object.entries(QUALITY).map(([id, d]) => `<option value="${id}" ${v.quality === id ? 'selected' : ''}>${d.label}</option>`).join('')}
+          <option value="auto" ${v.quality === 'auto' ? 'selected' : ''}>${t('Automatisch ({q})', { q: t(q.label || QUALITY[q.id].label) })}</option>
+          ${Object.entries(QUALITY).map(([id, d]) => `<option value="${id}" ${v.quality === id ? 'selected' : ''}>${t(d.label)}</option>`).join('')}
         </select></label>
-        <div class="set-note">Schatten: ${q.shadows ? `an (${q.shadowSize}px)` : 'aus'} · Auflösung ${Math.round(q.pixelRatio * 100)} % · Verkehr ${Math.round(q.traffic * 100)} %<br>
-        Verkehrs- und Passantendichte gelten ab dem nächsten Neuladen der Seite.</div>
-        <label class="set-row"><span>Pixelgröße<small>Wie grob die Welt gezeichnet wird. Größere Pixel sind auch schneller.</small></span>
+        <div class="set-note">${t('Schatten: {shadows} · Auflösung {res} % · Verkehr {traffic} %', { shadows: q.shadows ? t('an ({px}px)', { px: q.shadowSize }) : t('aus'), res: Math.round(q.pixelRatio * 100), traffic: Math.round(q.traffic * 100) })}<br>
+        ${t('Verkehrs- und Passantendichte gelten ab dem nächsten Neuladen der Seite.')}</div>
+        <label class="set-row"><span>${t('Pixelgröße')}<small>${t('Wie grob die Welt gezeichnet wird. Größere Pixel sind auch schneller.')}</small></span>
         <select data-set="pixelSize">
-          ${[[1, 'Aus (glatt)'], [2, 'Fein'], [3, 'Klassisch'], [4, 'Grob']].map(([n, l]) => `<option value="${n}" ${Number(v.pixelSize) === n ? 'selected' : ''}>${l}</option>`).join('')}
+          ${[[1, 'Aus (glatt)'], [2, 'Fein'], [3, 'Klassisch'], [4, 'Grob']].map(([n, l]) => `<option value="${n}" ${Number(v.pixelSize) === n ? 'selected' : ''}>${t(l)}</option>`).join('')}
         </select></label>
         ${check('outlines', 'Konturen um Häuser und Figuren')}
         ${check('crt', 'Vignette am Bildrand')}
@@ -277,48 +275,48 @@ export class Shell {
       body = `${range('volMaster', 'Gesamt')}${range('volSfx', 'Effekte')}${range('volMusic', 'Musik')}${range('volAmbient', 'Stadtgeräusche')}
         ${check('muteInBackground', 'Stumm, wenn das Fenster im Hintergrund ist')}`;
     } else if (tab === 'steuerung') {
-      body = `<label class="set-row"><span>Fahransicht<small>Im Fahrzeug jederzeit mit V umschalten. Fahren: W Gas, S Bremse/Rückwärts, A/D lenken, Leertaste Handbremse.</small></span>
+      body = `<label class="set-row"><span>${t('Fahransicht')}<small>${t('Im Fahrzeug jederzeit mit V umschalten. Fahren: W Gas, S Bremse/Rückwärts, A/D lenken, Leertaste Handbremse.')}</small></span>
         <select data-set="driveView">
-          ${[['verfolger', 'Verfolger (hinter dem Fahrzeug)'], ['cockpit', 'Cockpit mit Spiegeln und Navi'], ['oben', 'Draufsicht (genordet)']].map(([id, l]) => `<option value="${id}" ${v.driveView === id ? 'selected' : ''}>${l}</option>`).join('')}
+          ${[['verfolger', 'Verfolger (hinter dem Fahrzeug)'], ['cockpit', 'Cockpit mit Spiegeln und Navi'], ['oben', 'Draufsicht (genordet)']].map(([id, l]) => `<option value="${id}" ${v.driveView === id ? 'selected' : ''}>${t(l)}</option>`).join('')}
         </select></label>
-        <p class="dim">Klicke auf eine Taste und drücke die neue Belegung (ESC bricht ab). Zusätzlich: Linksklick = Angriff auf Mausziel, 1–9 = Waffe, Mausrad = Zoom.</p>
+        <p class="dim">${t('Klicke auf eine Taste und drücke die neue Belegung (ESC bricht ab). Zusätzlich: Linksklick = Angriff auf Mausziel, 1–9 = Waffe, Mausrad = Zoom.')}</p>
         <div class="keymap">${ACTIONS.map((a) => {
           const ks = v.keys[a.id] || [];
           const btn = (slot) => {
             const active = this.capture && this.capture.action === a.id && this.capture.slot === slot;
             return `<button class="px-btn sm key ${active ? 'capturing' : ''}" data-shell="bind" data-action="${a.id}" data-slot="${slot}">${active ? '…' : esc(keyLabel(ks[slot]))}</button>`;
           };
-          return `<div class="key-row"><span>${a.label}</span>${btn(0)}${btn(1)}</div>`;
+          return `<div class="key-row"><span>${t(a.label)}</span>${btn(0)}${btn(1)}</div>`;
         }).join('')}</div>
-        <div class="shell-actions"><button class="px-btn sm" data-shell="keys-reset">STANDARD-BELEGUNG</button></div>`;
+        <div class="shell-actions"><button class="px-btn sm" data-shell="keys-reset">${t('STANDARD-BELEGUNG')}</button></div>`;
     } else if (tab === 'anzeige') {
-      body = `<label class="set-row"><span>Textgröße</span>
+      body = `<label class="set-row"><span>${t('Sprache / Language')}<small>${t('Die Seite wird neu geladen.')}</small></span>
+          <select data-lang="1">${[['de', 'Deutsch'], ['en', 'English']].map(([x, l]) => `<option value="${x}" ${LANG === x ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="set-row"><span>${t('Textgröße')}</span>
           <select data-set="fontScale">${[[1, '100 %'], [1.15, '115 %'], [1.3, '130 %'], [1.5, '150 %']].map(([x, l]) => `<option value="${x}" ${Number(v.fontScale) === x ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label class="set-row"><span>Farbsehschwäche<small>Stellt Signalfarben (Schwarzgeld/sauber, Gefahr/Erfolg) auf gut unterscheidbare Farben um.</small></span>
-          <select data-set="colorblind">${[['aus', 'Aus'], ['protan', 'Protanopie (Rot)'], ['deutan', 'Deuteranopie (Grün)'], ['tritan', 'Tritanopie (Blau)']].map(([x, l]) => `<option value="${x}" ${v.colorblind === x ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="set-row"><span>${t('Farbsehschwäche')}<small>${t('Stellt Signalfarben (Schwarzgeld/sauber, Gefahr/Erfolg) auf gut unterscheidbare Farben um.')}</small></span>
+          <select data-set="colorblind">${[['aus', 'Aus'], ['protan', 'Protanopie (Rot)'], ['deutan', 'Deuteranopie (Grün)'], ['tritan', 'Tritanopie (Blau)']].map(([x, l]) => `<option value="${x}" ${v.colorblind === x ? 'selected' : ''}>${t(l)}</option>`).join('')}</select></label>
         ${check('reduceMotion', 'Weniger Bewegung', 'Keine Blink- und Wackeleffekte, ruhigere Übergänge.')}
         ${check('hints', 'Einführung und Tipps anzeigen')}`;
     } else {
       body = `<div class="legal-text">
-        <p><strong>Was gespeichert wird:</strong> Spielstände, Einstellungen und Fehlerberichte liegen ausschließlich im Speicher dieses Browsers (localStorage).
-        Es gibt keine Konten, keine Werbung, kein Tracking und keine Cookies.</p>
-        <p><strong>Fehlerberichte:</strong> Fehler werden lokal mit technischen Angaben (Version, Browser, Grafikkarte, Fehlerstelle) gesammelt.
-        Namen aus deinem Spielstand werden vorher entfernt. Gesendet wird nur, wenn du es selbst tust
-        ${GITHUB_REPO ? '(als GitHub-Issue, das du vor dem Absenden siehst)' : ''}${REPORT_ENDPOINT ? ' oder der automatischen Übermittlung zustimmst' : ''}.</p>
+        <p><strong>${t('Was gespeichert wird:')}</strong> ${t('Spielstände, Einstellungen und Fehlerberichte liegen ausschließlich im Speicher dieses Browsers (localStorage). Es gibt keine Konten, keine Werbung, kein Tracking und keine Cookies.')}</p>
+        <p><strong>${t('Fehlerberichte:')}</strong> ${t('Fehler werden lokal mit technischen Angaben (Version, Browser, Grafikkarte, Fehlerstelle) gesammelt. Namen aus deinem Spielstand werden vorher entfernt. Gesendet wird nur, wenn du es selbst tust')}
+        ${GITHUB_REPO ? t('(als GitHub-Issue, das du vor dem Absenden siehst)') : ''}${REPORT_ENDPOINT ? ` ${t('oder der automatischen Übermittlung zustimmst')}` : ''}.</p>
         </div>
         ${REPORT_ENDPOINT ? check('sendReports', 'Fehlerberichte automatisch senden') : ''}
         <div class="shell-actions">
-          <button class="px-btn sm" data-shell="errors">FEHLERBERICHTE ANSEHEN</button>
-          <button class="px-btn sm danger" data-shell="wipe">ALLE LOKALEN DATEN LÖSCHEN</button>
+          <button class="px-btn sm" data-shell="errors">${t('FEHLERBERICHTE ANSEHEN')}</button>
+          <button class="px-btn sm danger" data-shell="wipe">${t('ALLE LOKALEN DATEN LÖSCHEN')}</button>
         </div>`;
     }
-    return `${this._head('EINSTELLUNGEN')}
+    return `${this._head(t('EINSTELLUNGEN'))}
       <div class="modal-body shell-body">
         <div class="filter-row stabs">${tabs}</div>
         <div class="set-body">${body}</div>
         <div class="shell-actions">
-          <button class="px-btn sm" data-shell="settings-reset">ALLES ZURÜCKSETZEN</button>
-          <button class="px-btn primary" data-shell="back">FERTIG</button>
+          <button class="px-btn sm" data-shell="settings-reset">${t('ALLES ZURÜCKSETZEN')}</button>
+          <button class="px-btn primary" data-shell="back">${t('FERTIG')}</button>
         </div>
       </div>`;
   }
@@ -326,54 +324,44 @@ export class Shell {
   _legalHtml() {
     const tab = this.legalTab || 'impressum';
     const tabs = [['impressum', 'IMPRESSUM'], ['datenschutz', 'DATENSCHUTZ'], ['lizenzen', 'LIZENZEN & QUELLEN'], ['hinweise', 'HINWEISE']]
-      .map(([id, l]) => `<button class="px-btn sm ${tab === id ? 'active' : ''}" data-shell="ltab" data-tab="${id}">${l}</button>`).join('');
+      .map(([id, l]) => `<button class="px-btn sm ${tab === id ? 'active' : ''}" data-shell="ltab" data-tab="${id}">${t(l)}</button>`).join('');
     const I = IMPRESSUM;
     const body = {
-      impressum: `<h4>Anbieter</h4>
+      impressum: `<h4>${t('Anbieter')}</h4>
         <p>${esc(I.name)}</p>
-        <h4>Kontakt</h4>
-        <p>Über die Issues-Seite des Projekts:<br><a href="${esc(I.contact)}" target="_blank" rel="noopener noreferrer">${esc(I.contact)}</a></p>
-        <p>GitHub-Profil: <a href="${esc(I.github)}" target="_blank" rel="noopener noreferrer">${esc(I.github)}</a></p>
-        <p class="dim">Privates, nicht-kommerzielles Hobbyprojekt ohne Einnahmen, Werbung oder Datenerhebung. Version ${esc(APP_VERSION)} (${esc(BUILD_ID)}).</p>`,
-      datenschutz: `<h4>Datenschutzerklärung</h4>
-        <p><strong>Verantwortlich:</strong> ${esc(I.name)}, erreichbar über ${esc(I.contact)} (siehe Impressum).</p>
-        <p><strong>Hosting:</strong> Das Spiel wird als statische Website über GitHub Pages (GitHub Inc., USA) ausgeliefert.
-        Beim Abruf verarbeitet GitHub technisch notwendige Daten (u. a. IP-Adresse, Zeitpunkt, Browser) in Server-Logs.
-        Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (Bereitstellung der Website). Details: GitHub Privacy Statement.</p>
-        <p><strong>Im Spiel:</strong> Spielstände, Einstellungen und Fehlerberichte werden nur lokal in deinem Browser gespeichert
-        (localStorage) und nicht übertragen. Keine Cookies, kein Tracking, keine Werbung, keine Konten, keine externen Schriften oder Skripte.</p>
-        <p><strong>Fehlerberichte:</strong> Werden nur übermittelt, wenn du sie selbst als GitHub-Issue einreichst. Dabei gelten die Bedingungen von GitHub;
-        du siehst den vollständigen Inhalt vor dem Absenden.</p>
-        <p><strong>Deine Rechte:</strong> Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Beschwerde bei einer Aufsichtsbehörde.
-        Lokale Daten löschst du jederzeit unter Einstellungen → Datenschutz.</p>`,
-      lizenzen: `<h4>Kartendaten</h4>
-        <p>Straßen, Gebäude, Gewässer und Grenzen: <strong>© OpenStreetMap-Mitwirkende</strong>, verfügbar unter der
+        <h4>${t('Kontakt')}</h4>
+        <p>${t('Über die Issues-Seite des Projekts:')}<br><a href="${esc(I.contact)}" target="_blank" rel="noopener noreferrer">${esc(I.contact)}</a></p>
+        <p>${t('GitHub-Profil:')} <a href="${esc(I.github)}" target="_blank" rel="noopener noreferrer">${esc(I.github)}</a></p>
+        <p class="dim">${t('Privates, nicht-kommerzielles Hobbyprojekt ohne Einnahmen, Werbung oder Datenerhebung. Version {v} ({build}).', { v: esc(APP_VERSION), build: esc(BUILD_ID) })}</p>`,
+      datenschutz: `<h4>${t('Datenschutzerklärung')}</h4>
+        <p><strong>${t('Verantwortlich:')}</strong> ${t('{name}, erreichbar über {contact} (siehe Impressum).', { name: esc(I.name), contact: esc(I.contact) })}</p>
+        <p><strong>${t('Hosting:')}</strong> ${t('Das Spiel wird als statische Website über GitHub Pages (GitHub Inc., USA) ausgeliefert. Beim Abruf verarbeitet GitHub technisch notwendige Daten (u. a. IP-Adresse, Zeitpunkt, Browser) in Server-Logs. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (Bereitstellung der Website). Details: GitHub Privacy Statement.')}</p>
+        <p><strong>${t('Im Spiel:')}</strong> ${t('Spielstände, Einstellungen und Fehlerberichte werden nur lokal in deinem Browser gespeichert (localStorage) und nicht übertragen. Keine Cookies, kein Tracking, keine Werbung, keine Konten, keine externen Schriften oder Skripte.')}</p>
+        <p><strong>${t('Fehlerberichte:')}</strong> ${t('Werden nur übermittelt, wenn du sie selbst als GitHub-Issue einreichst. Dabei gelten die Bedingungen von GitHub; du siehst den vollständigen Inhalt vor dem Absenden.')}</p>
+        <p><strong>${t('Deine Rechte:')}</strong> ${t('Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Beschwerde bei einer Aufsichtsbehörde. Lokale Daten löschst du jederzeit unter Einstellungen → Datenschutz.')}</p>`,
+      lizenzen: `<h4>${t('Kartendaten')}</h4>
+        <p>${t('Straßen, Gebäude, Gewässer und Grenzen:')} <strong>${t('© OpenStreetMap-Mitwirkende')}</strong>, ${t('verfügbar unter der')}
         <strong>Open Database License (ODbL) 1.0</strong> – <span class="mono">openstreetmap.org/copyright</span>.
-        Die aufbereiteten Kartenkacheln dieses Spiels sind eine abgeleitete Datenbank und stehen ebenfalls unter der ODbL;
-        sie liegen im Ordner <span class="mono">osm/</span> der Website, das Erzeugungsskript im Quellcode (<span class="mono">tools/build_osm.py</span>).</p>
-        <h4>Software</h4>
-        <p><strong>three.js</strong> – MIT-Lizenz, © 2010–2024 three.js authors<br>
-        <strong>Vite</strong> (Build-Werkzeug) – MIT-Lizenz, © 2019–present VoidZero Inc. and Vite contributors</p>
-        <h4>Grafik, Ton, Musik</h4>
-        <p>Alle Modelle, Texturen, Klänge und die Musik werden im Programm erzeugt. Es werden keine fremden Grafiken, Aufnahmen, Marken oder Schriften verwendet.
-        Logo und App-Icon wurden KI-gestützt für dieses Projekt erstellt.</p>
-        <h4>Dieses Spiel</h4>
-        <p>Quellcode: <strong>MIT-Lizenz</strong>, © 2026 ${esc(I.name)}. Ausgenommen sind Name, Logo und Markengrafiken (alle Rechte vorbehalten)
-        sowie die Kartendaten (ODbL). Vollständiger Text: Datei <span class="mono">LICENSE</span> im Quellcode.</p>`,
-      hinweise: `<h4>Altersempfehlung: ab ${AGE_MIN}</h4>
-        <p>Inhalte: Gewalt mit Schuss- und Stichwaffen, Drogenhandel, Erpressung, Zuhälterei als Spielthema, Korruption, Schimpfwörter.
-        Selbstkennzeichnung; eine Einstufung durch USK/IARC liegt noch nicht vor.</p>
-        <h4>Fiktion</h4>
-        <p>Alle Figuren, Gruppen, Firmen und Amtsträger sind frei erfunden. Orte und Behördenbezeichnungen dienen nur als Kulisse;
-        Namen sind bewusst verfremdet. Das Spiel stellt keine realen Personen oder Familien dar und verherrlicht keine Kriminalität.</p>
-        <h4>Hilfe</h4>
-        <p>Wenn dich Themen des Spiels belasten: Telefonseelsorge 0800 111 0 111 · Sucht &amp; Drogen Hotline 01806 313031.</p>`
+        ${t('Die aufbereiteten Kartenkacheln dieses Spiels sind eine abgeleitete Datenbank und stehen ebenfalls unter der ODbL; sie liegen im Ordner {osm} der Website, das Erzeugungsskript im Quellcode ({script}).', { osm: '<span class="mono">osm/</span>', script: '<span class="mono">tools/build_osm.py</span>' })}</p>
+        <h4>${t('Software')}</h4>
+        <p><strong>three.js</strong> – ${t('MIT-Lizenz')}, © 2010–2024 three.js authors<br>
+        <strong>Vite</strong> ${t('(Build-Werkzeug)')} – ${t('MIT-Lizenz')}, © 2019–present VoidZero Inc. and Vite contributors</p>
+        <h4>${t('Grafik, Ton, Musik')}</h4>
+        <p>${t('Alle Modelle, Texturen, Klänge und die Musik werden im Programm erzeugt. Es werden keine fremden Grafiken, Aufnahmen, Marken oder Schriften verwendet. Logo und App-Icon wurden KI-gestützt für dieses Projekt erstellt.')}</p>
+        <h4>${t('Dieses Spiel')}</h4>
+        <p>${t('Quellcode: {mit}, © 2026 {name}. Ausgenommen sind Name, Logo und Markengrafiken (alle Rechte vorbehalten) sowie die Kartendaten (ODbL). Vollständiger Text: Datei {license} im Quellcode.', { mit: `<strong>${t('MIT-Lizenz')}</strong>`, name: esc(I.name), license: '<span class="mono">LICENSE</span>' })}</p>`,
+      hinweise: `<h4>${t('Altersempfehlung: ab {age}', { age: AGE_MIN })}</h4>
+        <p>${t('Inhalte: Gewalt mit Schuss- und Stichwaffen, Drogenhandel, Erpressung, Zuhälterei als Spielthema, Korruption, Schimpfwörter. Selbstkennzeichnung; eine Einstufung durch USK/IARC liegt noch nicht vor.')}</p>
+        <h4>${t('Fiktion')}</h4>
+        <p>${t('Alle Figuren, Gruppen, Firmen und Amtsträger sind frei erfunden. Orte und Behördenbezeichnungen dienen nur als Kulisse; Namen sind bewusst verfremdet. Das Spiel stellt keine realen Personen oder Familien dar und verherrlicht keine Kriminalität.')}</p>
+        <h4>${t('Hilfe')}</h4>
+        <p>${t('Wenn dich Themen des Spiels belasten: Telefonseelsorge 0800 111 0 111 · Sucht &amp; Drogen Hotline 01806 313031.')}</p>`
     }[tab];
-    return `${this._head('RECHTLICHES')}
+    return `${this._head(t('RECHTLICHES'))}
       <div class="modal-body shell-body">
         <div class="filter-row stabs">${tabs}</div>
         <div class="legal-text">${body}</div>
-        <div class="shell-actions"><button class="px-btn primary" data-shell="back">ZURÜCK</button></div>
+        <div class="shell-actions"><button class="px-btn primary" data-shell="back">${t('ZURÜCK')}</button></div>
       </div>`;
   }
 
@@ -382,32 +370,31 @@ export class Shell {
     const rows = list.map((r) => `<div class="err-row">
         <div><strong>${esc(r.name)}</strong>: ${esc(r.message)}<br><span class="dim">${fmtDate(Date.parse(r.at))} · v${esc(r.version)} · ${esc(r.source)}</span></div>
         <div class="slot-btns">
-          <button class="px-btn sm" data-shell="err-copy" data-id="${r.id}">KOPIEREN</button>
-          ${GITHUB_REPO ? `<button class="px-btn sm primary" data-shell="err-issue" data-id="${r.id}">MELDEN</button>` : ''}
-        </div></div>`).join('') || '<p class="dim">Keine Fehler aufgezeichnet. Sehr gut.</p>';
-    return `${this._head('FEHLERBERICHTE', '<span class="badge-gold">LOKAL</span>')}
+          <button class="px-btn sm" data-shell="err-copy" data-id="${r.id}">${t('KOPIEREN')}</button>
+          ${GITHUB_REPO ? `<button class="px-btn sm primary" data-shell="err-issue" data-id="${r.id}">${t('MELDEN')}</button>` : ''}
+        </div></div>`).join('') || `<p class="dim">${t('Keine Fehler aufgezeichnet. Sehr gut.')}</p>`;
+    return `${this._head(t('FEHLERBERICHTE'), `<span class="badge-gold">${t('LOKAL')}</span>`)}
       <div class="modal-body shell-body">
-        <p class="dim">Berichte enthalten Version, Browser, Grafikkarte, Fehlerstelle und die letzten Menü-/Spielaktionen – keine Namen aus deinem Spielstand.
-        „Melden“ öffnet ein vorausgefülltes GitHub-Issue, das du vor dem Absenden prüfen kannst.</p>
+        <p class="dim">${t('Berichte enthalten Version, Browser, Grafikkarte, Fehlerstelle und die letzten Menü-/Spielaktionen – keine Namen aus deinem Spielstand. „Melden“ öffnet ein vorausgefülltes GitHub-Issue, das du vor dem Absenden prüfen kannst.')}</p>
         <div class="slot-list">${rows}</div>
         <div class="shell-actions">
-          <button class="px-btn sm danger" data-shell="err-clear" ${list.length ? '' : 'disabled'}>LISTE LEEREN</button>
-          <button class="px-btn primary" data-shell="back">ZURÜCK</button>
+          <button class="px-btn sm danger" data-shell="err-clear" ${list.length ? '' : 'disabled'}>${t('LISTE LEEREN')}</button>
+          <button class="px-btn primary" data-shell="back">${t('ZURÜCK')}</button>
         </div>
       </div>`;
   }
 
   _crashHtml() {
     const r = this.crashReport;
-    return `${this._head('ETWAS IST SCHIEFGELAUFEN', '<span class="badge-red">FEHLER</span>')}
+    return `${this._head(t('ETWAS IST SCHIEFGELAUFEN'), `<span class="badge-red">${t('FEHLER')}</span>`)}
       <div class="modal-body shell-body">
-        <p>Ein unerwarteter Fehler ist aufgetreten. Dein Spielstand wurde gerade gesichert.</p>
+        <p>${t('Ein unerwarteter Fehler ist aufgetreten. Dein Spielstand wurde gerade gesichert.')}</p>
         <pre class="err-pre">${esc(r ? `${r.name}: ${r.message}` : '')}</pre>
         <div class="title-menu">
-          <button class="px-btn primary lg" data-shell="crash-continue">WEITERSPIELEN</button>
-          <button class="px-btn lg" data-shell="crash-reload">NEU LADEN</button>
-          <button class="px-btn lg" data-shell="err-copy" data-id="${r ? r.id : ''}">BERICHT KOPIEREN</button>
-          ${GITHUB_REPO ? `<button class="px-btn lg" data-shell="err-issue" data-id="${r ? r.id : ''}">ALS GITHUB-ISSUE MELDEN</button>` : ''}
+          <button class="px-btn primary lg" data-shell="crash-continue">${t('WEITERSPIELEN')}</button>
+          <button class="px-btn lg" data-shell="crash-reload">${t('NEU LADEN')}</button>
+          <button class="px-btn lg" data-shell="err-copy" data-id="${r ? r.id : ''}">${t('BERICHT KOPIEREN')}</button>
+          ${GITHUB_REPO ? `<button class="px-btn lg" data-shell="err-issue" data-id="${r ? r.id : ''}">${t('ALS GITHUB-ISSUE MELDEN')}</button>` : ''}
         </div>
       </div>`;
   }
@@ -441,16 +428,16 @@ export class Shell {
       case 'stab': this.settingsTab = d.tab; this._render(); break;
       case 'ltab': this.legalTab = d.tab; this._render(); break;
       case 'save-slot':
-        if (this.engine.save(d.slot)) { store.currentSlot = d.slot; this.ui.toast(`Gespeichert: ${slotName(d.slot)}`, 'success'); }
-        else this.ui.toast(store.lastError || 'Speichern fehlgeschlagen', 'error');
+        if (this.engine.save(d.slot)) { store.currentSlot = d.slot; this.ui.toast(t('Gespeichert: {slot}', { slot: slotName(d.slot) }), 'success'); }
+        else this.ui.toast(store.lastError || t('Speichern fehlgeschlagen'), 'error');
         this._render();
         break;
       case 'load-slot': this._loadSlot(d.slot); break;
       case 'delete-slot':
-        if (this.confirmDelete !== d.slot) { this.confirmDelete = d.slot; this.ui.toast(`Nochmal LÖSCHEN klicken, um ${slotName(d.slot)} endgültig zu löschen.`, 'error'); return; }
+        if (this.confirmDelete !== d.slot) { this.confirmDelete = d.slot; this.ui.toast(t('Nochmal LÖSCHEN klicken, um {slot} endgültig zu löschen.', { slot: slotName(d.slot) }), 'error'); return; }
         this.confirmDelete = null;
         store.remove(d.slot);
-        this.ui.toast(`${slotName(d.slot)} gelöscht.`, 'info');
+        this.ui.toast(t('{slot} gelöscht.', { slot: slotName(d.slot) }), 'info');
         this._render();
         break;
       case 'export-slot': {
@@ -469,13 +456,13 @@ export class Shell {
       case 'keys-reset': settings.set('keys', JSON.parse(JSON.stringify(DEFAULT_KEYS))); this._render(); break;
       case 'settings-reset': settings.reset(); this._render(); break;
       case 'wipe':
-        if (!this.confirmWipe) { this.confirmWipe = true; this.ui.toast('Nochmal klicken: löscht alle Spielstände, Einstellungen und Berichte.', 'error'); return; }
+        if (!this.confirmWipe) { this.confirmWipe = true; this.ui.toast(t('Nochmal klicken: löscht alle Spielstände, Einstellungen und Berichte.'), 'error'); return; }
         Object.keys(localStorage).filter((k) => k.startsWith('berlin_syndikat')).forEach((k) => localStorage.removeItem(k));
         window.location.reload();
         break;
       case 'err-copy': {
         const r = this.reporter.list().find((x) => x.id === d.id) || this.crashReport;
-        if (r) navigator.clipboard?.writeText(this.reporter.format(r)).then(() => this.ui.toast('Bericht kopiert.', 'success'), () => this.ui.toast('Kopieren nicht möglich.', 'error'));
+        if (r) navigator.clipboard?.writeText(this.reporter.format(r)).then(() => this.ui.toast(t('Bericht kopiert.'), 'success'), () => this.ui.toast(t('Kopieren nicht möglich.'), 'error'));
         break;
       }
       case 'err-issue': {
@@ -501,42 +488,50 @@ export class Shell {
       this.ui._afterLoad();
       this._syncPause();
       const warn = this.engine.store.lastError;
-      this.ui.toast(warn || `Geladen: ${slotName(slot)}`, warn ? 'error' : 'success');
+      this.ui.toast(warn || t('Geladen: {slot}', { slot: slotName(slot) }), warn ? 'error' : 'success');
     } else {
-      this.ui.toast(this.engine.store.lastError || 'Spielstand konnte nicht geladen werden.', 'error');
+      this.ui.toast(this.engine.store.lastError || t('Spielstand konnte nicht geladen werden.'), 'error');
       this._render();
     }
   }
 
   _onChange(e) {
-    const t = e.target;
-    if (t.dataset.shellFile === 'import' && t.files && t.files[0]) {
+    const el = e.target;
+    if (el.dataset.shellFile === 'import' && el.files && el.files[0]) {
       const slot = SLOTS.find((s) => s !== 'auto' && !this.engine.store.has(s)) || '3';
-      t.files[0].text().then((text) => {
+      el.files[0].text().then((text) => {
         try {
           this.engine.store.importText(text, slot, () => this.engine._fresh({}));
-          this.ui.toast(`Importiert in ${slotName(slot)}.`, 'success');
+          this.ui.toast(t('Importiert in {slot}.', { slot: slotName(slot) }), 'success');
         } catch (err) {
-          this.ui.toast(`Import fehlgeschlagen: ${err.message}`, 'error');
+          this.ui.toast(t('Import fehlgeschlagen: {err}', { err: err.message }), 'error');
         }
         this._render();
       });
       return;
     }
-    const key = t.dataset.set;
+    // Sprache: speichern und Seite neu laden
+    if (el.dataset.lang) {
+      if (el.value !== LANG) {
+        try { if (this.inGame) this.engine.save('auto'); } catch { /* weiter */ }
+        setLang(el.value);
+      }
+      return;
+    }
+    const key = el.dataset.set;
     if (!key) return;
-    let val = t.type === 'checkbox' ? t.checked : t.value;
+    let val = el.type === 'checkbox' ? el.checked : el.value;
     if (key === 'fontScale' || key === 'pixelSize') val = Number(val);
     settings.set(key, val);
-    if (t.tagName === 'SELECT' || t.type === 'checkbox') this._render();
+    if (el.tagName === 'SELECT' || el.type === 'checkbox') this._render();
   }
 
   _onInput(e) {
-    const t = e.target;
-    if (t.type !== 'range' || !t.dataset.set) return;
-    settings.set(t.dataset.set, Number(t.value));
-    const b = t.parentElement.querySelector('b');
-    if (b) b.textContent = `${Math.round(Number(t.value) * 100)} %`;
+    const el = e.target;
+    if (el.type !== 'range' || !el.dataset.set) return;
+    settings.set(el.dataset.set, Number(el.value));
+    const b = el.parentElement.querySelector('b');
+    if (b) b.textContent = `${Math.round(Number(el.value) * 100)} %`;
   }
 
   // ------------------------------------------------------------------ Anzeige-Optionen
@@ -558,7 +553,7 @@ export class Shell {
       if (this._fpsT > 0.5) {
         this._fpsT = 0;
         const q = this.world.quality;
-        this.elFps.textContent = `${Math.round(this.world.fps)} FPS · ${q ? q.label : ''} · ${Math.round((this.world.renderScale || 1) * (this.world.dynScale || 1) * 100)} %`;
+        this.elFps.textContent = `${Math.round(this.world.fps)} FPS · ${q ? t(q.label) : ''} · ${Math.round((this.world.renderScale || 1) * (this.world.dynScale || 1) * 100)} %`;
       }
     }
     const e = this.engine;
@@ -566,16 +561,16 @@ export class Shell {
     this.elJail.classList.toggle('hidden', !jailed);
     if (jailed) {
       const h = e.jailHoursLeft();
-      const txt = `${e.state.bossName} sitzt in der U-Haft-Anstalt Alt-Moabit.`;
+      const txt = t('{boss} sitzt in der U-Haft-Anstalt Alt-Moabit.', { boss: e.state.bossName });
       if (this._jailTxt !== txt) { this._jailTxt = txt; document.getElementById('jail-text').textContent = txt; }
-      document.getElementById('jail-clock').textContent = `noch ${h} h`;
+      document.getElementById('jail-clock').textContent = t('noch {h} h', { h });
     }
     const watched = this.inGame && !jailed && (e.isWatched() || e.isWeak());
     this.elWatch.classList.toggle('hidden', !watched);
     if (watched) {
       const parts = [];
-      if (e.isWatched()) parts.push(`BEOBACHTUNG ${e.state.watchUntil - e.now} h`);
-      if (e.isWeak()) parts.push(`GESCHWÄCHT ${e.state.weakUntil - e.now} h`);
+      if (e.isWatched()) parts.push(t('BEOBACHTUNG {h} h', { h: e.state.watchUntil - e.now }));
+      if (e.isWeak()) parts.push(t('GESCHWÄCHT {h} h', { h: e.state.weakUntil - e.now }));
       this.elWatch.textContent = parts.join(' · ');
     }
   }

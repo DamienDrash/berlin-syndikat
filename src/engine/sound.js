@@ -1,6 +1,7 @@
 // Ton: vollständig synthetisch (Web Audio), keine fremden Aufnahmen.
 // Kanäle: Effekte, Musik, Umgebung – jeweils mit eigener Lautstärke über einen Master.
 import { settings } from './settings.js';
+import { t } from '../i18n/index.js';
 
 const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -357,8 +358,8 @@ export const RADIO = [
   { name: 'Tunnel 101 – Techno', bpm: 128, style: 'techno', prog: [[45, 48, 52], [45, 48, 52], [41, 45, 48], [43, 47, 50]] },
   { name: 'Spree Swing', bpm: 116, style: 'swing', prog: [[50, 53, 57], [43, 47, 50], [48, 52, 55], [45, 48, 52]] },
   { name: 'Schlagerwelle Ost', bpm: 124, style: 'schlager', prog: [[48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48]] },
-  { name: 'Funkscanner', bpm: 90, style: 'scanner', prog: [[45, 48, 52]] },
-  { name: 'Radio aus', bpm: 90, style: 'off', prog: [[45, 48, 52]] }
+  { name: t('Funkscanner'), bpm: 90, style: 'scanner', prog: [[45, 48, 52]] },
+  { name: t('Radio aus'), bpm: 90, style: 'off', prog: [[45, 48, 52]] }
 ];
 
 export const sfx = new PixelSound();

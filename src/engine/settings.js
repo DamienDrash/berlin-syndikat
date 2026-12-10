@@ -1,26 +1,27 @@
 // Einstellungen: Grafik, Ton, Steuerung, Barrierefreiheit. Gespeichert im Browser.
+import { t } from '../i18n/index.js';
 
 const KEY = 'berlin_syndikat_settings';
 
 export const ACTIONS = [
-  { id: 'up', label: 'Vorwärts / Gas' },
-  { id: 'down', label: 'Rückwärts / Bremse' },
-  { id: 'left', label: 'Links' },
-  { id: 'right', label: 'Rechts' },
-  { id: 'sprint', label: 'Sprinten / Boost' },
-  { id: 'attack', label: 'Angriff (Autoziel)' },
-  { id: 'interact', label: 'Ansprechen / Hehler' },
-  { id: 'vehicle', label: 'Fahrzeug knacken / aussteigen' },
-  { id: 'handbrake', label: 'Handbremse (im Fahrzeug)' },
-  { id: 'view', label: 'Fahransicht wechseln (Verfolger / Cockpit / Draufsicht)' },
-  { id: 'radio', label: 'Radiosender wechseln' },
-  { id: 'reload', label: 'Nachladen' },
-  { id: 'cancel', label: 'Auftrag abbrechen' },
-  { id: 'rotLeft', label: 'Kamera links drehen' },
-  { id: 'rotRight', label: 'Kamera rechts drehen' },
-  { id: 'mode', label: 'Straße / Stadt umschalten' },
-  { id: 'journal', label: 'Akte öffnen / schließen' },
-  { id: 'pause', label: 'Pause-Menü' }
+  { id: 'up', label: t('Vorwärts / Gas') },
+  { id: 'down', label: t('Rückwärts / Bremse') },
+  { id: 'left', label: t('Links') },
+  { id: 'right', label: t('Rechts') },
+  { id: 'sprint', label: t('Sprinten / Boost') },
+  { id: 'attack', label: t('Angriff (Autoziel)') },
+  { id: 'interact', label: t('Ansprechen / Hehler') },
+  { id: 'vehicle', label: t('Fahrzeug knacken / aussteigen') },
+  { id: 'handbrake', label: t('Handbremse (im Fahrzeug)') },
+  { id: 'view', label: t('Fahransicht wechseln (Verfolger / Cockpit / Draufsicht)') },
+  { id: 'radio', label: t('Radiosender wechseln') },
+  { id: 'reload', label: t('Nachladen') },
+  { id: 'cancel', label: t('Auftrag abbrechen') },
+  { id: 'rotLeft', label: t('Kamera links drehen') },
+  { id: 'rotRight', label: t('Kamera rechts drehen') },
+  { id: 'mode', label: t('Straße / Stadt umschalten') },
+  { id: 'journal', label: t('Akte öffnen / schließen') },
+  { id: 'pause', label: t('Pause-Menü') }
 ];
 
 export const DEFAULT_KEYS = {
@@ -46,10 +47,10 @@ export const DEFAULT_KEYS = {
 
 // Grafikstufen: Pixeldichte, Schatten, Sichtweite (Kachelradius), Verkehrsdichte, Nachbearbeitung
 export const QUALITY = {
-  niedrig: { label: 'Niedrig', pixelRatio: 0.75, shadows: false, shadowSize: 1024, tileRadius: 1, traffic: 0.45, crowd: 0.5, post: false },
-  mittel: { label: 'Mittel', pixelRatio: 1, shadows: true, shadowSize: 1024, tileRadius: 1, traffic: 0.75, crowd: 0.75, post: true },
-  hoch: { label: 'Hoch', pixelRatio: 1.25, shadows: true, shadowSize: 2048, tileRadius: 2, traffic: 1, crowd: 1, post: true },
-  ultra: { label: 'Ultra', pixelRatio: 2, shadows: true, shadowSize: 4096, tileRadius: 2, traffic: 1.2, crowd: 1.2, post: true }
+  niedrig: { label: t('Niedrig'), pixelRatio: 0.75, shadows: false, shadowSize: 1024, tileRadius: 1, traffic: 0.45, crowd: 0.5, post: false },
+  mittel: { label: t('Mittel'), pixelRatio: 1, shadows: true, shadowSize: 1024, tileRadius: 1, traffic: 0.75, crowd: 0.75, post: true },
+  hoch: { label: t('Hoch'), pixelRatio: 1.25, shadows: true, shadowSize: 2048, tileRadius: 2, traffic: 1, crowd: 1, post: true },
+  ultra: { label: t('Ultra'), pixelRatio: 2, shadows: true, shadowSize: 4096, tileRadius: 2, traffic: 1.2, crowd: 1.2, post: true }
 };
 
 export const DEFAULTS = {

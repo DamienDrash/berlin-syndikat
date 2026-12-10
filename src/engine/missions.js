@@ -3,6 +3,7 @@ import { Crowd } from './models.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
 import { MISSION_CATS, WEAPONS, VEHICLE_STATS, VEHICLE_CLASSES } from '../data/streetCatalog.js';
 import { sfx } from './sound.js';
+import { t } from '../i18n/index.js';
 
 // ---------------------------------------------------------------------------
 // Aufträge in der 3D-Stadt: Zielmarker, Nah- und Fernkampf, Begleitschutz,
@@ -382,7 +383,7 @@ export class MissionRunner {
       else {
         sfx.empty();
         this.attackCd = 0.4;
-        if (this.cb.onToast) this.cb.onToast(`Keine Munition für ${def.name}!`, 'error');
+        if (this.cb.onToast) this.cb.onToast(t('Keine Munition für {weapon}!', { weapon: def.name }), 'error');
       }
       return;
     }
@@ -441,7 +442,7 @@ export class MissionRunner {
           this.world.traffic.removePolice(hit.police);
           this._explosion(pm.x, pm.z, 7, null, hit.police);
           if (this.cb.addWanted) this.cb.addWanted(0.6);
-          if (this.cb.onToast) this.cb.onToast('Streifenwagen ausgeschaltet!', 'error');
+          if (this.cb.onToast) this.cb.onToast(t('Streifenwagen ausgeschaltet!'), 'error');
         }
       }
     }
@@ -569,7 +570,7 @@ export class MissionRunner {
   _destroyPlayerVehicle() {
     const pl = this.player;
     const x = pl.pos.x, z = pl.pos.z;
-    const name = VEHICLE_STATS[pl.vehicleType]?.name || 'Fahrzeug';
+    const name = VEHICLE_STATS[pl.vehicleType]?.name || t('Fahrzeug');
     const twoWheel = pl.inVehicle === 'bike';
     const mesh = pl.wreckVehicle();
     if (mesh) this.wrecks.push({ mesh, t: 20, x, z });
@@ -580,7 +581,7 @@ export class MissionRunner {
     this.burnWarned = false;
     if (!twoWheel) this._explosion(x, z, 7, null, null, true);
     this._hurtPlayer(twoWheel ? 12 : 30);
-    if (this.cb.onToast) this.cb.onToast(twoWheel ? `${name} ist Schrott.` : `${name} explodiert!`, 'error');
+    if (this.cb.onToast) this.cb.onToast(twoWheel ? t('{vehicle} ist Schrott.', { vehicle: name }) : t('{vehicle} explodiert!', { vehicle: name }), 'error');
     if (this.cb.addWanted) this.cb.addWanted(0.3);
   }
 
@@ -648,7 +649,7 @@ export class MissionRunner {
       const frac = pl.vehicleHp / pl.vehicleMaxHp;
       if (frac < 0.25 && !pl.vehicleBurn) {
         pl.vehicleBurn = 5;
-        if (!this.burnWarned && this.cb.onToast) { this.burnWarned = true; this.cb.onToast('Dein Fahrzeug brennt! Raus da (F)!', 'error'); }
+        if (!this.burnWarned && this.cb.onToast) { this.burnWarned = true; this.cb.onToast(t('Dein Fahrzeug brennt! Raus da (F)!'), 'error'); }
       }
       if (pl.vehicleBurn > 0) {
         pl.vehicleBurn -= dt;
@@ -696,21 +697,21 @@ export class MissionRunner {
   vehicleAction() {
     const pl = this.player;
     if (this.world.mode !== 'street') return null;
-    if (this.crack) { this._cancelCrack('Knacken abgebrochen'); return null; }
+    if (this.crack) { this._cancelCrack(t('Knacken abgebrochen')); return null; }
     if (pl.inVehicle) {
       const type = pl.exitVehicle();
-      return `${VEHICLE_STATS[type]?.name || 'Fahrzeug'} abgestellt`;
+      return t('{vehicle} abgestellt', { vehicle: VEHICLE_STATS[type]?.name || t('Fahrzeug') });
     }
     const p = pl.pos;
     if (pl.parked && Math.hypot(pl.parked.x - p.x, pl.parked.z - p.z) < 4.5) {
       pl.enterParked();
       sfx.unlock();
-      return 'Eingestiegen';
+      return t('Eingestiegen');
     }
     const traffic = this.world.traffic;
     const pol = traffic.findNearestPolice(p.x, p.z, 5);
     const veh = pol ? null : traffic.findNearestVehicle(p.x, p.z, 6);
-    if (!pol && !veh) return 'Kein Fahrzeug in der Nähe';
+    if (!pol && !veh) return t('Kein Fahrzeug in der Nähe');
     const type = pol ? (pol.sek ? 'van' : 'police') : veh.model;
     const st = this.cb.getPlayerStats ? this.cb.getPlayerStats() : { crackMult: 1 };
     const need = (VEHICLE_STATS[type]?.crack || 2.5) * st.crackMult;
@@ -734,7 +735,7 @@ export class MissionRunner {
     const src = c.agent ? c.agent.mesh : c.pol.mesh;
     const vx = src.position.x, vz = src.position.z;
     if (Math.hypot(vx - p.x, vz - p.z) > 7 || Math.hypot(c.x - p.x, c.z - p.z) > 3 || (c.pol && c.pol.life <= 0) || (c.agent && !c.agent.line)) {
-      this._cancelCrack('Knacken abgebrochen');
+      this._cancelCrack(t('Knacken abgebrochen'));
       return;
     }
     c.t += dt;
@@ -758,9 +759,9 @@ export class MissionRunner {
     if (!twoWheel && !c.pol && Math.random() < st.alarm && this.cb.addWanted) {
       this.cb.addWanted(1);
       sfx.carAlarm();
-      if (this.cb.onToast) this.cb.onToast('Alarmanlage! Die Polizei ist unterwegs.', 'error');
+      if (this.cb.onToast) this.cb.onToast(t('Alarmanlage! Die Polizei ist unterwegs.'), 'error');
     } else if (this.cb.onToast) {
-      this.cb.onToast(`${VEHICLE_STATS[c.type]?.name || 'Fahrzeug'} geknackt!`, 'success');
+      this.cb.onToast(t('{vehicle} geknackt!', { vehicle: VEHICLE_STATS[c.type]?.name || t('Fahrzeug') }), 'success');
     }
     if (this.cb.onVehicleStolen) this.cb.onVehicleStolen(c.type, !!c.pol);
     const a = this.active;
@@ -807,7 +808,7 @@ export class MissionRunner {
 
     if (a.timeLeft > 0) {
       a.timeLeft -= dt;
-      if (a.timeLeft <= 0) { this._fail('Zeit abgelaufen'); return; }
+      if (a.timeLeft <= 0) { this._fail(t('Zeit abgelaufen')); return; }
     }
 
     // Weit entfernte Ziele nachträglich auf eine Straße setzen, sobald die Kachel geladen ist
@@ -834,7 +835,7 @@ export class MissionRunner {
           const type = this.player.vehicleType;
           this.player.dropVehicle();
           this.player.stolen = false;
-          if (this.cb.onToast) this.cb.onToast(`${VEHICLE_STATS[type]?.name || 'Fahrzeug'} abgeliefert`);
+          if (this.cb.onToast) this.cb.onToast(t('{vehicle} abgeliefert', { vehicle: VEHICLE_STATS[type]?.name || t('Fahrzeug') }));
         }
         sfx.click();
         this._nextStep();
@@ -1099,12 +1100,12 @@ export class MissionRunner {
     const { def, ammo, temp } = this.currentWeapon();
     if (def.type !== 'gun') return { name: def.name, gun: false };
     const loaded = this._loaded(def, ammo);
-    return { name: def.name + (temp ? ' (geliehen)' : ''), gun: true, mag: loaded, reserve: Math.max(0, ammo - loaded), reloading: this.reloadT > 0 };
+    return { name: def.name + (temp ? t(' (geliehen)') : ''), gun: true, mag: loaded, reserve: Math.max(0, ammo - loaded), reloading: this.reloadT > 0 };
   }
 
   getCrackHud() {
     if (!this.crack) return null;
-    return { name: VEHICLE_STATS[this.crack.type]?.name || 'Fahrzeug', progress: Math.min(1, this.crack.t / this.crack.need) };
+    return { name: VEHICLE_STATS[this.crack.type]?.name || t('Fahrzeug'), progress: Math.min(1, this.crack.t / this.crack.need) };
   }
 
   getHud() {
@@ -1116,10 +1117,10 @@ export class MissionRunner {
     if (st.type === 'hold') progress = Math.min(1, a.holdT / st.secs);
     if (st.type === 'fight') {
       const left = this.enemies.filter((e) => e.hp > 0).length;
-      text = `${st.text} – noch ${left}`;
+      text = t('{text} – noch {n}', { text: st.text, n: left });
     }
-    if (st.type === 'drive' && !this.player.inVehicle) text = `${st.text} (Fahrzeug knacken: F)`;
-    if (st.type === 'hold' && st.inVehicle && !this.player.inVehicle) text = `${st.text} (im Fahrzeug)`;
+    if (st.type === 'drive' && !this.player.inVehicle) text = t('{text} (Fahrzeug knacken: F)', { text: st.text });
+    if (st.type === 'hold' && st.inVehicle && !this.player.inVehicle) text = t('{text} (im Fahrzeug)', { text: st.text });
     return {
       title: a.job.name,
       cat: a.job.cat,

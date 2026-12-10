@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Crowd } from './models.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
 import { STREET_NPCS, CHOP_SHOPS } from '../data/streetCatalog.js';
+import { t } from '../i18n/index.js';
 
 // ---------------------------------------------------------------------------
 // Leute auf der Straße, die Aufträge anbieten (gelbes „!“), und
@@ -128,9 +129,9 @@ export class StreetLife {
   // Hinweistext für das HUD
   hint() {
     if (this.world.mode !== 'street') return null;
-    if (this.player.inVehicle && this.player.stolen && this.nearChop()) return 'E: Fahrzeug beim Hehler verkaufen';
+    if (this.player.inVehicle && this.player.stolen && this.nearChop()) return t('E: Fahrzeug beim Hehler verkaufen');
     const n = this.nearNpc();
-    if (n && !this.player.inVehicle) return `E: ${n.def.name} ansprechen`;
+    if (n && !this.player.inVehicle) return t('E: {name} ansprechen', { name: n.def.name });
     return null;
   }
 

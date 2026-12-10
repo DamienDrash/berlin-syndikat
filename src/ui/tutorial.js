@@ -3,48 +3,49 @@
 import { settings, keyLabel } from '../engine/settings.js';
 import { sfx } from '../engine/sound.js';
 import { portraitFor } from './portrait.js';
+import { t } from '../i18n/index.js';
 
 const k = (action) => keyLabel((settings.values.keys[action] || [])[0]);
 
 export const STEPS = [
   {
     id: 'move',
-    text: () => `Lauf los: <strong>${k('up')} ${k('left')} ${k('down')} ${k('right')}</strong> bewegt dich, <strong>${k('sprint')}</strong> sprintet. Mausrad zoomt.`,
+    text: () => t('Lauf los: <strong>{up} {left} {down} {right}</strong> bewegt dich, <strong>{sprint}</strong> sprintet. Mausrad zoomt.', { up: k('up'), left: k('left'), down: k('down'), right: k('right'), sprint: k('sprint') }),
     done: (c) => c.moved > 25
   },
   {
     id: 'offers',
-    text: () => `Rechts auf dem Zettel stehen Aufträge. Klick drauf oder öffne die <strong>Akte (${k('journal')})</strong> und starte einen mit <strong>LOS</strong>.`,
+    text: () => t('Rechts auf dem Zettel stehen Aufträge. Klick drauf oder öffne die <strong>Akte ({journal})</strong> und starte einen mit <strong>LOS</strong>.', { journal: k('journal') }),
     done: (c) => Boolean(c.engine.activeJob) || c.s.stats.missions > 0
   },
   {
     id: 'mission',
-    text: () => 'Folge dem <strong>gelben Marker</strong>; der Zettel rechts sagt dir, was zu tun ist. Linksklick oder <strong>' + k('attack') + '</strong> greift an, <strong>' + k('reload') + '</strong> lädt nach.',
+    text: () => t('Folge dem <strong>gelben Marker</strong>; der Zettel rechts sagt dir, was zu tun ist. Linksklick oder <strong>{attack}</strong> greift an, <strong>{reload}</strong> lädt nach.', { attack: k('attack'), reload: k('reload') }),
     done: (c) => c.s.stats.missions > 0
   },
   {
     id: 'car',
-    text: () => `Geh zu einem Auto und halte dich daneben: <strong>${k('vehicle')}</strong> knackt es. Je besser dein Knacken, desto schneller und leiser.`,
+    text: () => t('Geh zu einem Auto und halte dich daneben: <strong>{vehicle}</strong> knackt es. Je besser dein Knacken, desto schneller und leiser.', { vehicle: k('vehicle') }),
     done: (c) => c.s.stats.cars > 0 || c.world.player.inVehicle
   },
   {
     id: 'npc',
-    text: () => `Leute mit gelbem <strong>!</strong> haben Arbeit. Geh hin und drück <strong>${k('interact')}</strong>. Geklaute Wagen verkaufst du beim Hehler (gelbes Quadrat).`,
+    text: () => t('Leute mit gelbem <strong>!</strong> haben Arbeit. Geh hin und drück <strong>{interact}</strong>. Geklaute Wagen verkaufst du beim Hehler (gelbes Quadrat).', { interact: k('interact') }),
     done: (c) => Object.keys(c.s.contacts).length > c.startContacts || c.s.stats.missions > 1
   },
   {
     id: 'crew',
-    text: () => `Mit Geld und Respekt holst du dir Leute: <strong>Akte (${k('journal')}) → Crew</strong> → anwerben oder Söldner bezahlen.`,
+    text: () => t('Mit Geld und Respekt holst du dir Leute: <strong>Akte ({journal}) → Crew</strong> → anwerben oder Söldner bezahlen.', { journal: k('journal') }),
     done: (c) => c.s.crew.length > 1
   },
   {
     id: 'task',
-    text: () => 'Gib deinen Leuten eine <strong>Aufgabe</strong> (Dealen, Schutzgeld …). Das Geld fließt stündlich in die Kasse – Löhne werden um Mitternacht fällig.',
+    text: () => t('Gib deinen Leuten eine <strong>Aufgabe</strong> (Dealen, Schutzgeld …). Das Geld fließt stündlich in die Kasse – Löhne werden um Mitternacht fällig.'),
     done: (c) => c.s.crew.some((m) => m.status === 'aufgabe' || m.status === 'wache')
   },
   {
     id: 'end',
-    text: () => `Das Wichtigste sitzt. Ziel: <strong>Großfamilie</strong> werden. <strong>${k('mode')}</strong> zeigt den Stadtplan, <strong>${k('journal')}</strong> die Akte, <strong>${k('pause')}</strong> das Menü. Zahl pünktlich – und pass auf die Polizei auf.`,
+    text: () => t('Das Wichtigste sitzt. Ziel: <strong>Großfamilie</strong> werden. <strong>{mode}</strong> zeigt den Stadtplan, <strong>{journal}</strong> die Akte, <strong>{pause}</strong> das Menü. Zahl pünktlich – und pass auf die Polizei auf.', { mode: k('mode'), journal: k('journal'), pause: k('pause') }),
     done: (c) => c.t > 14
   }
 ];
@@ -98,7 +99,7 @@ export class Tutorial {
     if (!step) { st.done = true; return; }
     if (this.renderedStep !== st.step) {
       this.renderedStep = st.step;
-      this.elStep.textContent = `TIPP ${st.step + 1}/${STEPS.length}`;
+      this.elStep.textContent = t('TIPP {n}/{total}', { n: st.step + 1, total: STEPS.length });
       this.elText.innerHTML = step.text();
       this.el.classList.remove('tutorial-done');
     }

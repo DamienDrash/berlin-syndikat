@@ -2,6 +2,8 @@
 // Lokale equirektangulare Projektion um LAT0/LON0, identisch zu tools/build_osm.py.
 // x = Osten, z = Süden (Norden ist -z). Geodaten: (c) OpenStreetMap-Mitwirkende, ODbL.
 
+import { t } from '../i18n/index.js';
+
 export const LAT0 = 52.515;
 export const LON0 = 13.40;
 const PHI = (LAT0 * Math.PI) / 180;
@@ -40,7 +42,7 @@ export const BERLIN_BOUNDS = { minX: -20000, maxX: 20000, minZ: -20000, maxZ: 20
 export async function loadOverview(onProgress = () => {}) {
   const url = new URL('osm/overview.json', document.baseURI).href;
   const resp = await fetch(url);
-  if (!resp.ok) throw new Error(`Kartendaten nicht ladbar (HTTP ${resp.status})`);
+  if (!resp.ok) throw new Error(t('Kartendaten nicht ladbar (HTTP {status})', { status: resp.status }));
   const total = Number(resp.headers.get('content-length')) || 0;
   let text;
   if (resp.body && total) {

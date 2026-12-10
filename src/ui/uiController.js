@@ -10,16 +10,18 @@ import { wealthFactor } from '../engine/gameState.js';
 import { sfx } from '../engine/sound.js';
 import { iconSvg, hydrateIcons } from './icons.js';
 import { portraitFor, portraitImg } from './portrait.js';
+import { t, num, eur, LANG, LOCALE } from '../i18n/index.js';
 
-const fmtEur = (v) => `${Math.round(v).toLocaleString('de-DE')} €`;
+const fmtEur = eur;
+const dec = (v, d) => v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
 const KDEF = new Map(KIEZE.map((k) => [k.id, k]));
 const ROLE = new Map(CREW_ROLES.map((r) => [r.id, r]));
-const STATUS_TXT = { frei: 'FREI', wache: 'WACHE', aufgabe: 'AUFGABE', einsatz: 'IM EINSATZ', verletzt: 'VERLETZT', haft: 'U-HAFT' };
-const TYPE_TXT = { soeldner: 'Söldner', erpresst: 'erpresst', uebernommen: 'übergelaufen' };
-const OFFER_TXT = { neu: 'NEU', angenommen: 'ANGENOMMEN', aktiv: 'LÄUFT', erledigt: 'ERLEDIGT', gescheitert: 'GESCHEITERT', abgelehnt: 'ABGELEHNT', abgelaufen: 'ABGELAUFEN' };
+const STATUS_TXT = { frei: t('FREI'), wache: t('WACHE'), aufgabe: t('AUFGABE'), einsatz: t('IM EINSATZ'), verletzt: t('VERLETZT'), haft: t('U-HAFT') };
+const TYPE_TXT = { soeldner: t('Söldner'), erpresst: t('erpresst'), uebernommen: t('übergelaufen') };
+const OFFER_TXT = { neu: t('NEU'), angenommen: t('ANGENOMMEN'), aktiv: t('LÄUFT'), erledigt: t('ERLEDIGT'), gescheitert: t('GESCHEITERT'), abgelehnt: t('ABGELEHNT'), abgelaufen: t('ABGELAUFEN') };
 const PLAYER_COLOR = '#f6c945';
 const NEUTRAL_COLOR = '#b8a888';
-const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'].map((d) => t(d));
 
 // Helle Signalfarben für Text auf Papier abdunkeln (Lesbarkeit)
 export function inkColor(hex) {
@@ -55,6 +57,8 @@ export class UIController {
     this._lastCash = null;
 
     this._cacheDom();
+    const lead = document.querySelector('.intro-lead');
+    if (lead && LANG !== 'de') lead.innerHTML = t('Du fängst <strong>allein</strong> an. Aufträge bekommst du von Kontakten und von Leuten auf der Straße. Mit Respekt und Geld holst du dir Leute, wirst zur <strong>Straßenbande</strong>, sicherst Kiez um Kiez und baust ein <strong>Syndikat</strong> auf – bis deine <strong>Großfamilie</strong> die Unterwelt regiert.');
     hydrateIcons();
     this._bindStaticControls();
     this._initFloatingLabels();
@@ -123,18 +127,18 @@ export class UIController {
 
   _renderCreator() {
     const c = this.creator;
-    const names = { skin: 'Haut', hair: 'Haare', top: 'Oberteil', accent: 'Jacke/Kappe', pants: 'Hose', shoes: 'Schuhe' };
+    const names = { skin: t('Haut'), hair: t('Haare'), top: t('Oberteil'), accent: t('Jacke/Kappe'), pants: t('Hose'), shoes: t('Schuhe') };
     const rows = Object.entries(names).map(([k, label]) => `<div class="look-row"><span>${label}</span><div class="swatches">${LOOK_OPTIONS[k].map((col) => `<button class="swatch ${c.look[k] === col && !(k === 'hair' && c.look.bald) ? 'sel' : ''}" style="background:${col}" data-look="${k}" data-val="${col}"></button>`).join('')}</div></div>`).join('');
     document.getElementById('creator-look').innerHTML = `${rows}
-      <div class="look-row"><span>Statur</span>${[[0.94, 'schmal'], [1, 'normal'], [1.07, 'kräftig']].map(([v, l]) => `<button class="px-btn xs ${c.look.build === v ? 'primary' : ''}" data-build="${v}">${l}</button>`).join('')}</div>
-      <div class="look-row"><span></span><button class="px-btn xs ${c.look.bald ? 'primary' : ''}" data-bald="1">GLATZE</button><button class="px-btn xs" data-random="1">ZUFALL</button></div>`;
+      <div class="look-row"><span>${t('Statur')}</span>${[[0.94, 'schmal'], [1, 'normal'], [1.07, 'kräftig']].map(([v, l]) => `<button class="px-btn xs ${c.look.build === v ? 'primary' : ''}" data-build="${v}">${t(l)}</button>`).join('')}</div>
+      <div class="look-row"><span></span><button class="px-btn xs ${c.look.bald ? 'primary' : ''}" data-bald="1">${t('GLATZE')}</button><button class="px-btn xs" data-random="1">${t('ZUFALL')}</button></div>`;
     document.getElementById('creator-bg').innerHTML = BACKGROUNDS.map((b) => {
       const bonus = Object.entries(b.attrs).map(([a, v]) => `${ATTRS.find((x) => x.id === a).name} +${v}`).join(', ');
-      return `<div class="bg-card ${c.bg === b.id ? 'sel' : ''}" data-bg="${b.id}"><b>${b.name}</b>${b.desc}<br><i>${bonus}</i><br>${b.perk}<br>Startgeld ${fmtEur(b.cash)}</div>`;
+      return `<div class="bg-card ${c.bg === b.id ? 'sel' : ''}" data-bg="${b.id}"><b>${b.name}</b>${b.desc}<br><i>${bonus}</i><br>${b.perk}<br>${t('Startgeld {cash}', { cash: fmtEur(b.cash) })}</div>`;
     }).join('');
     const bg = BACKGROUNDS.find((b) => b.id === c.bg);
     const used = this._creatorUsed();
-    document.getElementById('creator-points').textContent = `${ATTR_FREE_POINTS - used} PUNKTE`;
+    document.getElementById('creator-points').textContent = t('{n} PUNKTE', { n: ATTR_FREE_POINTS - used });
     document.getElementById('creator-attrs').innerHTML = ATTRS.map((a) => {
       const v = c.attrs[a.id];
       const bonus = bg.attrs[a.id] || 0;
@@ -288,7 +292,7 @@ export class UIController {
     document.getElementById('btn-save').addEventListener('click', () => {
       sfx.click();
       const slot = this.engine.store.currentSlot;
-      if (this.engine.save(slot)) this.toast(`Gespeichert (${slot === 'auto' ? 'Autosave' : `Platz ${slot}`}). Weitere Plätze im Menü.`, 'success');
+      if (this.engine.save(slot)) this.toast(t('Gespeichert ({slot}). Weitere Plätze im Menü.', { slot: slot === 'auto' ? t('Autosave') : t('Platz {n}', { n: slot }) }), 'success');
     });
     document.getElementById('btn-menu').addEventListener('click', () => {
       sfx.click();
@@ -337,7 +341,7 @@ export class UIController {
       this.engine.startNewGame({ orgName, bossName, homeKiezId: startKiez, look: this.creator.look, attrs: this.creator.attrs, background: this.creator.bg });
       this._afterLoad();
       if (this.tutorial) this.tutorial.reset();
-      this.toast(`${this.engine.state.bossName} ist allein auf der Straße. Schau in deine Aufträge oder sprich Leute mit gelbem ! an.`, 'success');
+      this.toast(t('{name} ist allein auf der Straße. Schau in deine Aufträge oder sprich Leute mit gelbem ! an.', { name: this.engine.state.bossName }), 'success');
     });
 
     document.getElementById('btn-creator-back').addEventListener('click', () => {
@@ -452,7 +456,7 @@ export class UIController {
     if (this.btnModeSim) this.btnModeSim.classList.toggle('hidden', mode === 'city');
     document.body.classList.toggle('mode-city', mode === 'city');
     document.body.classList.toggle('mode-street', mode !== 'city');
-    if (!silent) this.toast(mode === 'street' ? 'Straße: WASD laufen, F Fahrzeug knacken, E ansprechen, Klick angreifen' : 'Stadtübersicht: Kieze anklicken, Reviere verwalten', 'info');
+    if (!silent) this.toast(mode === 'street' ? t('Straße: WASD laufen, F Fahrzeug knacken, E ansprechen, Klick angreifen') : t('Stadtübersicht: Kieze anklicken, Reviere verwalten'), 'info');
   }
 
   // ---------------------------------------------------------------- Fahren
@@ -598,11 +602,11 @@ export class UIController {
     ctx.closePath(); ctx.fill(); ctx.stroke();
     const ms = this.world.missions;
     const tg = ms.active && ms.active.target;
-    let txt = 'Frei fahren';
+    let txt = t('Frei fahren');
     if (tg) {
       const dx = tg.x - pl.pos.x, dz = tg.z - pl.pos.z;
       const d = Math.hypot(dx, dz);
-      txt = d > 1000 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(d / 10) * 10} m`;
+      txt = d > 1000 ? `${dec(d / 1000, 1)} km` : `${Math.round(d / 10) * 10} m`;
       // Richtung relativ zur Fahrtrichtung, Pfeil am oberen Rand
       const rel = Math.atan2(dx, dz) - pl.heading;
       ctx.save();
@@ -619,24 +623,25 @@ export class UIController {
 
   // Zusatzanzeige je Fahrzeug: Taxameter, Funk, Liniendisplay, Ladung
   _dashExtra(box, pl) {
-    const t = pl.vehicleType;
+    const vt = pl.vehicleType;
     let html = '';
-    if (t === 'taxi') {
+    if (vt === 'taxi') {
       this._fare = (this._fare || 3.9) + pl.speed * 0.1 * 0.0023 * 6;
-      html = `<small>TAXAMETER</small><b>${this._fare.toFixed(2).replace('.', ',')} €</b><span>Tarif 1</span>`;
-    } else if (t === 'police') {
+      const fare = dec(this._fare, 2);
+      html = `<small>${t('TAXAMETER')}</small><b>${LANG === 'de' ? `${fare} €` : `€${fare}`}</b><span>${t('Tarif 1')}</span>`;
+    } else if (vt === 'police') {
       const on = Math.floor(performance.now() / 300) % 2 === 0;
-      const msgs = ['Streife 12, bitte melden', 'Lage ruhig', 'Fahndung läuft', 'Kontrolle Hermannplatz'];
+      const msgs = [t('Streife 12, bitte melden'), t('Lage ruhig'), t('Fahndung läuft'), t('Kontrolle Hermannplatz')];
       const m = msgs[Math.floor(performance.now() / 6000) % msgs.length];
-      html = `<small><i class="police-light ${on ? 'on' : ''}"></i>FUNK</small><b>${m}</b><span>Kanal 4</span>`;
-    } else if (t === 'bus') {
+      html = `<small><i class="police-light ${on ? 'on' : ''}"></i>${t('FUNK')}</small><b>${m}</b><span>${t('Kanal 4')}</span>`;
+    } else if (vt === 'bus') {
       const street = this.elStreetBanner ? this.elStreetBanner.textContent.split(' · ')[0] : '';
-      html = `<small>LINIE 141</small><b>Nächster Halt</b><span>${street}</span>`;
-    } else if (t === 'van') {
-      html = '<small>LADERAUM</small><b>leer</b><span>max. 1,2 t</span>';
-    } else if (t === 'sports') {
+      html = `<small>${t('LINIE 141')}</small><b>${t('Nächster Halt')}</b><span>${street}</span>`;
+    } else if (vt === 'van') {
+      html = `<small>${t('LADERAUM')}</small><b>${t('leer')}</b><span>${t('max. 1,2 t')}</span>`;
+    } else if (vt === 'sports') {
       const rpm = Math.round(1000 + (pl.speed / Math.max(1, pl.vehicleSpeed())) * 6500);
-      html = `<small>DREHZAHL</small><b>${rpm} U/min</b><span>${pl.drift > 2 ? 'DRIFT!' : 'Sport'}</span>`;
+      html = `<small>${t('DREHZAHL')}</small><b>${t('{rpm} U/min', { rpm })}</b><span>${pl.drift > 2 ? t('DRIFT!') : t('Sport')}</span>`;
     }
     if (box.innerHTML !== html) box.innerHTML = html;
   }
@@ -699,14 +704,14 @@ export class UIController {
   showVictory() {
     sfx.levelUp();
     const s = this.engine.state;
-    this.elEventTitle.textContent = 'DIE UNTERWELT GEHÖRT DIR';
-    this.elEventTag.textContent = 'SIEG';
+    this.elEventTitle.textContent = t('DIE UNTERWELT GEHÖRT DIR');
+    this.elEventTag.textContent = t('SIEG');
     if (this.elEventPortrait) this.elEventPortrait.src = portraitFor(s.bossName, bossPortraitOpts(s.player.look));
-    this.elEventDesc.textContent = `${s.orgName} kontrolliert ${this.engine.ownedKieze().length} Kieze, die Senatsverwaltung steht auf der Gehaltsliste. In Berlin passiert nichts mehr ohne die Zustimmung von ${s.bossName}. Du kannst weiterspielen und die letzten Rivalen zerschlagen.`;
+    this.elEventDesc.textContent = t('{org} kontrolliert {n} Kieze, die Senatsverwaltung steht auf der Gehaltsliste. In Berlin passiert nichts mehr ohne die Zustimmung von {boss}. Du kannst weiterspielen und die letzten Rivalen zerschlagen.', { org: s.orgName, n: this.engine.ownedKieze().length, boss: s.bossName });
     this.elEventChoices.innerHTML = '';
     const btn = document.createElement('button');
     btn.className = 'px-btn primary';
-    btn.textContent = 'WEITERSPIELEN';
+    btn.textContent = t('WEITERSPIELEN');
     btn.addEventListener('click', () => this.elEventModal.classList.add('hidden'));
     this.elEventChoices.appendChild(btn);
     this.elEventModal.classList.remove('hidden');
@@ -736,7 +741,7 @@ export class UIController {
     if (this.world.mode !== 'street') this.setViewMode('street', true);
     this.world.missions.start(job, ctx);
     sfx.alert();
-    this.toast(`AUFTRAG: ${job.name}${ctx.escorts.length ? ` – ${ctx.escorts.length} Leute begleiten dich` : ''}`, 'info');
+    this.toast(`${t('AUFTRAG: {name}', { name: job.name })}${ctx.escorts.length ? ` – ${t('{n} Leute begleiten dich', { n: ctx.escorts.length })}` : ''}`, 'info');
     this.renderAll();
   }
 
@@ -792,7 +797,7 @@ export class UIController {
       case 'unguard': this._result(e.unassignGuard(d.uid), 'click'); return;
       case 'best-guard': {
         const m = e.freeMembers().sort((a, b) => (b.role === 'leutnant') - (a.role === 'leutnant') || b.kampf - a.kampf)[0];
-        if (!m) { this._result({ ok: false, msg: 'Niemand frei.' }); return; }
+        if (!m) { this._result({ ok: false, msg: t('Niemand frei.') }); return; }
         this._result(e.assignGuard(m.uid, s.selectedKiezId), 'build');
         return;
       }
@@ -819,9 +824,9 @@ export class UIController {
       case 'war': this._result(e.rivalAction(d.id, 'war'), 'alert'); return;
       case 'taxi': {
         const fare = s.player.background === 'taxifahrer' ? 0 : 40;
-        if (this.world.missions.active) { this._result({ ok: false, msg: 'Nicht während eines Auftrags.' }); return; }
-        if (s.wanted > 0) { this._result({ ok: false, msg: 'Kein Taxi hält, solange die Polizei dich sucht.' }); return; }
-        if (s.dirtyCash < fare) { this._result({ ok: false, msg: 'Kein Geld fürs Taxi.' }); return; }
+        if (this.world.missions.active) { this._result({ ok: false, msg: t('Nicht während eines Auftrags.') }); return; }
+        if (s.wanted > 0) { this._result({ ok: false, msg: t('Kein Taxi hält, solange die Polizei dich sucht.') }); return; }
+        if (s.dirtyCash < fare) { this._result({ ok: false, msg: t('Kein Geld fürs Taxi.') }); return; }
         s.dirtyCash -= fare;
         this.world.player.dropVehicle();
         const p = e.kiezPos(s.selectedKiezId);
@@ -829,7 +834,7 @@ export class UIController {
         this.world.pendingSnap = true;
         this.world.camTarget.set(p.x, 0, p.z);
         this.setViewMode('street', true);
-        this._result({ ok: true, msg: `Taxi nach ${KDEF.get(s.selectedKiezId).name}.` }, 'click');
+        this._result({ ok: true, msg: t('Taxi nach {kiez}.', { kiez: KDEF.get(s.selectedKiezId).name }) }, 'click');
         return;
       }
       case 'select-kiez': this.selectKiez(d.kiez, false); return;
@@ -854,7 +859,7 @@ export class UIController {
     const s = e.state;
     const tier = e.tier();
     this.elOrgName.textContent = s.orgName;
-    this.elOrgTier.textContent = `Stufe ${tier.id} · ${tier.name}`;
+    this.elOrgTier.textContent = t('Stufe {n} · {name}', { n: tier.id, name: tier.name });
     const cash = Math.round(s.dirtyCash + s.cleanCash);
     if (this._lastCash !== null && cash > this._lastCash) {
       [this.elDirty, this.elClean].forEach((el) => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); });
@@ -866,7 +871,7 @@ export class UIController {
       const key = s.bossName + JSON.stringify(s.player.look || {});
       if (this._portraitKey !== key) { this._portraitKey = key; this.elPortrait.src = portraitFor(s.bossName, bossPortraitOpts(s.player.look)); }
     }
-    this.elRespect.textContent = Math.round(s.respect).toLocaleString('de-DE');
+    this.elRespect.textContent = num(s.respect);
     this.elCrew.textContent = `${s.crew.length}`;
     this.elTurf.textContent = `${e.ownedKieze().length} / ${s.kieze.length}`;
     const heat = Math.round(s.heat);
@@ -874,7 +879,7 @@ export class UIController {
     this.elHeatBar.style.width = `${heat}%`;
     this._renderStars(e.getWantedStars());
     this.elClock.textContent = `${String(s.hour).padStart(2, '0')}:00`;
-    if (this.elClockDay) this.elClockDay.textContent = `${WEEKDAYS[(s.day - 1) % 7]} · Tag ${s.day}`;
+    if (this.elClockDay) this.elClockDay.textContent = `${WEEKDAYS[(s.day - 1) % 7]} · ${t('Tag {n}', { n: s.day })}`;
     if (this.elClockIcon) {
       const night = s.hour >= 20 || s.hour < 6;
       const want = night ? 'moon' : 'sun';
@@ -889,7 +894,7 @@ export class UIController {
     let h = '';
     for (let i = 0; i < 5; i++) h += iconSvg(i < stars ? 'star' : 'starEmpty', 20);
     this.elWantedStars.innerHTML = h;
-    this.elWantedStars.title = stars ? `Fahndung: ${stars} von 5 Sternen` : 'Keine Fahndung';
+    this.elWantedStars.title = stars ? t('Fahndung: {n} von 5 Sternen', { n: stars }) : t('Keine Fahndung');
   }
 
   // Auftragszettel rechts: neue Aufträge mit Gesicht des Auftraggebers
@@ -903,17 +908,17 @@ export class UIController {
     this._questSig = sig;
     if (active) { this.elQuestOffers.innerHTML = ''; }
     else if (!offers.length) {
-      this.elQuestOffers.innerHTML = `<div class="qt-head"><span>Aufträge</span></div>
-        <div class="qt-more" data-quest="1">Gerade nichts. Sprich Leute mit gelbem ! an (E) oder warte auf Anrufe.</div>`;
+      this.elQuestOffers.innerHTML = `<div class="qt-head"><span>${t('Aufträge')}</span></div>
+        <div class="qt-more" data-quest="1">${t('Gerade nichts. Sprich Leute mit gelbem ! an (E) oder warte auf Anrufe.')}</div>`;
     } else {
       const items = offers.slice(0, 3).map((o) => {
         const tpl = e.missionTpl(o.tplId);
         const kd = KDEF.get(o.kiezId);
         return `<div class="qt-item" data-quest="${o.uid}">${portraitImg(o.sourceName || o.sourceId || 'x', {}, 32)}
-          <div><b>${tpl ? tpl.name : 'Auftrag'}</b><small>${(o.sourceName || '').split(' (')[0]} · ${kd ? kd.name : ''}</small></div></div>`;
+          <div><b>${tpl ? tpl.name : t('Auftrag')}</b><small>${(o.sourceName || '').split(' (')[0]} · ${kd ? kd.name : ''}</small></div></div>`;
       }).join('');
-      this.elQuestOffers.innerHTML = `<div class="qt-head"><span>Aufträge</span><span>${offers.length}</span></div>${items}
-        <div class="qt-more">Alle in der Akte ansehen (J)</div>`;
+      this.elQuestOffers.innerHTML = `<div class="qt-head"><span>${t('Aufträge')}</span><span>${offers.length}</span></div>${items}
+        <div class="qt-more">${t('Alle in der Akte ansehen (J)')}</div>`;
     }
   }
 
@@ -932,9 +937,9 @@ export class UIController {
       const w = owned[i];
       if (!w) { html += '<div class="slot empty"></div>'; continue; }
       const ammo = w.type === 'gun' ? `<span class="a">${e.ammo(w.id)}</span>` : '';
-      html += `<button class="slot ${w.id === sel ? 'sel' : ''}" data-weapon="${w.id}" title="${w.name} (Taste ${i + 1})"><span class="n">${i + 1}</span>${iconSvg(w.id, 30)}${ammo}</button>`;
+      html += `<button class="slot ${w.id === sel ? 'sel' : ''}" data-weapon="${w.id}" title="${t('{name} (Taste {n})', { name: w.name, n: i + 1 })}"><span class="n">${i + 1}</span>${iconSvg(w.id, 30)}${ammo}</button>`;
     }
-    if (cur.temp) html += `<div class="slot sel" title="${cur.def.name} (geliehen)">${iconSvg(cur.def.id, 30)}</div>`;
+    if (cur.temp) html += `<div class="slot sel" title="${t('{name} (geliehen)', { name: cur.def.name })}">${iconSvg(cur.def.id, 30)}</div>`;
     this.elHotbar.innerHTML = html;
   }
 
@@ -967,13 +972,13 @@ export class UIController {
     }
     const wh = ms.getWeaponHud();
     if (this.elWeaponName.textContent !== wh.name) this.elWeaponName.textContent = wh.name;
-    const ammoTxt = wh.gun ? (wh.reloading ? 'LÄDT…' : `${wh.mag} | ${wh.reserve}`) : '';
+    const ammoTxt = wh.gun ? (wh.reloading ? t('LÄDT…') : `${wh.mag} | ${wh.reserve}`) : '';
     if (this.elWeaponAmmo.textContent !== ammoTxt) this.elWeaponAmmo.textContent = ammoTxt;
     this.elWeaponAmmo.classList.toggle('empty', wh.gun && wh.mag === 0);
 
     // Aktionshinweis: Knacken, Ansprechen, Hehler
     const crack = ms.getCrackHud();
-    const hint = crack ? `${crack.name} knacken… (F = abbrechen)` : this.world.streetLife.hint();
+    const hint = crack ? t('{name} knacken… (F = abbrechen)', { name: crack.name }) : this.world.streetLife.hint();
     this.elActionHud.classList.toggle('hidden', !hint || this.world.mode !== 'street');
     if (hint) {
       if (this.elActionText.textContent !== hint) this.elActionText.textContent = hint;
@@ -990,8 +995,8 @@ export class UIController {
       this.mh.title.textContent = hud.title;
       this.mh.step.textContent = `${hud.step}/${hud.steps}`;
       this.mh.text.textContent = hud.text;
-      this.mh.dist.textContent = hud.dist !== null ? `Ziel: ${hud.dist} m` : '';
-      this.mh.time.textContent = hud.timeLeft !== null ? `Zeit: ${hud.timeLeft} s` : (stars > 0 ? `Fahndung: ${stars} Sterne` : '');
+      this.mh.dist.textContent = hud.dist !== null ? t('Ziel: {n} m', { n: hud.dist }) : '';
+      this.mh.time.textContent = hud.timeLeft !== null ? t('Zeit: {n} s', { n: hud.timeLeft }) : (stars > 0 ? t('Fahndung: {n} Sterne', { n: stars }) : '');
       this.mh.prog.style.width = `${Math.round((hud.progress || 0) * 100)}%`;
     }
   }
@@ -1024,10 +1029,10 @@ export class UIController {
       <h4>${sel.name}</h4>
       <div>${sel.description}</div>
       <div class="d-metrics">
-        <div class="d-metric">Straßengeld: <strong>${Math.round(sel.dirtyYield * 100)}%</strong></div>
-        <div class="d-metric">Polizeidruck: <strong>${Math.round(sel.policeIntensity * 100)}%</strong></div>
+        <div class="d-metric">${t('Straßengeld:')} <strong>${Math.round(sel.dirtyYield * 100)}%</strong></div>
+        <div class="d-metric">${t('Polizeidruck:')} <strong>${Math.round(sel.policeIntensity * 100)}%</strong></div>
       </div>
-      <div class="section-title">KIEZE</div>
+      <div class="section-title">${t('KIEZE')}</div>
       <div class="kiez-chips">${kz.map((k) => `<span class="kiez-chip ${k.id === s.selectedKiezId ? 'sel' : ''}" data-kiez="${k.id}"><i style="background:${this._ownerColor(k)}"></i>${KDEF.get(k.id).name}</span>`).join('')}</div>`;
   }
 
@@ -1039,7 +1044,7 @@ export class UIController {
 
   _ownerName(k) {
     if (k.owner === 'player') return this.engine.state.orgName;
-    if (!k.owner) return 'Unorganisiert';
+    if (!k.owner) return t('Unorganisiert');
     return this.engine.rival(k.owner)?.name || k.owner;
   }
 
@@ -1048,16 +1053,16 @@ export class UIController {
     if (!this.journalOpen) return;
     if (!force && this.panelHover) { this.pendingPanel = true; return; }
     const scroll = this.elTabContent.scrollTop;
-    const t = this.activeTab;
+    const tab = this.activeTab;
     let html = '';
-    if (t === 'missions') html = this._missionsTab();
-    else if (t === 'me') html = this._meTab();
-    else if (t === 'crew') html = this._crewTab();
-    else if (t === 'turf') html = this._turfTab();
-    else if (t === 'fronts') html = this._frontsTab();
-    else if (t === 'officials') html = this._officialsTab();
-    else if (t === 'rivals') html = this._rivalsTab();
-    else if (t === 'log') html = this._logTab();
+    if (tab === 'missions') html = this._missionsTab();
+    else if (tab === 'me') html = this._meTab();
+    else if (tab === 'crew') html = this._crewTab();
+    else if (tab === 'turf') html = this._turfTab();
+    else if (tab === 'fronts') html = this._frontsTab();
+    else if (tab === 'officials') html = this._officialsTab();
+    else if (tab === 'rivals') html = this._rivalsTab();
+    else if (tab === 'log') html = this._logTab();
     else html = this._helpTab();
     this.elTabContent.innerHTML = html;
     hydrateIcons(this.elTabContent);
@@ -1081,19 +1086,19 @@ export class UIController {
       const s = e.state;
       const vk = e.ownedKieze().length;
       return this._card({
-        title: 'ZIEL: DIE STADT REGIEREN', tag: s.victory ? 'ERREICHT' : 'ENDSPIEL', tagClass: s.victory ? 'green' : 'gold', cls: 'highlight',
+        title: t('ZIEL: DIE STADT REGIEREN'), tag: s.victory ? t('ERREICHT') : t('ENDSPIEL'), tagClass: s.victory ? 'green' : 'gold', cls: 'highlight',
         body: `<div class="checklist">
-          <span class="${vk >= VICTORY.kieze ? 'ok' : 'no'}">${vk >= VICTORY.kieze ? '✔' : '○'} ${VICTORY.kieze} Kieze (${vk})</span>
-          <span class="${s.officials.senat ? 'ok' : 'no'}">${s.officials.senat ? '✔' : '○'} Staatssekretär für Inneres auf der Gehaltsliste</span></div>`
+          <span class="${vk >= VICTORY.kieze ? 'ok' : 'no'}">${vk >= VICTORY.kieze ? '✔' : '○'} ${t('{n} Kieze ({have})', { n: VICTORY.kieze, have: vk })}</span>
+          <span class="${s.officials.senat ? 'ok' : 'no'}">${s.officials.senat ? '✔' : '○'} ${t('Staatssekretär für Inneres auf der Gehaltsliste')}</span></div>`
       });
     }
     const list = e.tierChecklist(next);
     const ready = list.every((c) => c.ok);
     return this._card({
-      title: `AUFSTIEG: ${next.name.toUpperCase()}`, tag: ready ? 'BEREIT' : `STUFE ${next.id}`, tagClass: ready ? 'green' : 'gold', cls: ready ? 'highlight' : '',
+      title: t('AUFSTIEG: {name}', { name: next.name.toUpperCase() }), tag: ready ? t('BEREIT') : t('STUFE {n}', { n: next.id }), tagClass: ready ? 'green' : 'gold', cls: ready ? 'highlight' : '',
       desc: next.description,
       body: `<div class="checklist">${list.map((c) => `<span class="${c.ok ? 'ok' : 'no'}">${c.ok ? '✔' : '○'} ${c.label} <span style="opacity:.7">(${c.have})</span></span>`).join('')}</div>`,
-      actions: `<button class="px-btn ${ready ? 'primary' : ''}" data-act="upgrade" ${ready ? '' : 'disabled'}>AUFSTEIGEN</button>`
+      actions: `<button class="px-btn ${ready ? 'primary' : ''}" data-act="upgrade" ${ready ? '' : 'disabled'}>${t('AUFSTEIGEN')}</button>`
     });
   }
 
@@ -1105,12 +1110,12 @@ export class UIController {
     if (e.isJailed()) {
       const d = Math.floor(s.jailUntil / 24) + 1;
       const h = s.jailUntil % 24;
-      html += this._card({ title: 'IN U-HAFT', tag: 'U-HAFT', tagClass: 'red', cls: 'highlight', desc: `Du kommst an Tag ${d} um ${String(h).padStart(2, '0')}:00 frei. Deine Leute, Aufgaben, Rackets und Firmen laufen weiter.` });
+      html += this._card({ title: t('IN U-HAFT'), tag: t('U-HAFT'), tagClass: 'red', cls: 'highlight', desc: t('Du kommst an Tag {d} um {h}:00 frei. Deine Leute, Aufgaben, Rackets und Firmen laufen weiter.', { d, h: String(h).padStart(2, '0') }) });
     }
     if (hud) {
       html += this._card({
-        title: hud.title, tag: 'LÄUFT', tagClass: 'gold', cls: 'highlight', desc: hud.text,
-        actions: '<button class="px-btn danger" data-act="cancel-job">ABBRECHEN (X)</button>'
+        title: hud.title, tag: t('LÄUFT'), tagClass: 'gold', cls: 'highlight', desc: hud.text,
+        actions: `<button class="px-btn danger" data-act="cancel-job">${t('ABBRECHEN (X)')}</button>`
       });
     }
     html += this._tierCard();
@@ -1119,30 +1124,30 @@ export class UIController {
     const income = daily.racket + daily.clean + daily.tasks;
     const costs = daily.crewWages + daily.officialWages + daily.upkeep + daily.overhead;
     html += this._card({
-      title: 'KASSE PRO TAG', tag: `${income - costs >= 0 ? '+' : ''}${fmtEur(income - costs)}`, tagClass: income - costs >= 0 ? 'green' : 'red',
-      desc: s.unpaidDays ? `<b style="color:var(--dirty)">Seit ${s.unpaidDays} Tag(en) kein Lohn bezahlt – Leute laufen weg, reden mit der Polizei oder laufen über!</b>` : 'Löhne und laufende Kosten werden um Mitternacht fällig. Wer nicht bezahlt wird, wird illoyal.',
+      title: t('KASSE PRO TAG'), tag: `${income - costs >= 0 ? '+' : ''}${fmtEur(income - costs)}`, tagClass: income - costs >= 0 ? 'green' : 'red',
+      desc: s.unpaidDays ? `<b style="color:var(--dirty)">${t('Seit {n} Tag(en) kein Lohn bezahlt – Leute laufen weg, reden mit der Polizei oder laufen über!', { n: s.unpaidDays })}</b>` : t('Löhne und laufende Kosten werden um Mitternacht fällig. Wer nicht bezahlt wird, wird illoyal.'),
       body: `<div class="card-stats">
-        <span class="pill dirty">Crew-Aufgaben +${fmtEur(daily.tasks)}</span>
-        <span class="pill dirty">Rackets +${fmtEur(daily.racket)}</span>
-        <span class="pill clean">Firmen +${fmtEur(daily.clean)}</span>
-        <span class="pill">Löhne −${fmtEur(daily.crewWages)}</span>
-        ${daily.officialWages ? `<span class="pill">Beamte −${fmtEur(daily.officialWages)}</span>` : ''}
-        ${daily.upkeep ? `<span class="pill">Unterhalt −${fmtEur(daily.upkeep)}</span>` : ''}
-        ${daily.overhead ? `<span class="pill heat">Große Crew −${fmtEur(daily.overhead)}</span>` : ''}
-        <span class="pill heat">Akte ${daily.heatDelta >= 0 ? '+' : ''}${daily.heatDelta.toFixed(1)}/Tag</span>
+        <span class="pill dirty">${t('Crew-Aufgaben +{v}', { v: fmtEur(daily.tasks) })}</span>
+        <span class="pill dirty">${t('Rackets +{v}', { v: fmtEur(daily.racket) })}</span>
+        <span class="pill clean">${t('Firmen +{v}', { v: fmtEur(daily.clean) })}</span>
+        <span class="pill">${t('Löhne −{v}', { v: fmtEur(daily.crewWages) })}</span>
+        ${daily.officialWages ? `<span class="pill">${t('Beamte −{v}', { v: fmtEur(daily.officialWages) })}</span>` : ''}
+        ${daily.upkeep ? `<span class="pill">${t('Unterhalt −{v}', { v: fmtEur(daily.upkeep) })}</span>` : ''}
+        ${daily.overhead ? `<span class="pill heat">${t('Große Crew −{v}', { v: fmtEur(daily.overhead) })}</span>` : ''}
+        <span class="pill heat">${t('Akte {v}/Tag', { v: `${daily.heatDelta >= 0 ? '+' : ''}${daily.heatDelta.toFixed(1)}` })}</span>
       </div>`
     });
 
-    const filters = { offen: 'OFFEN', erledigt: 'ERLEDIGT', gescheitert: 'GESCHEITERT', alle: 'ALLE' };
+    const filters = { offen: t('OFFEN'), erledigt: t('ERLEDIGT'), gescheitert: t('GESCHEITERT'), alle: t('ALLE') };
     const open = s.offers.filter((o) => ['neu', 'angenommen', 'aktiv'].includes(o.status));
-    html += `<div class="section-title">AUFTRAGSLISTE (${open.length} offen)</div>
+    html += `<div class="section-title">${t('AUFTRAGSLISTE ({n} offen)', { n: open.length })}</div>
       <div class="filter-row">${Object.entries(filters).map(([f, l]) => `<button class="px-btn xs ${this.offerFilter === f ? 'active' : ''}" data-act="filter" data-f="${f}">${l}</button>`).join('')}</div>`;
     let list = s.offers;
     if (this.offerFilter === 'offen') list = open;
     else if (this.offerFilter === 'erledigt') list = s.offers.filter((o) => o.status === 'erledigt');
     else if (this.offerFilter === 'gescheitert') list = s.offers.filter((o) => ['gescheitert', 'abgelehnt', 'abgelaufen'].includes(o.status));
     if (!list.length) {
-      html += `<div class="card-desc">${this.offerFilter === 'offen' ? 'Gerade keine Aufträge. Kontakte melden sich regelmäßig per Handy – oder sprich Leute mit gelbem <b>!</b> auf der Straße an (Taste E).' : 'Noch nichts.'}</div>`;
+      html += `<div class="card-desc">${this.offerFilter === 'offen' ? t('Gerade keine Aufträge. Kontakte melden sich regelmäßig per Handy – oder sprich Leute mit gelbem <b>!</b> auf der Straße an (Taste E).') : t('Noch nichts.')}</div>`;
     }
     const busy = !!hud || e.isJailed();
     list.slice(0, 30).forEach((o) => {
@@ -1157,18 +1162,18 @@ export class UIController {
       const pay = e.offerPay(o);
       const r = tpl.reward;
       const extras = [];
-      if (r.recruits) extras.push(`+${r.recruits.count} Leute`);
+      if (r.recruits) extras.push(t('+{n} Leute', { n: r.recruits.count }));
       if (r.attr) extras.push(Object.keys(r.attr).map((a) => `${ATTRS.find((x) => x.id === a).name} +1`).join(', '));
-      if (r.heat) extras.push(`Akte ${r.heat}`);
-      if (r.weaponDiscount) extras.push('Waffenrabatt');
+      if (r.heat) extras.push(t('Akte {n}', { n: r.heat }));
+      if (r.weaponDiscount) extras.push(t('Waffenrabatt'));
       let actions = '';
       if (o.status === 'neu') {
-        actions = `<button class="px-btn primary" data-act="mission" data-uid="${o.uid}" ${busy ? 'disabled' : ''}>LOS</button>
-          <button class="px-btn" data-act="accept" data-uid="${o.uid}">ANNEHMEN</button>
-          <button class="px-btn danger" data-act="decline" data-uid="${o.uid}">ABLEHNEN</button>`;
+        actions = `<button class="px-btn primary" data-act="mission" data-uid="${o.uid}" ${busy ? 'disabled' : ''}>${t('LOS')}</button>
+          <button class="px-btn" data-act="accept" data-uid="${o.uid}">${t('ANNEHMEN')}</button>
+          <button class="px-btn danger" data-act="decline" data-uid="${o.uid}">${t('ABLEHNEN')}</button>`;
       } else if (o.status === 'angenommen') {
-        actions = `<button class="px-btn primary" data-act="mission" data-uid="${o.uid}" ${busy ? 'disabled' : ''}>${e.isJailed() ? 'IN U-HAFT' : 'STARTEN'}</button>
-          <button class="px-btn danger" data-act="decline" data-uid="${o.uid}">ZURÜCKGEBEN</button>`;
+        actions = `<button class="px-btn primary" data-act="mission" data-uid="${o.uid}" ${busy ? 'disabled' : ''}>${e.isJailed() ? t('IN U-HAFT') : t('STARTEN')}</button>
+          <button class="px-btn danger" data-act="decline" data-uid="${o.uid}">${t('ZURÜCKGEBEN')}</button>`;
       }
       const done = !['neu', 'angenommen', 'aktiv'].includes(o.status);
       html += this._card({
@@ -1176,15 +1181,15 @@ export class UIController {
         title: tpl.name, titleColor: inkColor(cat.color),
         portrait: done ? null : (o.sourceName || o.sourceId),
         tag: OFFER_TXT[o.status], tagClass: { erledigt: 'green', gescheitert: 'red', abgelehnt: 'red', abgelaufen: 'red', aktiv: 'gold', neu: 'gold' }[o.status] || '',
-        desc: `<span class="offer-src">${o.sourceKind === 'kontakt' ? 'Anruf von' : 'Auf der Straße:'} ${o.sourceName} · ${kd ? kd.name : ''}${!done ? ` · noch ${left} h` : ''}</span><br>${done ? (o.result || '') : tpl.desc}`,
+        desc: `<span class="offer-src">${o.sourceKind === 'kontakt' ? t('Anruf von') : t('Auf der Straße:')} ${o.sourceName} · ${kd ? kd.name : ''}${!done ? ` · ${t('noch {n} h', { n: left })}` : ''}</span><br>${done ? (o.result || '') : tpl.desc}`,
         body: done ? '' : `<div class="card-stats">
           <span class="pill" style="color:${inkColor(cat.color)}">${cat.name}</span>
           ${pay ? `<span class="pill dirty">~${fmtEur(pay)}</span>` : ''}
-          ${r.respect ? `<span class="pill gold">+${r.respect} Respekt</span>` : ''}
-          ${r.inf ? `<span class="pill clean">+${r.inf}% Einfluss</span>` : ''}
+          ${r.respect ? `<span class="pill gold">${t('+{n} Respekt', { n: r.respect })}</span>` : ''}
+          ${r.inf ? `<span class="pill clean">${t('+{n}% Einfluss', { n: r.inf })}</span>` : ''}
           ${extras.map((x) => `<span class="pill clean">${x}</span>`).join('')}
-          ${maxStars ? `<span class="pill heat">Fahndung ${maxStars}★</span>` : ''}
-          ${armed ? '<span class="pill heat">bewaffnete Gegner</span>' : ''}
+          ${maxStars ? `<span class="pill heat">${t('Fahndung {n}★', { n: maxStars })}</span>` : ''}
+          ${armed ? `<span class="pill heat">${t('bewaffnete Gegner')}</span>` : ''}
           ${tpl.timeLimit ? `<span class="pill">${tpl.timeLimit} s</span>` : ''}
         </div>`,
         actions
@@ -1200,10 +1205,10 @@ export class UIController {
     const bg = e.background();
     let html = this._card({
       title: s.bossName.toUpperCase(), tag: bg.name.toUpperCase(), tagClass: 'gold', cls: 'highlight',
-      desc: `${bg.perk}<br>Gesundheit ${Math.round(this.world.missions.health)}/${e.maxHp()} · Weste ${Math.round(pl.armor)} · Fahrzeuge geklaut: ${s.stats.cars}`,
-      actions: `<button class="px-btn" data-act="taxi">${pl.background === 'taxifahrer' ? 'TAXI-KOLLEGEN RUFEN (GRATIS)' : 'TAXI (40 €)'} → ${KDEF.get(s.selectedKiezId).name.toUpperCase()}</button>`
+      desc: `${bg.perk}<br>${t('Gesundheit {hp}/{max} · Weste {armor} · Fahrzeuge geklaut: {cars}', { hp: Math.round(this.world.missions.health), max: e.maxHp(), armor: Math.round(pl.armor), cars: s.stats.cars })}`,
+      actions: `<button class="px-btn" data-act="taxi">${pl.background === 'taxifahrer' ? t('TAXI-KOLLEGEN RUFEN (GRATIS)') : t('TAXI ({cost})', { cost: fmtEur(40) })} → ${KDEF.get(s.selectedKiezId).name.toUpperCase()}</button>`
     });
-    html += '<div class="section-title">EIGENSCHAFTEN (TRAINIERT DURCH TUN UND TRAINING-AUFTRÄGE)</div>';
+    html += `<div class="section-title">${t('EIGENSCHAFTEN (TRAINIERT DURCH TUN UND TRAINING-AUFTRÄGE)')}</div>`;
     html += '<div class="card compact">' + ATTRS.map((a) => {
       const v = e.attr(a.id);
       const xp = pl.attrXp[a.id] || 0;
@@ -1211,9 +1216,9 @@ export class UIController {
       return `<div class="attr-row" style="grid-template-columns:90px 1fr 40px" title="${a.desc}"><span>${a.name}</span>
         <div><div class="bar"><div style="width:${(v / ATTR_MAX) * 100}%;background:var(--gold)"></div></div><div class="bar" style="height:3px;margin-top:1px"><div style="width:${v >= ATTR_MAX ? 100 : (xp / need) * 100}%;background:var(--cyan)"></div></div></div>
         <span class="val">${v}</span></div>`;
-    }).join('') + '<div class="card-desc">Kämpfen trainiert Nahkampf, Treffer trainieren Schießen, Knacken trainiert Knacken, Aufträge mit Fahrzeugen trainieren Fahren.</div></div>';
+    }).join('') + `<div class="card-desc">${t('Kämpfen trainiert Nahkampf, Treffer trainieren Schießen, Knacken trainiert Knacken, Aufträge mit Fahrzeugen trainieren Fahren.')}</div></div>`;
 
-    html += '<div class="section-title">WAFFEN (1–9 WECHSELN · R NACHLADEN)</div>';
+    html += `<div class="section-title">${t('WAFFEN (1–9 WECHSELN · R NACHLADEN)')}</div>`;
     WEAPONS.forEach((w, i) => {
       const owned = w.id in pl.weapons;
       const eq = pl.equipped === w.id;
@@ -1221,36 +1226,36 @@ export class UIController {
       const gunLock = w.type === 'gun' && !e.canBuyGuns();
       let actions = '';
       if (owned) {
-        actions = eq ? '<span class="pill gold">GEZOGEN</span>' : `<button class="px-btn xs" data-act="equip" data-id="${w.id}">ZIEHEN</button>`;
-        if (w.type === 'gun') actions += ` <button class="px-btn xs" data-act="buy-ammo" data-id="${w.id}" ${s.dirtyCash < e.ammoPrice(w) ? 'disabled' : ''}>+${w.mag * 2} SCHUSS ${fmtEur(e.ammoPrice(w))}</button>`;
+        actions = eq ? `<span class="pill gold">${t('GEZOGEN')}</span>` : `<button class="px-btn xs" data-act="equip" data-id="${w.id}">${t('ZIEHEN')}</button>`;
+        if (w.type === 'gun') actions += ` <button class="px-btn xs" data-act="buy-ammo" data-id="${w.id}" ${s.dirtyCash < e.ammoPrice(w) ? 'disabled' : ''}>${t('+{n} SCHUSS {price}', { n: w.mag * 2, price: fmtEur(e.ammoPrice(w)) })}</button>`;
       } else if (w.price) {
-        actions = `<button class="px-btn xs primary" data-act="buy-weapon" data-id="${w.id}" ${locked || gunLock || s.dirtyCash < e.weaponPrice(w) ? 'disabled' : ''}>${locked ? `AB STUFE ${w.minTier}` : (gunLock ? 'NUR ÜBER IVO' : `KAUFEN ${fmtEur(e.weaponPrice(w))}`)}</button>`;
+        actions = `<button class="px-btn xs primary" data-act="buy-weapon" data-id="${w.id}" ${locked || gunLock || s.dirtyCash < e.weaponPrice(w) ? 'disabled' : ''}>${locked ? t('AB STUFE {n}', { n: w.minTier }) : (gunLock ? t('NUR ÜBER IVO') : t('KAUFEN {price}', { price: fmtEur(e.weaponPrice(w)) }))}</button>`;
       }
       html += `<div class="card compact ${owned ? '' : 'locked'}" style="${owned ? '' : 'opacity:.85'}">
-        <div class="member-row"><span class="card-title">${i + 1}. ${w.name}</span><span class="status ${owned ? 'aufgabe' : ''}">${owned ? (w.type === 'gun' ? `${e.ammo(w.id)} Schuss` : 'dabei') : (w.type === 'gun' ? 'Schusswaffe' : 'Nahkampf')}</span></div>
-        <div class="member-stats">Schaden ${w.dmg} · Reichweite ${w.range} m${w.mag ? ` · Magazin ${w.mag}` : ''}</div>
+        <div class="member-row"><span class="card-title">${i + 1}. ${w.name}</span><span class="status ${owned ? 'aufgabe' : ''}">${owned ? (w.type === 'gun' ? t('{n} Schuss', { n: e.ammo(w.id) }) : t('dabei')) : (w.type === 'gun' ? t('Schusswaffe') : t('Nahkampf'))}</span></div>
+        <div class="member-stats">${t('Schaden {dmg} · Reichweite {range} m', { dmg: w.dmg, range: w.range })}${w.mag ? ` · ${t('Magazin {n}', { n: w.mag })}` : ''}</div>
         ${actions ? `<div class="card-actions">${actions}</div>` : ''}</div>`;
     });
-    html += '<div class="section-title">AUSRÜSTUNG</div>';
+    html += `<div class="section-title">${t('AUSRÜSTUNG')}</div>`;
     ARMOR.forEach((a) => {
       const locked = s.tier < a.minTier;
       html += this._card({
-        cls: `compact ${locked ? 'locked' : ''}`, title: a.name, tag: locked ? `STUFE ${a.minTier}` : '', tagClass: 'red',
-        actions: `<button class="px-btn xs primary" data-act="buy-gear" data-id="${a.id}" ${locked || s.dirtyCash < a.price ? 'disabled' : ''}>KAUFEN ${fmtEur(a.price)}</button>`
+        cls: `compact ${locked ? 'locked' : ''}`, title: a.name, tag: locked ? t('STUFE {n}', { n: a.minTier }) : '', tagClass: 'red',
+        actions: `<button class="px-btn xs primary" data-act="buy-gear" data-id="${a.id}" ${locked || s.dirtyCash < a.price ? 'disabled' : ''}>${t('KAUFEN {price}', { price: fmtEur(a.price) })}</button>`
       });
     });
 
-    html += '<div class="section-title">KONTAKTE</div><div class="card compact">';
+    html += `<div class="section-title">${t('KONTAKTE')}</div><div class="card compact">`;
     CONTACTS.forEach((c) => {
       const met = s.contacts[c.id];
-      html += `<div class="contact-row"><span>${met ? `<b>${c.name}</b> · ${c.role}` : `<span style="opacity:.5">??? · ${c.role}</span>`}</span><span>${met ? `Vertrauen ${met.trust}` : (c.minTier > s.tier ? `ab Stufe ${c.minTier}` : 'unbekannt')}</span></div>`;
+      html += `<div class="contact-row"><span>${met ? `<b>${c.name}</b> · ${c.role}` : `<span style="opacity:.5">??? · ${c.role}</span>`}</span><span>${met ? t('Vertrauen {n}', { n: met.trust }) : (c.minTier > s.tier ? t('ab Stufe {n}', { n: c.minTier }) : t('unbekannt'))}</span></div>`;
     });
-    html += '<div class="card-desc">Neue Kontakte lernst du kennen, wenn du Aufträge gut erledigst oder Leute auf der Straße ansprichst.</div></div>';
+    html += `<div class="card-desc">${t('Neue Kontakte lernst du kennen, wenn du Aufträge gut erledigst oder Leute auf der Straße ansprichst.')}</div></div>`;
 
-    html += '<div class="section-title">FAHRZEUGE</div>';
+    html += `<div class="section-title">${t('FAHRZEUGE')}</div>`;
     html += this._card({
       cls: 'compact',
-      desc: `Stell dich neben ein Fahrzeug und drück <b>F</b>, um es zu knacken (Dauer und Alarmrisiko hängen von „Knacken“ ab). Geklaute Wagen bringst du zu einem Hehler (gelbes Quadrat auf der Minimap) und verkaufst sie mit <b>E</b>.`,
+      desc: t('Stell dich neben ein Fahrzeug und drück <b>F</b>, um es zu knacken (Dauer und Alarmrisiko hängen von „Knacken“ ab). Geklaute Wagen bringst du zu einem Hehler (gelbes Quadrat auf der Minimap) und verkaufst sie mit <b>E</b>.'),
       body: `<div class="card-stats">${Object.entries(VEHICLE_STATS).filter(([id]) => id !== 'bike' && id !== 'scooter').map(([id, v]) => `<span class="pill">${v.name} ~${fmtEur(e.vehicleValue(id))}</span>`).join('')}</div>`
     });
     return html;
@@ -1263,32 +1268,32 @@ export class UIController {
     const k = e.getSelectedKiez();
     const kd = KDEF.get(k.id);
     let html = this._card({
-      title: `CREW: ${s.crew.length} LEUTE`, tag: `KERN ${e.coreCrew()} · LÖHNE ${fmtEur(daily.crewWages)}/TAG`, tagClass: 'gold',
-      desc: `Keine Obergrenze – aber jede Person über der Kernmannschaft deiner Stufe kostet ${fmtEur(45 * s.tier)} Organisation pro Tag. Gib deinen Leuten Aufgaben: Das Geld fließt stündlich in die Kasse. Aufgaben mit Ort laufen im gewählten Kiez: <b>${kd.name}</b>.`,
-      body: `<div class="card-stats"><span class="pill dirty">Aufgaben ~${fmtEur(daily.tasks)}/Tag</span><span class="pill">gestern ${fmtEur(s.yesterday.tasks || 0)}</span>${daily.overhead ? `<span class="pill heat">Organisation −${fmtEur(daily.overhead)}</span>` : ''}</div>`
+      title: t('CREW: {n} LEUTE', { n: s.crew.length }), tag: t('KERN {core} · LÖHNE {wages}/TAG', { core: e.coreCrew(), wages: fmtEur(daily.crewWages) }), tagClass: 'gold',
+      desc: t('Keine Obergrenze – aber jede Person über der Kernmannschaft deiner Stufe kostet {cost} Organisation pro Tag. Gib deinen Leuten Aufgaben: Das Geld fließt stündlich in die Kasse. Aufgaben mit Ort laufen im gewählten Kiez: <b>{kiez}</b>.', { cost: fmtEur(45 * s.tier), kiez: kd.name }),
+      body: `<div class="card-stats"><span class="pill dirty">${t('Aufgaben ~{v}/Tag', { v: fmtEur(daily.tasks) })}</span><span class="pill">${t('gestern {v}', { v: fmtEur(s.yesterday.tasks || 0) })}</span>${daily.overhead ? `<span class="pill heat">${t('Organisation −{v}', { v: fmtEur(daily.overhead) })}</span>` : ''}</div>`
     });
 
     if (s.ops.length) {
-      html += '<div class="section-title">LAUFENDE EINSÄTZE</div>';
+      html += `<div class="section-title">${t('LAUFENDE EINSÄTZE')}</div>`;
       s.ops.forEach((run) => {
         const op = CREW_OPS.find((o) => o.id === run.opId);
         const names = run.members.map((u) => e.member(u)?.name.split(' ')[0]).filter(Boolean).join(', ');
-        html += this._card({ cls: 'compact', title: op.name, tag: `NOCH ${Math.max(0, run.endsAt - e.now)} H`, tagClass: 'gold', desc: `${KDEF.get(run.kiezId)?.name || ''} · ${names} · ${Math.round(run.chance * 100)} %` });
+        html += this._card({ cls: 'compact', title: op.name, tag: t('NOCH {n} H', { n: Math.max(0, run.endsAt - e.now) }), tagClass: 'gold', desc: `${KDEF.get(run.kiezId)?.name || ''} · ${names} · ${Math.round(run.chance * 100)} %` });
       });
     }
 
-    html += '<div class="section-title">DEINE LEUTE</div>';
-    const taskOpts = (m) => `<option value="">– frei –</option>` + TASKS.filter((t) => t.minTier <= s.tier).map((t) => `<option value="${t.id}" ${m.task === t.id ? 'selected' : ''}>${t.name}</option>`).join('');
+    html += `<div class="section-title">${t('DEINE LEUTE')}</div>`;
+    const taskOpts = (m) => `<option value="">${t('– frei –')}</option>` + TASKS.filter((tk) => tk.minTier <= s.tier).map((tk) => `<option value="${tk.id}" ${m.task === tk.id ? 'selected' : ''}>${tk.name}</option>`).join('');
     s.crew.forEach((m) => {
       const role = m.role === 'boss' ? 'Boss' : ROLE.get(m.role)?.name;
       let actions = '';
       if (m.uid !== 'boss') {
-        if (m.status === 'haft') actions += `<button class="px-btn xs" data-act="bail" data-uid="${m.uid}">KAUTION ${fmtEur(e.bailCost())}</button>`;
+        if (m.status === 'haft') actions += `<button class="px-btn xs" data-act="bail" data-uid="${m.uid}">${t('KAUTION {v}', { v: fmtEur(e.bailCost()) })}</button>`;
         if (['frei', 'wache', 'aufgabe'].includes(m.status)) {
-          actions += `<select class="task-select" data-task-for="${m.uid}">${taskOpts(m)}</select><button class="px-btn xs primary" data-act="task" data-uid="${m.uid}">ZUWEISEN</button>`;
-          if (m.status !== 'frei') actions += `<button class="px-btn xs" data-act="untask" data-uid="${m.uid}">ABZIEHEN</button>`;
+          actions += `<select class="task-select" data-task-for="${m.uid}">${taskOpts(m)}</select><button class="px-btn xs primary" data-act="task" data-uid="${m.uid}">${t('ZUWEISEN')}</button>`;
+          if (m.status !== 'frei') actions += `<button class="px-btn xs" data-act="untask" data-uid="${m.uid}">${t('ABZIEHEN')}</button>`;
         }
-        if (m.status !== 'einsatz') actions += `<button class="px-btn xs danger" data-act="fire" data-uid="${m.uid}">RAUS</button>`;
+        if (m.status !== 'einsatz') actions += `<button class="px-btn xs danger" data-act="fire" data-uid="${m.uid}">${t('RAUS')}</button>`;
       }
       const status = m.uid === 'boss' && e.isJailed() ? 'haft' : m.status;
       const tdef = m.task ? e.taskDef(m.task) : null;
@@ -1297,18 +1302,18 @@ export class UIController {
       const inc = m.status === 'aufgabe' ? e.taskIncome(m) * 24 : 0;
       html += `<div class="card compact">
         <div class="member-row"><span class="card-title">${m.name}</span><span class="status ${status}">${label}${where}</span></div>
-        <div class="member-stats">${role}${TYPE_TXT[m.type] ? ` (${TYPE_TXT[m.type]})` : ''} · Lvl ${m.lvl} · Kampf ${m.kampf} · Geschick ${m.geschick} · Loyalität <span style="color:${m.loyal < 30 ? 'var(--dirty)' : 'inherit'}">${Math.round(m.loyal)}%</span>${m.wage ? ` · ${fmtEur(m.wage)}/Tag` : ''}${inc ? ` · bringt ~${fmtEur(inc)}/Tag` : ''}</div>
+        <div class="member-stats">${role}${TYPE_TXT[m.type] ? ` (${TYPE_TXT[m.type]})` : ''} · ${t('Lvl {lvl} · Kampf {kampf} · Geschick {geschick} · Loyalität', { lvl: m.lvl, kampf: m.kampf, geschick: m.geschick })} <span style="color:${m.loyal < 30 ? 'var(--dirty)' : 'inherit'}">${Math.round(m.loyal)}%</span>${m.wage ? ` · ${t('{v}/Tag', { v: fmtEur(m.wage) })}` : ''}${inc ? ` · ${t('bringt ~{v}/Tag', { v: fmtEur(inc) })}` : ''}</div>
         ${actions ? `<div class="card-actions">${actions}</div>` : ''}
       </div>`;
     });
 
-    html += '<div class="section-title">AUFGABEN – ÜBERSICHT</div><div class="card compact">';
-    TASKS.forEach((t) => {
-      html += `<div class="contact-row" style="${t.minTier > s.tier ? 'opacity:.5' : ''}"><span><b>${t.name}</b> – ${t.desc}</span><span>${t.minTier > s.tier ? `Stufe ${t.minTier}` : (t.income ? `Einnahmen ${'€'.repeat(Math.ceil(t.income / 40))}` : '')}</span></div>`;
+    html += `<div class="section-title">${t('AUFGABEN – ÜBERSICHT')}</div><div class="card compact">`;
+    TASKS.forEach((tk) => {
+      html += `<div class="contact-row" style="${tk.minTier > s.tier ? 'opacity:.5' : ''}"><span><b>${tk.name}</b> – ${tk.desc}</span><span>${tk.minTier > s.tier ? t('Stufe {n}', { n: tk.minTier }) : (tk.income ? t('Einnahmen {v}', { v: '€'.repeat(Math.ceil(tk.income / 40)) }) : '')}</span></div>`;
     });
     html += '</div>';
 
-    html += '<div class="section-title">EINSÄTZE FÜR DIE CREW</div>';
+    html += `<div class="section-title">${t('EINSÄTZE FÜR DIE CREW')}</div>`;
     CREW_OPS.forEach((op) => {
       const locked = s.tier < op.minTier;
       const team = e.autoTeam(op.id);
@@ -1316,44 +1321,44 @@ export class UIController {
       const chance = enough ? e.opChance(op.id, team) : 0;
       const needRival = op.targetRival && (!k.owner || k.owner === 'player');
       html += this._card({
-        cls: `compact ${locked ? 'locked' : ''}`, title: op.name, tag: `STUFE ${op.minTier}`, tagClass: locked ? 'red' : '',
+        cls: `compact ${locked ? 'locked' : ''}`, title: op.name, tag: t('STUFE {n}', { n: op.minTier }), tagClass: locked ? 'red' : '',
         desc: op.desc,
         body: `<div class="card-stats">
-          <span class="pill">${op.members} Leute · ${op.hours} h</span>
+          <span class="pill">${t('{n} Leute · {h} h', { n: op.members, h: op.hours })}</span>
           ${op.reward.dirty ? `<span class="pill dirty">+${fmtEur(op.reward.dirty)}</span>` : ''}
-          ${op.reward.inf ? `<span class="pill clean">+${op.reward.inf}% Einfluss</span>` : ''}
-          ${op.reward.kompromat ? '<span class="pill gold">+1 Kompromat</span>' : ''}
-          ${enough ? `<span class="pill ${chance > 0.6 ? 'clean' : 'heat'}">${Math.round(chance * 100)} % Chance</span>` : ''}
+          ${op.reward.inf ? `<span class="pill clean">${t('+{n}% Einfluss', { n: op.reward.inf })}</span>` : ''}
+          ${op.reward.kompromat ? `<span class="pill gold">${t('+1 Kompromat')}</span>` : ''}
+          ${enough ? `<span class="pill ${chance > 0.6 ? 'clean' : 'heat'}">${t('{n} % Chance', { n: Math.round(chance * 100) })}</span>` : ''}
         </div>`,
-        actions: `<button class="px-btn primary" data-act="op" data-id="${op.id}" ${locked || !enough || needRival ? 'disabled' : ''}>${locked ? `AB STUFE ${op.minTier}` : (!enough ? `${op.members} FREIE LEUTE NÖTIG` : (needRival ? 'RIVALEN-KIEZ WÄHLEN' : `STARTEN IN ${kd.name.toUpperCase()}`))}</button>`
+        actions: `<button class="px-btn primary" data-act="op" data-id="${op.id}" ${locked || !enough || needRival ? 'disabled' : ''}>${locked ? t('AB STUFE {n}', { n: op.minTier }) : (!enough ? t('{n} FREIE LEUTE NÖTIG', { n: op.members }) : (needRival ? t('RIVALEN-KIEZ WÄHLEN') : t('STARTEN IN {kiez}', { kiez: kd.name.toUpperCase() })))}</button>`
       });
     });
 
-    html += '<div class="section-title">LEUTE ANWERBEN</div>';
+    html += `<div class="section-title">${t('LEUTE ANWERBEN')}</div>`;
     s.recruits.forEach((r) => {
       const role = ROLE.get(r.role);
       const cost = e.recruitCost(r);
       html += this._card({
         cls: 'compact', title: r.name, tag: role.name.toUpperCase(),
-        desc: `${role.desc}<br>Kampf ${r.kampf} · Geschick ${r.geschick} · Loyalität ${r.loyal}% · Lohn ${fmtEur(r.wage)}/Tag`,
-        actions: `<button class="px-btn primary" data-act="hire" data-uid="${r.uid}" ${s.dirtyCash < cost ? 'disabled' : ''}>ANWERBEN ${fmtEur(cost)}</button>`
+        desc: `${role.desc}<br>${t('Kampf {kampf} · Geschick {geschick} · Loyalität {loyal}% · Lohn {wage}/Tag', { kampf: r.kampf, geschick: r.geschick, loyal: r.loyal, wage: fmtEur(r.wage) })}`,
+        actions: `<button class="px-btn primary" data-act="hire" data-uid="${r.uid}" ${s.dirtyCash < cost ? 'disabled' : ''}>${t('ANWERBEN {v}', { v: fmtEur(cost) })}</button>`
       });
     });
-    html += '<div class="card-actions"><button class="px-btn" data-act="recruits">IM KIEZ UMHÖREN (300 €)</button></div>';
+    html += `<div class="card-actions"><button class="px-btn" data-act="recruits">${t('IM KIEZ UMHÖREN ({v})', { v: fmtEur(300) })}</button></div>`;
 
-    html += '<div class="section-title">SÖLDNER (SOFORT, STARK, TEUER – GEHEN OHNE LOHN SOFORT)</div><div class="card compact"><div class="card-actions">';
+    html += `<div class="section-title">${t('SÖLDNER (SOFORT, STARK, TEUER – GEHEN OHNE LOHN SOFORT)')}</div><div class="card compact"><div class="card-actions">`;
     MERC_ROLES.forEach((rid) => {
       const role = ROLE.get(rid);
       const c = e.mercCost(rid);
-      html += `<button class="px-btn xs" data-act="merc" data-id="${rid}" ${s.tier < role.minTier || s.dirtyCash < c.upfront ? 'disabled' : ''}>${role.name}: ${fmtEur(c.upfront)} + ${fmtEur(c.wage)}/Tag</button>`;
+      html += `<button class="px-btn xs" data-act="merc" data-id="${rid}" ${s.tier < role.minTier || s.dirtyCash < c.upfront ? 'disabled' : ''}>${role.name}: ${fmtEur(c.upfront)} + ${t('{v}/Tag', { v: fmtEur(c.wage) })}</button>`;
     });
     html += '</div></div>';
-    html += `<div class="section-title">ERPRESSEN (1 KOMPROMAT · DU HAST ${s.kompromat})</div><div class="card compact"><div class="card-desc">Spezialisten arbeiten fast umsonst für dich, bleiben aber unzuverlässig – bei niedriger Loyalität gehen sie zur Polizei.</div><div class="card-actions">`;
+    html += `<div class="section-title">${t('ERPRESSEN (1 KOMPROMAT · DU HAST {n})', { n: s.kompromat })}</div><div class="card compact"><div class="card-desc">${t('Spezialisten arbeiten fast umsonst für dich, bleiben aber unzuverlässig – bei niedriger Loyalität gehen sie zur Polizei.')}</div><div class="card-actions">`;
     BLACKMAIL_ROLES.forEach((rid) => {
       const role = ROLE.get(rid);
       html += `<button class="px-btn xs" data-act="blackmail-recruit" data-id="${rid}" ${s.kompromat < 1 ? 'disabled' : ''}>${role.name}</button>`;
     });
-    html += '</div></div><div class="card-desc">Weitere Wege: fremde Crews auf der Straße besiegen (Aufträge „Crew übernehmen“), geschwächte Rivalen übernehmen (Tab FRAKTIONEN), Aufgabe „Leute anwerben“.</div>';
+    html += `</div></div><div class="card-desc">${t('Weitere Wege: fremde Crews auf der Straße besiegen (Aufträge „Crew übernehmen“), geschwächte Rivalen übernehmen (Tab FRAKTIONEN), Aufgabe „Leute anwerben“.')}</div>`;
     return html;
   }
 
@@ -1364,34 +1369,34 @@ export class UIController {
     const kd = KDEF.get(k.id);
     const dist = s.districts.find((d) => d.id === kd.districtId);
     const stars = '★'.repeat(kd.wealth) + '☆'.repeat(3 - kd.wealth);
-    let body = `<div class="card-stats"><span class="pill">${dist.name}</span><span class="pill gold">Wohlstand ${stars}</span><span class="pill" style="color:${this._ownerColor(k)}">${this._ownerName(k)}</span></div>`;
-    let actions = '<button class="px-btn" data-act="taxi">TAXI HIERHER (40 €)</button>';
+    let body = `<div class="card-stats"><span class="pill">${dist.name}</span><span class="pill gold">${t('Wohlstand {stars}', { stars })}</span><span class="pill" style="color:${this._ownerColor(k)}">${this._ownerName(k)}</span></div>`;
+    let actions = `<button class="px-btn" data-act="taxi">${t('TAXI HIERHER ({v})', { v: fmtEur(40) })}</button>`;
     let desc = '';
 
     if (!k.owner) {
       const cost = e.claimCost(k);
-      desc = 'Unorganisierter Kiez. Erledige hier Jobs oder schick deine Crew zum „Präsenz zeigen“, bis dein Einfluss 100 % erreicht. Dann kannst du ihn übernehmen.';
-      body += `<div class="card-desc">Dein Einfluss: ${Math.round(k.inf)} %</div><div class="bar"><div style="width:${k.inf}%;background:${PLAYER_COLOR}"></div></div>`;
-      actions = `<button class="px-btn primary" data-act="claim" ${k.inf >= 100 && s.tier >= 2 ? '' : 'disabled'}>${s.tier < 2 ? 'AB CLIQUE (STUFE 2)' : `ÜBERNEHMEN (${fmtEur(cost)})`}</button>` + actions;
+      desc = t('Unorganisierter Kiez. Erledige hier Jobs oder schick deine Crew zum „Präsenz zeigen“, bis dein Einfluss 100 % erreicht. Dann kannst du ihn übernehmen.');
+      body += `<div class="card-desc">${t('Dein Einfluss: {n} %', { n: Math.round(k.inf) })}</div><div class="bar"><div style="width:${k.inf}%;background:${PLAYER_COLOR}"></div></div>`;
+      actions = `<button class="px-btn primary" data-act="claim" ${k.inf >= 100 && s.tier >= 2 ? '' : 'disabled'}>${s.tier < 2 ? t('AB CLIQUE (STUFE 2)') : t('ÜBERNEHMEN ({v})', { v: fmtEur(cost) })}</button>` + actions;
     } else if (k.owner !== 'player') {
       const r = e.rival(k.owner);
       const pv = e.attackPreview(k.id);
-      desc = `Revier von ${r?.name}. Schwäche die Verteidigung mit Gewalt-Jobs (Fremde Dealer vertreiben, Straßenschlacht) oder dem Auftrag „Rivalen-Lager überfallen“. Fällt sie auf 0, gehört der Kiez dir – oder du greifst direkt mit der Crew an.`;
-      body += `<div class="card-stats"><span class="pill heat">Verteidigung ${pv.def}</span><span class="pill">Deine freie Kampfkraft ${pv.power} (${pv.team.length} Leute)</span>${pv.team.length >= e.minAttackTeam() ? `<span class="pill ${pv.chance > 0.55 ? 'clean' : 'heat'}">${Math.round(pv.chance * 100)} % Chance</span>` : ''}</div>`;
+      desc = t('Revier von {name}. Schwäche die Verteidigung mit Gewalt-Jobs (Fremde Dealer vertreiben, Straßenschlacht) oder dem Auftrag „Rivalen-Lager überfallen“. Fällt sie auf 0, gehört der Kiez dir – oder du greifst direkt mit der Crew an.', { name: r?.name });
+      body += `<div class="card-stats"><span class="pill heat">${t('Verteidigung {n}', { n: pv.def })}</span><span class="pill">${t('Deine freie Kampfkraft {power} ({n} Leute)', { power: pv.power, n: pv.team.length })}</span>${pv.team.length >= e.minAttackTeam() ? `<span class="pill ${pv.chance > 0.55 ? 'clean' : 'heat'}">${t('{n} % Chance', { n: Math.round(pv.chance * 100) })}</span>` : ''}</div>`;
       const truce = r && r.relation >= 25 && !r.war;
-      actions = `<button class="px-btn danger" data-act="attack" ${s.tier >= 2 && pv.team.length >= e.minAttackTeam() && !truce ? '' : 'disabled'}>${s.tier < 2 ? 'AB CLIQUE (STUFE 2)' : (truce ? 'WAFFENSTILLSTAND' : (pv.team.length < e.minAttackTeam() ? `${e.minAttackTeam()} FREIE LEUTE NÖTIG` : 'ANGREIFEN'))}</button>` + actions;
+      actions = `<button class="px-btn danger" data-act="attack" ${s.tier >= 2 && pv.team.length >= e.minAttackTeam() && !truce ? '' : 'disabled'}>${s.tier < 2 ? t('AB CLIQUE (STUFE 2)') : (truce ? t('WAFFENSTILLSTAND') : (pv.team.length < e.minAttackTeam() ? t('{n} FREIE LEUTE NÖTIG', { n: e.minAttackTeam() }) : t('ANGREIFEN')))}</button>` + actions;
     } else {
       const inc = e.racketIncome(k);
       const slots = RACKET_SLOTS[kd.wealth];
-      desc = 'Dein Revier. Rackets bringen jeden Tag Schwarzgeld, Wachen schützen vor Angriffen der Rivalen. Dealer und Läufer als Wache steigern die Einnahmen.';
-      body += `<div class="card-stats"><span class="pill heat">Verteidigung ${e.kiezDefense(k)}</span><span class="pill dirty">+${fmtEur(inc)}/Tag</span><span class="pill">Rackets ${k.rackets.length}/${slots}</span><span class="pill">Wachen ${k.guards.length}</span></div>`;
-      if (k.guards.length) body += `<div class="card-desc">Wachen: ${k.guards.map((u) => e.member(u)?.name).filter(Boolean).join(', ')}</div>`;
-      actions = `<button class="px-btn primary" data-act="best-guard" ${e.freeMembers().length ? '' : 'disabled'}>BESTE FREIE WACHE</button>` + actions;
+      desc = t('Dein Revier. Rackets bringen jeden Tag Schwarzgeld, Wachen schützen vor Angriffen der Rivalen. Dealer und Läufer als Wache steigern die Einnahmen.');
+      body += `<div class="card-stats"><span class="pill heat">${t('Verteidigung {n}', { n: e.kiezDefense(k) })}</span><span class="pill dirty">+${t('{v}/Tag', { v: fmtEur(inc) })}</span><span class="pill">${t('Rackets {n}/{max}', { n: k.rackets.length, max: slots })}</span><span class="pill">${t('Wachen {n}', { n: k.guards.length })}</span></div>`;
+      if (k.guards.length) body += `<div class="card-desc">${t('Wachen: {names}', { names: k.guards.map((u) => e.member(u)?.name).filter(Boolean).join(', ') })}</div>`;
+      actions = `<button class="px-btn primary" data-act="best-guard" ${e.freeMembers().length ? '' : 'disabled'}>${t('BESTE FREIE WACHE')}</button>` + actions;
     }
-    let html = this._card({ title: kd.name.toUpperCase(), tag: k.owner === 'player' ? 'DEIN REVIER' : (k.owner ? 'FEINDLICH' : 'NEUTRAL'), tagClass: k.owner === 'player' ? 'green' : (k.owner ? 'red' : ''), cls: 'highlight', desc, body, actions });
+    let html = this._card({ title: kd.name.toUpperCase(), tag: k.owner === 'player' ? t('DEIN REVIER') : (k.owner ? t('FEINDLICH') : t('NEUTRAL')), tagClass: k.owner === 'player' ? 'green' : (k.owner ? 'red' : ''), cls: 'highlight', desc, body, actions });
 
     if (k.owner === 'player') {
-      html += '<div class="section-title">RACKETS</div>';
+      html += `<div class="section-title">${t('RACKETS')}</div>`;
       const slots = RACKET_SLOTS[kd.wealth];
       RACKETS.forEach((r) => {
         const has = k.rackets.includes(r.id);
@@ -1399,19 +1404,19 @@ export class UIController {
         const needs = r.needsOfficial && !s.officials[r.needsOfficial];
         const perDay = Math.round(r.perDay * wealthFactor(kd.wealth) * dist.dirtyYield);
         html += this._card({
-          cls: `compact ${locked ? 'locked' : ''}`, title: r.name, tag: has ? 'LÄUFT' : `STUFE ${r.minTier}`, tagClass: has ? 'green' : (locked ? 'red' : ''),
-          desc: `${r.desc}${needs ? ` <b>Braucht: ${OFFICIALS.find((o) => o.id === r.needsOfficial).name}.</b>` : ''}`,
-          body: `<div class="card-stats"><span class="pill dirty">~+${fmtEur(perDay)}/Tag</span><span class="pill heat">Akte +${r.heat}/Tag</span></div>`,
-          actions: has ? '' : `<button class="px-btn primary" data-act="racket" data-id="${r.id}" ${locked || needs || k.rackets.length >= slots || s.dirtyCash < r.cost ? 'disabled' : ''}>AUFZIEHEN ${fmtEur(r.cost)}</button>`
+          cls: `compact ${locked ? 'locked' : ''}`, title: r.name, tag: has ? t('LÄUFT') : t('STUFE {n}', { n: r.minTier }), tagClass: has ? 'green' : (locked ? 'red' : ''),
+          desc: `${r.desc}${needs ? ` <b>${t('Braucht: {name}.', { name: OFFICIALS.find((o) => o.id === r.needsOfficial).name })}</b>` : ''}`,
+          body: `<div class="card-stats"><span class="pill dirty">~+${t('{v}/Tag', { v: fmtEur(perDay) })}</span><span class="pill heat">${t('Akte +{n}/Tag', { n: r.heat })}</span></div>`,
+          actions: has ? '' : `<button class="px-btn primary" data-act="racket" data-id="${r.id}" ${locked || needs || k.rackets.length >= slots || s.dirtyCash < r.cost ? 'disabled' : ''}>${t('AUFZIEHEN {v}', { v: fmtEur(r.cost) })}</button>`
         });
       });
     }
 
     const mine = e.ownedKieze();
-    html += `<div class="section-title">DEINE REVIERE (${mine.length})</div>`;
-    if (!mine.length) html += '<div class="card-desc">Noch keine. Als Clique kannst du unorganisierte Kieze übernehmen, sobald dein Einfluss dort 100 % erreicht.</div>';
+    html += `<div class="section-title">${t('DEINE REVIERE ({n})', { n: mine.length })}</div>`;
+    if (!mine.length) html += `<div class="card-desc">${t('Noch keine. Als Clique kannst du unorganisierte Kieze übernehmen, sobald dein Einfluss dort 100 % erreicht.')}</div>`;
     html += `<div class="kiez-chips">${mine.map((x) => `<span class="kiez-chip ${x.id === k.id ? 'sel' : ''}" data-act="select-kiez" data-kiez="${x.id}"><i style="background:${PLAYER_COLOR}"></i>${KDEF.get(x.id).name} · ${fmtEur(e.racketIncome(x))}</span>`).join('')}</div>`;
-    html += '<div class="section-title">ALLE KIEZE</div>';
+    html += `<div class="section-title">${t('ALLE KIEZE')}</div>`;
     html += `<div class="kiez-chips">${s.kieze.map((x) => `<span class="kiez-chip ${x.id === k.id ? 'sel' : ''}" data-act="select-kiez" data-kiez="${x.id}"><i style="background:${this._ownerColor(x)}"></i>${KDEF.get(x.id).name}</span>`).join('')}</div>`;
     return html;
   }
@@ -1424,23 +1429,23 @@ export class UIController {
     const daily = e.getDailySummary();
     const canHere = k.owner === 'player' || (!k.owner && k.inf >= 40);
     let html = this._card({
-      title: 'TARNFIRMEN & GELDWÄSCHE', tag: kd.name.toUpperCase(), tagClass: 'gold',
-      desc: `Tarnfirmen waschen jeden Tag Schwarzgeld zu sauberem Geld (85 %) und bringen eigene Einnahmen. Sauberes Geld brauchst du für große Firmen, Anwälte und Kautionen. ${canHere ? '' : '<b>Im gewählten Kiez brauchst du 40 % Einfluss oder das Revier.</b>'}`,
-      body: `<div class="card-stats"><span class="pill gold">Waschkapazität ${fmtEur(daily.launderCap)}/Tag</span><span class="pill clean">Einnahmen ${fmtEur(daily.clean)}/Tag</span></div>`
+      title: t('TARNFIRMEN & GELDWÄSCHE'), tag: kd.name.toUpperCase(), tagClass: 'gold',
+      desc: `${t('Tarnfirmen waschen jeden Tag Schwarzgeld zu sauberem Geld (85 %) und bringen eigene Einnahmen. Sauberes Geld brauchst du für große Firmen, Anwälte und Kautionen.')} ${canHere ? '' : `<b>${t('Im gewählten Kiez brauchst du 40 % Einfluss oder das Revier.')}</b>`}`,
+      body: `<div class="card-stats"><span class="pill gold">${t('Waschkapazität {v}/Tag', { v: fmtEur(daily.launderCap) })}</span><span class="pill clean">${t('Einnahmen {v}/Tag', { v: fmtEur(daily.clean) })}</span></div>`
     });
     FRONTS.forEach((f) => {
       const locked = s.tier < f.minTier;
       const cost = e.frontCost(f);
       const afford = s.dirtyCash >= cost.dirty && s.cleanCash >= cost.clean;
       html += this._card({
-        cls: locked ? 'locked' : '', title: f.name, titleColor: f.neonColor, tag: `STUFE ${f.minTier}`, tagClass: locked ? 'red' : '',
+        cls: locked ? 'locked' : '', title: f.name, titleColor: f.neonColor, tag: t('STUFE {n}', { n: f.minTier }), tagClass: locked ? 'red' : '',
         desc: f.desc,
-        body: `<div class="card-stats"><span class="pill gold">wäscht ${fmtEur(f.launderPerDay)}/Tag</span><span class="pill clean">+${fmtEur(f.cleanPerDay)}/Tag</span></div>`,
-        actions: `<button class="px-btn primary" data-act="front" data-id="${f.id}" ${locked || !afford || !canHere ? 'disabled' : ''}>${locked ? `AB STUFE ${f.minTier}` : `ERÖFFNEN ${cost.dirty ? fmtEur(cost.dirty) : ''}${cost.dirty && cost.clean ? ' + ' : ''}${cost.clean ? `${fmtEur(cost.clean)} sauber` : ''}`}</button>`
+        body: `<div class="card-stats"><span class="pill gold">${t('wäscht {v}/Tag', { v: fmtEur(f.launderPerDay) })}</span><span class="pill clean">+${t('{v}/Tag', { v: fmtEur(f.cleanPerDay) })}</span></div>`,
+        actions: `<button class="px-btn primary" data-act="front" data-id="${f.id}" ${locked || !afford || !canHere ? 'disabled' : ''}>${locked ? t('AB STUFE {n}', { n: f.minTier }) : t('ERÖFFNEN {cost}', { cost: `${cost.dirty ? fmtEur(cost.dirty) : ''}${cost.dirty && cost.clean ? ' + ' : ''}${cost.clean ? t('{v} sauber', { v: fmtEur(cost.clean) }) : ''}` })}</button>`
       });
     });
     if (s.fronts.length) {
-      html += `<div class="section-title">DEINE FIRMEN (${s.fronts.length})</div>`;
+      html += `<div class="section-title">${t('DEINE FIRMEN ({n})', { n: s.fronts.length })}</div>`;
       html += `<div class="kiez-chips">${s.fronts.map((f) => `<span class="kiez-chip" data-act="select-kiez" data-kiez="${f.kiezId}"><i style="background:${f.neonColor}"></i>${f.name} · ${KDEF.get(f.kiezId)?.name || ''}</span>`).join('')}</div>`;
     }
     return html;
@@ -1450,8 +1455,8 @@ export class UIController {
     const e = this.engine;
     const s = e.state;
     let html = this._card({
-      title: 'GEHALTSLISTE', tag: `KOMPROMAT: ${s.kompromat}`, tagClass: 'gold',
-      desc: 'Wer bezahlt wird, schaut weg. Ein Antrittsgeld öffnet die Tür, danach fließt jede Woche Geld. Kompromat (Crew-Auftrag) halbiert das Antrittsgeld und erhöht die Chance – erpresste Beamte sind aber weniger loyal. Bleiben Zahlungen aus, packen sie aus.'
+      title: t('GEHALTSLISTE'), tag: t('KOMPROMAT: {n}', { n: s.kompromat }), tagClass: 'gold',
+      desc: t('Wer bezahlt wird, schaut weg. Ein Antrittsgeld öffnet die Tür, danach fließt jede Woche Geld. Kompromat (Crew-Auftrag) halbiert das Antrittsgeld und erhöht die Chance – erpresste Beamte sind aber weniger loyal. Bleiben Zahlungen aus, packen sie aus.')
     });
     OFFICIALS.forEach((o) => {
       const on = s.officials[o.id];
@@ -1462,16 +1467,16 @@ export class UIController {
       const chanceK = e.officialChance(o.id, true);
       let actions;
       if (on) {
-        actions = `<button class="px-btn danger" data-act="drop" data-id="${o.id}">ZAHLUNG EINSTELLEN</button>`;
+        actions = `<button class="px-btn danger" data-act="drop" data-id="${o.id}">${t('ZAHLUNG EINSTELLEN')}</button>`;
       } else {
         const dis = locked || lowRes || cd;
-        actions = `<button class="px-btn primary" data-act="bribe" data-id="${o.id}" ${dis || s.dirtyCash < o.cost ? 'disabled' : ''}>BESTECHEN ${fmtEur(o.cost)} (${Math.round(chance * 100)} %)</button>
-          <button class="px-btn" data-act="blackmail" data-id="${o.id}" ${dis || s.kompromat < 1 || s.dirtyCash < o.cost / 2 ? 'disabled' : ''}>ERPRESSEN (${Math.round(chanceK * 100)} %)</button>`;
+        actions = `<button class="px-btn primary" data-act="bribe" data-id="${o.id}" ${dis || s.dirtyCash < o.cost ? 'disabled' : ''}>${t('BESTECHEN {v} ({n} %)', { v: fmtEur(o.cost), n: Math.round(chance * 100) })}</button>
+          <button class="px-btn" data-act="blackmail" data-id="${o.id}" ${dis || s.kompromat < 1 || s.dirtyCash < o.cost / 2 ? 'disabled' : ''}>${t('ERPRESSEN ({n} %)', { n: Math.round(chanceK * 100) })}</button>`;
       }
       html += this._card({
-        cls: locked ? 'locked' : (on ? 'highlight' : ''), title: o.name, tag: on ? `LOYAL ${Math.round(on.loyal)}%` : `STUFE ${o.minTier}`, tagClass: on ? 'green' : (locked ? 'red' : ''),
+        cls: locked ? 'locked' : (on ? 'highlight' : ''), title: o.name, tag: on ? t('LOYAL {n}%', { n: Math.round(on.loyal) }) : t('STUFE {n}', { n: o.minTier }), tagClass: on ? 'green' : (locked ? 'red' : ''),
         desc: `<b>${o.person}</b> · ${o.rank}<br>${o.desc}`,
-        body: `<div class="card-stats"><span class="pill dirty">${fmtEur(o.wage * (on?.wageMult || 1))}/Woche</span><span class="pill gold">ab ${o.minRespect} Respekt</span>${cd ? '<span class="pill heat">misstrauisch</span>' : ''}</div>`,
+        body: `<div class="card-stats"><span class="pill dirty">${t('{v}/Woche', { v: fmtEur(o.wage * (on?.wageMult || 1)) })}</span><span class="pill gold">${t('ab {n} Respekt', { n: o.minRespect })}</span>${cd ? `<span class="pill heat">${t('misstrauisch')}</span>` : ''}</div>`,
         actions
       });
     });
@@ -1483,31 +1488,31 @@ export class UIController {
     const s = e.state;
     const wars = e.rivalWars();
     let html = this._card({
-      title: 'BERLINER UNTERWELT', tag: `${s.rivals.filter((r) => r.alive).length} AKTIV`, tagClass: 'gold',
-      desc: 'Die Gruppen bekämpfen sich auch gegenseitig und schließen Bündnisse. Verbündete greifen deine Feinde an; Feinde deiner Verbündeten werden deine Feinde. Geschwächte Gruppen kannst du ab Stufe 3 komplett übernehmen – mit Revieren und Leuten.',
-      body: wars.length ? `<div>${wars.map((w) => `<span class="rel-chip ${w.kind === 'krieg' ? 'war' : 'ally'}">${w.kind === 'krieg' ? 'Krieg:' : 'Bündnis:'} ${e.rival(w.a).name} – ${e.rival(w.b).name}</span>`).join('')}</div>` : '<div class="card-desc">Gerade herrscht ein brüchiger Frieden zwischen den anderen Gruppen.</div>'
+      title: t('BERLINER UNTERWELT'), tag: t('{n} AKTIV', { n: s.rivals.filter((r) => r.alive).length }), tagClass: 'gold',
+      desc: t('Die Gruppen bekämpfen sich auch gegenseitig und schließen Bündnisse. Verbündete greifen deine Feinde an; Feinde deiner Verbündeten werden deine Feinde. Geschwächte Gruppen kannst du ab Stufe 3 komplett übernehmen – mit Revieren und Leuten.'),
+      body: wars.length ? `<div>${wars.map((w) => `<span class="rel-chip ${w.kind === 'krieg' ? 'war' : 'ally'}">${w.kind === 'krieg' ? t('Krieg:') : t('Bündnis:')} ${e.rival(w.a).name} – ${e.rival(w.b).name}</span>`).join('')}</div>` : `<div class="card-desc">${t('Gerade herrscht ein brüchiger Frieden zwischen den anderen Gruppen.')}</div>`
     });
     s.rivals.forEach((r) => {
       const kz = s.kieze.filter((k) => k.owner === r.id);
       if (!r.alive) {
-        html += this._card({ cls: 'compact locked', title: r.name, tag: 'ZERSCHLAGEN', tagClass: 'green' });
+        html += this._card({ cls: 'compact locked', title: r.name, tag: t('ZERSCHLAGEN'), tagClass: 'green' });
         return;
       }
-      const rel = r.allied ? 'VERBÜNDET' : (r.war ? 'KRIEG' : (r.relation >= 25 ? 'WAFFENSTILLSTAND' : (r.relation <= -25 ? 'FEINDLICH' : 'ANGESPANNT')));
+      const rel = r.allied ? t('VERBÜNDET') : (r.war ? t('KRIEG') : (r.relation >= 25 ? t('WAFFENSTILLSTAND') : (r.relation <= -25 ? t('FEINDLICH') : t('ANGESPANNT'))));
       const relCls = r.allied ? 'green' : (r.war || r.relation <= -25 ? 'red' : (r.relation >= 25 ? 'green' : 'gold'));
       const others = s.rivals.filter((x) => x.alive && x.id !== r.id).map((x) => ({ x, v: e.rivalRel(r.id, x.id) })).filter((o) => o.v <= -50 || o.v >= 45);
       const absorb = e.canAbsorb(r);
       html += this._card({
         title: r.name, titleColor: r.color, tag: rel, tagClass: relCls,
         desc: `<b>${r.type}</b> · ${r.leader}<br>${r.bio}`,
-        body: `<div class="card-stats"><span class="pill heat">Stärke ${Math.round(r.strength)}</span><span class="pill">Beziehung zu dir ${Math.round(r.relation)}</span></div>
-          ${others.length ? `<div>${others.map((o) => `<span class="rel-chip ${o.v <= -50 ? 'war' : 'ally'}">${o.v <= -50 ? 'Krieg mit' : 'verbündet mit'} ${o.x.name}</span>`).join('')}</div>` : ''}
-          <div class="kiez-chips">${kz.map((k) => `<span class="kiez-chip" data-act="select-kiez" data-kiez="${k.id}"><i style="background:${r.color}"></i>${KDEF.get(k.id).name} (${Math.round(k.defense)})</span>`).join('') || '<span class="card-desc">kein Revier</span>'}</div>`,
-        actions: `<button class="px-btn success" data-act="truce" data-id="${r.id}" ${s.tier < 2 || r.allied ? 'disabled' : ''}>FRIEDEN ${fmtEur(e.truceCost(r))}</button>
-          ${r.allied ? `<button class="px-btn" data-act="break-alliance" data-id="${r.id}">BÜNDNIS LÖSEN</button>` : `<button class="px-btn" data-act="alliance" data-id="${r.id}" ${s.tier < 2 || r.war || r.relation < 40 ? 'disabled' : ''}>BÜNDNIS ${fmtEur(Math.round(e.truceCost(r) * 1.5))}</button>`}
-          <button class="px-btn" data-act="tribute" data-id="${r.id}" ${s.tier < 3 || r.allied ? 'disabled' : ''}>TRIBUT</button>
-          <button class="px-btn danger" data-act="war" data-id="${r.id}" ${s.tier < 3 || r.war ? 'disabled' : ''}>KRIEG</button>
-          <button class="px-btn danger" data-act="absorb" data-id="${r.id}" ${absorb ? '' : 'disabled'} title="Deine Stärke ${Math.round(e.myPower())}, nötig ${Math.round(r.strength * 1.6)}">ÜBERNEHMEN ${fmtEur(e.absorbCost(r))}</button>`
+        body: `<div class="card-stats"><span class="pill heat">${t('Stärke {n}', { n: Math.round(r.strength) })}</span><span class="pill">${t('Beziehung zu dir {n}', { n: Math.round(r.relation) })}</span></div>
+          ${others.length ? `<div>${others.map((o) => `<span class="rel-chip ${o.v <= -50 ? 'war' : 'ally'}">${o.v <= -50 ? t('Krieg mit') : t('verbündet mit')} ${o.x.name}</span>`).join('')}</div>` : ''}
+          <div class="kiez-chips">${kz.map((k) => `<span class="kiez-chip" data-act="select-kiez" data-kiez="${k.id}"><i style="background:${r.color}"></i>${KDEF.get(k.id).name} (${Math.round(k.defense)})</span>`).join('') || `<span class="card-desc">${t('kein Revier')}</span>`}</div>`,
+        actions: `<button class="px-btn success" data-act="truce" data-id="${r.id}" ${s.tier < 2 || r.allied ? 'disabled' : ''}>${t('FRIEDEN {v}', { v: fmtEur(e.truceCost(r)) })}</button>
+          ${r.allied ? `<button class="px-btn" data-act="break-alliance" data-id="${r.id}">${t('BÜNDNIS LÖSEN')}</button>` : `<button class="px-btn" data-act="alliance" data-id="${r.id}" ${s.tier < 2 || r.war || r.relation < 40 ? 'disabled' : ''}>${t('BÜNDNIS {v}', { v: fmtEur(Math.round(e.truceCost(r) * 1.5)) })}</button>`}
+          <button class="px-btn" data-act="tribute" data-id="${r.id}" ${s.tier < 3 || r.allied ? 'disabled' : ''}>${t('TRIBUT')}</button>
+          <button class="px-btn danger" data-act="war" data-id="${r.id}" ${s.tier < 3 || r.war ? 'disabled' : ''}>${t('KRIEG')}</button>
+          <button class="px-btn danger" data-act="absorb" data-id="${r.id}" ${absorb ? '' : 'disabled'} title="${t('Deine Stärke {n}, nötig {need}', { n: Math.round(e.myPower()), need: Math.round(r.strength * 1.6) })}">${t('ÜBERNEHMEN {v}', { v: fmtEur(e.absorbCost(r)) })}</button>`
       });
     });
     return html;
@@ -1516,16 +1521,16 @@ export class UIController {
   _logTab() {
     const s = this.engine.state;
     let html = this._card({
-      title: 'BILANZ',
+      title: t('BILANZ'),
       body: `<div class="card-stats">
-        <span class="pill">Aufträge ${s.stats.missions || 0}</span><span class="pill">Deals ${s.stats.deal || 0}</span><span class="pill">Überfälle ${s.stats.raub || 0}</span><span class="pill">Gewalt ${s.stats.gewalt || 0}</span>
-        <span class="pill">Autos geklaut ${s.stats.cars || 0}</span><span class="pill">Crew-Einsätze ${s.stats.ops}</span><span class="pill">Reviere erobert ${s.stats.kiezeTaken}</span><span class="pill">Festnahmen ${s.stats.arrests}</span></div>`
+        <span class="pill">${t('Aufträge {n}', { n: s.stats.missions || 0 })}</span><span class="pill">${t('Deals {n}', { n: s.stats.deal || 0 })}</span><span class="pill">${t('Überfälle {n}', { n: s.stats.raub || 0 })}</span><span class="pill">${t('Gewalt {n}', { n: s.stats.gewalt || 0 })}</span>
+        <span class="pill">${t('Autos geklaut {n}', { n: s.stats.cars || 0 })}</span><span class="pill">${t('Crew-Einsätze {n}', { n: s.stats.ops })}</span><span class="pill">${t('Reviere erobert {n}', { n: s.stats.kiezeTaken })}</span><span class="pill">${t('Festnahmen {n}', { n: s.stats.arrests })}</span></div>`
     });
-    html += '<div class="section-title">AUFSTIEG</div>';
-    TIERS.forEach((t) => {
-      html += this._card({ cls: `compact ${t.id === s.tier ? 'highlight' : ''}`, title: `${t.id}. ${t.name}`, tag: t.id === s.tier ? 'JETZT' : (t.id < s.tier ? '✔' : ''), tagClass: 'green', desc: t.description });
+    html += `<div class="section-title">${t('AUFSTIEG')}</div>`;
+    TIERS.forEach((ti) => {
+      html += this._card({ cls: `compact ${ti.id === s.tier ? 'highlight' : ''}`, title: `${ti.id}. ${ti.name}`, tag: ti.id === s.tier ? t('JETZT') : (ti.id < s.tier ? '✔' : ''), tagClass: 'green', desc: ti.description });
     });
-    html += '<div class="section-title">CHRONIK</div>';
+    html += `<div class="section-title">${t('CHRONIK')}</div>`;
     s.logs.slice(0, 30).forEach((l) => { html += `<div class="card compact"><div class="card-desc">${l}</div></div>`; });
     return html;
   }
@@ -1533,17 +1538,17 @@ export class UIController {
   _helpTab() {
     const pl = this.engine.policeLevel();
     return this._card({
-      title: 'SO SPIELST DU',
+      title: t('SO SPIELST DU'),
       body: `<ul class="help-list">
-        <li><b>Aufträge:</b> kommen von deinen Kontakten (📱) und von Leuten auf der Straße mit gelbem <b>!</b> – hingehen und <b>E</b> drücken. Du kannst annehmen, später erledigen oder ablehnen. Alle neuen und erledigten Aufträge stehen im Tab AUFTRÄGE.</li>
-        <li><b>Steuerung:</b> WASD laufen/fahren, SHIFT rennen/Gas, <b>F</b> Fahrzeug knacken bzw. aussteigen, <b>E</b> ansprechen / beim Hehler verkaufen, <b>Linksklick</b> oder LEERTASTE angreifen bzw. schießen (Maus zielt), <b>R</b> nachladen, <b>1–9</b> Waffe wechseln, X Auftrag abbrechen, Q/E Kamera.</li>
-        <li><b>Fahrzeuge:</b> jedes Auto, Taxi, Transporter, SUV, Sportwagen, Bus, Fahrrad, E-Scooter – sogar Streifenwagen. Knacken dauert je nach Fähigkeit; Alarmanlagen rufen die Polizei. Hehler (gelbe Quadrate) kaufen geklaute Wagen.</li>
-        <li><b>Eigenschaften:</b> steigen durch Tun (Kämpfen, Schießen, Knacken, Fahren) und durch Training-Aufträge.</li>
-        <li><b>Fahndung:</b> Sterne holen Streifen. Außer Sicht (über 55 m) sinkt die Fahndung. Aktuelle Polizei: <b>${pl.name}</b> – schießt ab ${pl.gunStars} Sternen, SEK ab ${pl.sekStars}. Mit jeder Stufe wird die Polizei härter, schneller und die Staatsanwaltschaft hartnäckiger.</li>
-        <li><b>Crew:</b> unbegrenzt – durch Anwerben, Söldner, Erpressung, Übernahme fremder Crews und Rivalen. Weise Aufgaben zu (Dealen, Schutzgeld, Rotlicht, Überfälle, Autoklau …): Das Geld fließt in die Kasse.</li>
-        <li><b>Kosten:</b> Löhne, Unterhalt, Organisation großer Crews und Beamte werden täglich fällig. Leere Kasse: Söldner gehen sofort, andere werden illoyal, reden mit der Polizei oder laufen über – Razzien folgen.</li>
-        <li><b>Reviere & Fraktionen:</b> Einfluss auf 100 % bringen und übernehmen; Rivalen bekämpfen sich gegenseitig und verbünden sich – du auch.</li>
-        <li><b>Ziel:</b> ${VICTORY.kieze} Kieze und der Staatssekretär für Inneres auf der Gehaltsliste.</li>
+        <li>${t('<b>Aufträge:</b> kommen von deinen Kontakten (📱) und von Leuten auf der Straße mit gelbem <b>!</b> – hingehen und <b>E</b> drücken. Du kannst annehmen, später erledigen oder ablehnen. Alle neuen und erledigten Aufträge stehen im Tab AUFTRÄGE.')}</li>
+        <li>${t('<b>Steuerung:</b> WASD laufen/fahren, SHIFT rennen/Gas, <b>F</b> Fahrzeug knacken bzw. aussteigen, <b>E</b> ansprechen / beim Hehler verkaufen, <b>Linksklick</b> oder LEERTASTE angreifen bzw. schießen (Maus zielt), <b>R</b> nachladen, <b>1–9</b> Waffe wechseln, X Auftrag abbrechen, Q/E Kamera.')}</li>
+        <li>${t('<b>Fahrzeuge:</b> jedes Auto, Taxi, Transporter, SUV, Sportwagen, Bus, Fahrrad, E-Scooter – sogar Streifenwagen. Knacken dauert je nach Fähigkeit; Alarmanlagen rufen die Polizei. Hehler (gelbe Quadrate) kaufen geklaute Wagen.')}</li>
+        <li>${t('<b>Eigenschaften:</b> steigen durch Tun (Kämpfen, Schießen, Knacken, Fahren) und durch Training-Aufträge.')}</li>
+        <li>${t('<b>Fahndung:</b> Sterne holen Streifen. Außer Sicht (über 55 m) sinkt die Fahndung. Aktuelle Polizei: <b>{police}</b> – schießt ab {gun} Sternen, SEK ab {sek}. Mit jeder Stufe wird die Polizei härter, schneller und die Staatsanwaltschaft hartnäckiger.', { police: pl.name, gun: pl.gunStars, sek: pl.sekStars })}</li>
+        <li>${t('<b>Crew:</b> unbegrenzt – durch Anwerben, Söldner, Erpressung, Übernahme fremder Crews und Rivalen. Weise Aufgaben zu (Dealen, Schutzgeld, Rotlicht, Überfälle, Autoklau …): Das Geld fließt in die Kasse.')}</li>
+        <li>${t('<b>Kosten:</b> Löhne, Unterhalt, Organisation großer Crews und Beamte werden täglich fällig. Leere Kasse: Söldner gehen sofort, andere werden illoyal, reden mit der Polizei oder laufen über – Razzien folgen.')}</li>
+        <li>${t('<b>Reviere & Fraktionen:</b> Einfluss auf 100 % bringen und übernehmen; Rivalen bekämpfen sich gegenseitig und verbünden sich – du auch.')}</li>
+        <li>${t('<b>Ziel:</b> {n} Kieze und der Staatssekretär für Inneres auf der Gehaltsliste.', { n: VICTORY.kieze })}</li>
       </ul>`
     });
   }
@@ -1756,7 +1761,7 @@ export class UIController {
       el.style.top = `${Math.round(y)}px`;
       el.classList.toggle('selected', d.id === state.selectedDistrictId);
       const span = el.querySelector('.lbl-ctrl');
-      const txt = `${d.control}% KONTROLLE`;
+      const txt = t('{n}% KONTROLLE', { n: d.control });
       if (span.textContent !== txt) span.textContent = txt;
     });
 
@@ -1774,7 +1779,7 @@ export class UIController {
       el.style.borderColor = this._ownerColor(k);
       el.classList.toggle('sel', k.id === state.selectedKiezId);
       const own = el.querySelector('.own');
-      const txt = k.owner === 'player' ? 'DEIN REVIER' : (k.owner ? this._ownerName(k) : `EINFLUSS ${Math.round(k.inf)}%`);
+      const txt = k.owner === 'player' ? t('DEIN REVIER') : (k.owner ? this._ownerName(k) : t('EINFLUSS {n}%', { n: Math.round(k.inf) }));
       if (own.textContent !== txt) own.textContent = txt;
     });
   }

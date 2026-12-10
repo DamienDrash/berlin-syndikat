@@ -1,6 +1,8 @@
 // Spielstände: Speicherplätze, Autosave mit Rückfallkopie, Migration alter Versionen,
 // Export/Import als Datei. Reines localStorage – nichts verlässt den Rechner.
 
+import { t } from '../i18n/index.js';
+
 export const SAVE_VERSION = 5;
 export const SLOTS = ['auto', '1', '2', '3'];
 const PREFIX = 'berlin_syndikat_slot_';
@@ -50,17 +52,17 @@ const MIGRATIONS = {
 };
 
 export function migrate(state, freshFactory) {
-  if (!isObj(state) || typeof state.version !== 'number') throw new Error('Kein gültiger Spielstand');
-  if (state.version > SAVE_VERSION) throw new Error(`Spielstand stammt aus einer neueren Version (v${state.version})`);
+  if (!isObj(state) || typeof state.version !== 'number') throw new Error(t('Kein gültiger Spielstand'));
+  if (state.version > SAVE_VERSION) throw new Error(t('Spielstand stammt aus einer neueren Version (v{v})', { v: state.version }));
   let s = state;
   while (s.version < SAVE_VERSION) {
     const step = MIGRATIONS[s.version];
-    if (!step) throw new Error(`Spielstand v${s.version} kann nicht übernommen werden`);
+    if (!step) throw new Error(t('Spielstand v{v} kann nicht übernommen werden', { v: s.version }));
     s = step(s, freshFactory());
   }
   // Grundgerüst immer prüfen
   ['crew', 'kieze', 'rivals', 'offers', 'fronts', 'logs'].forEach((k) => {
-    if (!Array.isArray(s[k])) throw new Error(`Spielstand beschädigt (${k})`);
+    if (!Array.isArray(s[k])) throw new Error(t('Spielstand beschädigt ({k})', { k }));
   });
   return s;
 }
@@ -124,7 +126,7 @@ export class SaveStore {
       raw = JSON.stringify(state);
       JSON.parse(raw);
     } catch (e) {
-      this.lastError = 'Spielstand ließ sich nicht serialisieren';
+      this.lastError = t('Spielstand ließ sich nicht serialisieren');
       return false;
     }
     const key = this._key(slot);
@@ -136,7 +138,7 @@ export class SaveStore {
       // Speicher voll: Rückfallkopien opfern und erneut versuchen
       SLOTS.forEach((s) => this.storage.removeItem(this._key(s) + '_prev'));
       try { this.storage.setItem(key, raw); } catch {
-        this.lastError = 'Browserspeicher voll – Spielstand nicht gesichert';
+        this.lastError = t('Browserspeicher voll – Spielstand nicht gesichert');
         return false;
       }
     }
@@ -154,7 +156,7 @@ export class SaveStore {
       if (!raw) continue;
       try {
         const state = migrate(JSON.parse(raw), freshFactory);
-        if (key.endsWith('_prev')) this.lastError = 'Spielstand war beschädigt – letzte Sicherung geladen';
+        if (key.endsWith('_prev')) this.lastError = t('Spielstand war beschädigt – letzte Sicherung geladen');
         this.currentSlot = slot;
         return state;
       } catch (e) {
@@ -181,7 +183,7 @@ export class SaveStore {
   importText(text, slot, freshFactory) {
     const data = JSON.parse(text);
     const state = migrate(data && data.state ? data.state : data, freshFactory);
-    if (!this.save(state, slot)) throw new Error(this.lastError || 'Speichern fehlgeschlagen');
+    if (!this.save(state, slot)) throw new Error(this.lastError || t('Speichern fehlgeschlagen'));
     return state;
   }
 }
