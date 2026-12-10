@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Crowd, makeVehicleGroup } from './models.js';
 import { VEHICLE_STATS } from '../data/streetCatalog.js';
+import { sfx } from './sound.js';
 
 const TWO_WHEELS = new Set(['bike', 'scooter']);
 
@@ -55,6 +56,7 @@ export class StreetPlayer {
   }
 
   enterVehicle(type, color) {
+    sfx.door();
     this.dropVehicle();
     this.vehicleType = type;
     this.vehicleColor = color;
@@ -68,6 +70,7 @@ export class StreetPlayer {
 
   // Aussteigen: das Fahrzeug bleibt auf der Straße stehen
   exitVehicle() {
+    if (this.inVehicle) sfx.door();
     if (!this.vehicleMesh) return null;
     const type = this.vehicleType;
     if (this.parked) this.scene.remove(this.parked.mesh);

@@ -136,7 +136,12 @@ export function startGame() {
       const msg = engine.bossKnockedOut();
       if (ui) { ui.toast(msg, 'error'); ui.renderAll(); }
     },
-    onToast: (msg, type) => { if (ui) ui.toast(msg, type || 'info'); }
+    onToast: (msg, type) => { if (ui) ui.toast(msg, type || 'info'); },
+    onHurt: () => {
+      if (settings.values.reduceMotion) return;
+      const el = document.getElementById('hurt-flash');
+      el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    }
   };
 
   // Leute auf der Straße & Hehler

@@ -1087,3 +1087,6 @@ body.cb-tritan { --dirty: #d55e00; --clean: #009e73; --cyan: #cc79a7; }
 .boot-bar { height: 100%; width: 0; background: var(--gold); transition: width 0.15s linear; }
 .boot-label { font-size: 11px; color: var(--text-dim); }
 .boot-foot { position: absolute; bottom: 18px; font-size: 9px; color: var(--text-dim); }
+#hurt-flash { position: absolute; inset: 0; pointer-events: none; z-index: 5; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(200, 20, 30, 0.55) 100%); }
+#hurt-flash.on { animation: hurtFlash 0.45s ease-out; }
+@keyframes hurtFlash { 0% { opacity: 1; } 100% { opacity: 0; } }

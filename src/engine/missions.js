@@ -308,7 +308,7 @@ export class MissionRunner {
     if (this._loaded(def, ammo) >= def.mag || ammo <= this.mag[def.id]) return;
     this.reloadT = def.reload;
     this._reloading = def.id;
-    sfx.click();
+    sfx.reload();
   }
 
   // Leertaste: zielt automatisch; Maus: zielt auf den Bodenpunkt
@@ -491,6 +491,7 @@ export class MissionRunner {
     }
     this.health = Math.max(0, this.health - rest);
     this.lastHurt = this.time;
+    if (rest > 2) sfx.hurt();
     if (this.cb.onHurt) this.cb.onHurt(this.health);
   }
 

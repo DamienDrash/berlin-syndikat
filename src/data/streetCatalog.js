@@ -133,24 +133,24 @@ export const CHOP_SHOPS = [
 // ---------------------------------------------------------------------------
 export const CONTACTS = [
   { id: 'kiosk_hassan', name: 'Hassan', role: 'Kioskbesitzer', minTier: 1, pool: ['deal_ecke', 'gewalt_schulden', 'botengang', 'kiosk_schutz'], desc: 'Hört alles, was im Kiez passiert.' },
-  { id: 'mehmet_taxi', name: 'Mehmet', role: 'Taxizentrale', minTier: 1, pool: ['fahren_kurier', 'fahren_taxi', 'fahren_stunde', 'fahren_flucht'], desc: 'Vermittelt Fahrten, über die niemand Buch führt.' },
-  { id: 'dragan_hehler', name: 'Dragan', role: 'Hehler', minTier: 1, pool: ['klau_auftrag', 'klau_kurs', 'klau_premium', 'klau_polizei'], desc: 'Zahlt für Autos und stellt keine Fragen.' },
-  { id: 'kalle_tuer', name: 'Kalle', role: 'Türsteherboss', minTier: 1, pool: ['gewalt_abreibung', 'gewalt_schutzgeld', 'gewalt_boxkeller', 'gewalt_exempel'], desc: 'Hat für jede Faust eine Verwendung.' },
-  { id: 'lena_grosshandel', name: 'Lena', role: 'Großhändlerin', minTier: 1, pool: ['deal_lieferung', 'deal_gross', 'deal_ecke', 'fahren_kurier'], desc: 'Beliefert halb Berlin – nur nicht persönlich.' },
+  { id: 'mehmet_taxi', name: 'Mehmet', role: 'Taxizentrale', minTier: 1, pool: ['fahren_konvoi', 'fahren_kurier', 'fahren_taxi', 'fahren_stunde', 'fahren_flucht'], desc: 'Vermittelt Fahrten, über die niemand Buch führt.' },
+  { id: 'dragan_hehler', name: 'Dragan', role: 'Hehler', minTier: 1, pool: ['klau_sammler', 'klau_auftrag', 'klau_kurs', 'klau_premium', 'klau_polizei'], desc: 'Zahlt für Autos und stellt keine Fragen.' },
+  { id: 'kalle_tuer', name: 'Kalle', role: 'Türsteherboss', minTier: 1, pool: ['gewalt_verraeter', 'gewalt_abreibung', 'gewalt_schutzgeld', 'gewalt_boxkeller', 'gewalt_exempel'], desc: 'Hat für jede Faust eine Verwendung.' },
+  { id: 'lena_grosshandel', name: 'Lena', role: 'Großhändlerin', minTier: 1, pool: ['deal_club', 'deal_lieferung', 'deal_gross', 'deal_ecke', 'fahren_kurier'], desc: 'Beliefert halb Berlin – nur nicht persönlich.' },
   { id: 'ivo_waffen', name: 'Ivo', role: 'Waffenhändler', minTier: 1, pool: ['waffen_schiessstand', 'waffen_lieferung', 'raub_tankstelle'], desc: 'Verkauft Waffen. Wer gut für ihn arbeitet, kauft billiger.' },
   { id: 'anwalt_sommer', name: 'Dr. Sommerfeld', role: 'Anwalt', minTier: 1, pool: ['botengang', 'zeuge_einschuechtern', 'beweise_vernichten'], desc: 'Verteidigt jeden. Gegen Bares auch außerhalb des Gerichts.' },
-  { id: 'onkel_aziz', name: 'Onkel Aziz', role: 'Alter Pate', minTier: 2, pool: ['raub_juwelier', 'gewalt_exempel', 'gewalt_revier', 'raub_transporter'], desc: 'Friedensrichter und Strippenzieher. Wer ihm hilft, steigt auf.' },
+  { id: 'onkel_aziz', name: 'Onkel Aziz', role: 'Alter Pate', minTier: 2, pool: ['gewalt_kopf', 'raub_juwelier', 'gewalt_exempel', 'gewalt_revier', 'raub_transporter'], desc: 'Friedensrichter und Strippenzieher. Wer ihm hilft, steigt auf.' },
   { id: 'lka_maulwurf', name: 'KHK Overbeck', role: 'LKA-Maulwurf', minTier: 3, needsOfficial: 'lka', pool: ['beweise_vernichten', 'zeuge_einschuechtern'], desc: 'Dein Mann im LKA – hält dir Ermittlungen vom Hals.' }
 ];
 
 // Leute auf der Straße, die dich ansprechen
 export const STREET_NPCS = [
-  { id: 'dealer', name: 'Fremder Dealer', look: { top: '#3f3f46', accent: '#ef4444' }, pool: ['dealer_uebernahme', 'deal_ecke', 'deal_gross'] },
+  { id: 'dealer', name: 'Fremder Dealer', look: { top: '#3f3f46', accent: '#ef4444' }, pool: ['deal_club', 'dealer_uebernahme', 'deal_ecke', 'deal_gross'] },
   { id: 'kiosk', name: 'Kioskbesitzerin', look: { top: '#0f766e', accent: '#f3f4f6' }, pool: ['kiosk_schutz', 'gewalt_schulden', 'botengang'] },
   { id: 'junge', name: 'Junger Typ aus dem Block', look: { top: '#be123c', accent: '#facc15' }, pool: ['rekrut_anwerben'] },
   { id: 'fahrer', name: 'Nervöser Fahrer', look: { top: '#1e3a8a', accent: '#f3f4f6' }, pool: ['fahren_flucht', 'fahren_kurier', 'klau_auftrag'] },
   { id: 'schrauber', name: 'Schrauber', look: { top: '#78350f', accent: '#525252' }, pool: ['klau_auftrag', 'klau_premium'] },
-  { id: 'informant', name: 'Informant', look: { top: '#525252', accent: '#ca8a04' }, pool: ['raub_tankstelle', 'raub_spaeti', 'raub_juwelier', 'waffen_lieferung'] }
+  { id: 'informant', name: 'Informant', look: { top: '#525252', accent: '#ca8a04' }, pool: ['raub_wettbuero', 'raub_tankstelle', 'raub_spaeti', 'raub_juwelier', 'waffen_lieferung'] }
 ];
 
 // ---------------------------------------------------------------------------
@@ -244,6 +244,25 @@ export const MISSIONS = [
   { id: 'gewalt_revier', cat: 'gewalt', name: 'Straßenschlacht ums Revier', minTier: 3, desc: 'Mit deiner Crew greifst du das nächste feindliche Revier an.',
     steps: [{ type: 'goto', toKiez: 'rival', text: 'Zum feindlichen Revier' }, { type: 'fight', enemies: { count: 6, hp: 90, weapon: 'pistole' }, rival: true, text: 'Straßenschlacht!' }, { type: 'evade', text: 'Zieht euch zurück' }],
     reward: { dirty: 4000, respect: 70, inf: 30, rivalHit: 10, breakDefense: true, recruits: { count: 1, role: 'schlaeger', chance: 0.5 } } },
+  // --- Erweiterung: weitere Aufträge ---
+  { id: 'raub_wettbuero', cat: 'raub', name: 'Wettbüro ausnehmen', minTier: 2, desc: 'Samstagabend, die Kasse ist voll. Zwei Türsteher mit Messern.',
+    steps: [{ type: 'goto', dist: [200, 400], text: 'Zum Wettbüro' }, { type: 'fight', enemies: { count: 2, hp: 80, weapon: 'messer', look: 'guard' }, text: 'Schalte die Türsteher aus' }, { type: 'hold', secs: 5, wantedOnStart: 2, text: 'Kasse leeren' }, { type: 'evade', text: 'Weg hier' }],
+    reward: { dirty: 6500, respect: 30, inf: 6 } },
+  { id: 'deal_club', cat: 'deal', name: 'Ware im Club', minTier: 2, desc: 'Am Wochenende kaufen sie alles. Bleib unauffällig, die Zivilfahnder sind auch da.',
+    steps: [{ type: 'goto', dist: [250, 500], text: 'Zum Club' }, { type: 'hold', secs: 8, wanted: 0.6, text: 'Verkaufen auf der Tanzfläche' }, { type: 'goto', dist: [120, 260], text: 'Geld zum Bunker bringen' }],
+    reward: { dirty: 4800, respect: 18, inf: 8 } },
+  { id: 'gewalt_verraeter', cat: 'gewalt', name: 'Der Verräter', minTier: 2, desc: 'Einer hat bei den Bullen geredet. Er versteckt sich bei Freunden.',
+    steps: [{ type: 'goto', dist: [300, 520], text: 'Finde das Versteck' }, { type: 'fight', enemies: { count: 2, hp: 70, weapon: 'faust', boss: 160, bossWeapon: 'messer' }, text: 'Stell den Verräter' }, { type: 'evade', text: 'Verschwinde' }],
+    reward: { dirty: 1500, respect: 45, kompromat: 1 } },
+  { id: 'klau_sammler', cat: 'klau', name: 'Der Sammler', minTier: 2, desc: 'Ein reicher Sammler will einen Sportwagen – heute Nacht, ohne Kratzer.',
+    steps: [{ type: 'steal', vclass: 'sports', text: 'Klau einen Sportwagen' }, { type: 'drive', dist: [900, 1400], consume: true, text: 'Bring ihn in die Garage des Sammlers' }],
+    reward: { dirty: 9000, respect: 22, xp: { knacken: 60, fahren: 30 } } },
+  { id: 'fahren_konvoi', cat: 'fahren', name: 'Ware über die Stadtgrenze', minTier: 3, timeLimit: 150, desc: 'Ein Transporter voller Ware muss raus, bevor die Kontrolle steht.',
+    steps: [{ type: 'steal', vclass: 'van', text: 'Besorg einen Transporter' }, { type: 'drive', dist: [1300, 1900], text: 'Fahr zum Umschlagplatz' }, { type: 'evade', text: 'Schüttel Verfolger ab' }],
+    reward: { dirty: 11000, respect: 35, xp: { fahren: 60 } } },
+  { id: 'gewalt_kopf', cat: 'gewalt', name: 'Kopf der Schlange', minTier: 3, desc: 'Der Boss eines verfeindeten Clans zeigt sich in seinem Revier. Jetzt oder nie.',
+    steps: [{ type: 'goto', toKiez: 'rival', text: 'Ins Revier des Feindes' }, { type: 'fight', enemies: { count: 5, hp: 110, weapon: 'pistole', boss: 420, bossWeapon: 'mp' }, rival: true, text: 'Schalte den Boss und seine Leibwache aus' }, { type: 'evade', text: 'Raus, bevor Verstärkung kommt' }],
+    reward: { dirty: 15000, respect: 160, inf: 25, rivalHit: 25, breakDefense: true, recruits: { count: 2, role: 'schlaeger', chance: 0.6 } } },
   { id: 'waffen_schiessstand', cat: 'training', name: 'Schießstand im Keller', minTier: 1, desc: 'Ivo leiht dir eine Pistole und ein paar Pappkameraden.',
     steps: [{ type: 'goto', dist: [150, 300], text: 'Zum Keller' }, { type: 'fight', enemies: { count: 5, hp: 30, weapon: 'none', dummy: true }, giveWeapon: 'pistole', text: 'Triff alle Ziele (mit der Maus zielen, Linksklick/LEERTASTE)' }],
     reward: { dirty: 0, respect: 4, attr: { schiessen: 1 }, xp: { schiessen: 40 } } },
