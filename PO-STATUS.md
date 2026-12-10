@@ -22,7 +22,7 @@
 2. **GitHub-Repository öffentlich anlegen und pushen (GO-1)?** Name in `src/config.js`: `DamienDrash/berlin-syndikat`. *Default:* Repository anlegen, Pages auf „GitHub Actions“ stellen, pushen.
 3. ~~**Medienrechtliche Prüfung vor Release?**~~ **Erledigt** — Damien: keine externe Prüfung (2026-12-10).
 4. ~~**Grafiken: Stil an das Spiel angleichen?**~~ **Erledigt** — zweite Fassung im Spielstil mit eigenem Bären eingebunden (2026-12-10).
-6. **Spieldauer bis zum Sieg verlängern?** Laut Simulation ca. 100–230 Spieltage, das sind 1–2,5 h bei 1×-Tempo plus echte Auftragszeit; danach geht das Spiel weiter. *Default:* so lassen, nach ersten Rückmeldungen nachjustieren.
+6. ~~Spieldauer verlängern~~ – entschieden (Damien, 10.12.2026): wesentlich länger. Umgesetzt: Stufenhürden und Sieg (33 Kieze) angehoben, Simulation 470–1170 Spieltage ≈ 5–12 h bei 1×-Tempo.
 5. ~~**Lizenz des Quellcodes?**~~ **Erledigt** — MIT für Code, Name/Logo vorbehalten, Karte ODbL (2026-12-10).
 
 ## ESKALIERT-Flags
@@ -45,6 +45,7 @@
 - Neugestaltung im Retro-Stil: Holz-/Papier-Oberfläche, Pixel-Icons und Porträts, Akte (J) statt Seitenleisten, Pixelwelt mit Konturen, warme Tageszeiten, nähere Kamera, größere Figuren. Screenshots erneuert.
 - Eigene Figuren im Retro-Stil (großer Kopf, Augen, Wipp-Gang), doppelt so viele Passanten in Sichtweite, Panik bei Schüssen. Passanten und Fahrzeuge nehmen Schaden; Autos rauchen, brennen und explodieren; Unfälle mit dem eigenen Wagen. Ein-/Aussteige-Animationen, ruhigeres Abendlicht.
 - Fahren neu: Fahrphysik (Gas, Bremse/Rückwärts, Lenken relativ zum Fahrzeug, Trägheit, Handbremse/Drift, Rutschen an Wänden), drei Ansichten (Verfolger, Cockpit mit Rück- und Außenspiegeln, Tacho, Gang, Lenkrad, Radio mit 6 Sendern, Navi; Draufsicht), Cockpit-Extras je Fahrzeug (Taxameter, Polizeifunk, Liniendisplay, Drehzahl).
+- Spieldauer verlängert: Aufstiegshürden deutlich höher (Stufe 5: 14.000 Respekt, 40 Leute, 22 Kieze), Sieg mit 33 Kiezen; Balance-Bot braucht 5–12 h.
 
 ## WORKER-ENDE
 

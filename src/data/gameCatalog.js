@@ -20,32 +20,32 @@ export const TIERS = [
   },
   {
     id: 2, name: 'Clique', subtitle: 'Die Jungs aus dem Block',
-    maxCrew: 5,
-    req: { respect: 80, crew: 3, dirty: 3000 },
+    maxCrew: 6,
+    req: { respect: 150, crew: 4, dirty: 6000 },
     description: 'Deine ersten Leute stehen hinter dir. Ihr könnt Kieze sichern, Dealer-Ecken und Schutzgeld aufziehen und erste Crew-Aufträge erledigen.'
   },
   {
     id: 3, name: 'Straßenbande', subtitle: 'Euer Name zählt im Bezirk',
-    maxCrew: 12,
-    req: { respect: 350, crew: 6, kieze: 2 },
+    maxCrew: 14,
+    req: { respect: 1400, crew: 9, kieze: 4 },
     description: 'Ihr greift Reviere von Rivalen an, überfallt Geldtransporter und kauft die ersten Beamten. Tarnfirmen waschen euer Geld.'
   },
   {
     id: 4, name: 'Syndikat', subtitle: 'Organisiert über Bezirksgrenzen',
-    maxCrew: 24,
-    req: { respect: 1000, crew: 12, kieze: 6, fronts: 3, officials: 2 },
+    maxCrew: 30,
+    req: { respect: 5000, crew: 20, kieze: 12, fronts: 5, officials: 4 },
     description: 'Arbeitsteilig und diskret: Container-Logistik, Türsteher-Monopole, Staatsanwälte und Richter auf der Gehaltsliste.'
   },
   {
     id: 5, name: 'Großfamilie', subtitle: 'Die Unterwelt Berlins',
-    maxCrew: 45,
-    req: { respect: 2500, crew: 22, kieze: 14, fronts: 6, officials: 5, highOfficial: true },
+    maxCrew: 60,
+    req: { respect: 14000, crew: 40, kieze: 22, fronts: 8, officials: 8, highOfficial: true },
     description: 'Die Familie regiert die Berliner Unterwelt. Bürgermeister, Senatsverwaltung und Abgeordnete stehen auf deiner Gehaltsliste.'
   }
 ];
 
 // Siegbedingung: die Stadt in der Unterwelt regieren
-export const VICTORY = { kieze: 24, officials: ['senat'], tier: 5 };
+export const VICTORY = { kieze: 33, officials: ['senat'], tier: 5 };
 
 // ---------------------------------------------------------------------------
 // Kieze (Reviere) mit echten Orten – wealth 1 (arm) bis 3 (reich)

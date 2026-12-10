@@ -55,7 +55,7 @@ function playDay(engine) {
     if (s.fronts.length >= 8) return;
     if (s.fronts.some((x) => (x.type || x.frontId || x.defId) === f.id)) return;
     const c = engine.frontCost(f);
-    if (s.dirtyCash > c.dirty + burn * 5 && s.cleanCash >= c.clean && ks[0]) engine.buyFront(f.id, ks[0].id);
+    if (s.dirtyCash > c.dirty + burn * 5 && s.cleanCash >= c.clean) engine.buyFront(f.id, ks[0] ? ks[0].id : s.homeKiezId);
   });
   OFFICIALS.forEach((o) => {
     if (s.officials[o.id]) return;
@@ -76,12 +76,26 @@ describe.runIf(process.env.BALANCE)('Balance', () => {
     for (let r = 0; r < RUNS; r++) {
       const { engine } = makeEngine({ background: ['schlaeger', 'dealer', 'taxifahrer', 'ex_soldat'][r % 4] });
       autoEvents(engine);
+      // Haftbefehl wie ein vernünftiger Spieler: Kanzlei, sonst stellen (nicht endlos untertauchen)
+      const ae = engine.cb.onEvent;
+      engine.cb.onEvent = () => {
+        const ev = engine.activeEvent;
+        if (ev && ev.id === 'anklage') {
+          const c = ev.choices.find((x) => !x.canUse || x.canUse(engine));
+          const pickC = c && c.canUse ? c : ev.choices[2];
+          try { pickC.effect(engine); } catch { /* egal */ }
+          engine.activeEvent = null;
+          return;
+        }
+        ae();
+      };
       const reached = { 1: 1 };
       let broke = 0;
       for (let d = 0; d < MAX_DAYS && !engine.state.victory; d++) {
         playDay(engine);
         if (!reached[engine.state.tier]) reached[engine.state.tier] = engine.state.day;
         if (engine.state.dirtyCash < 0) broke += 1;
+        if (process.env.TRACE && d % 100 === 0) { const st = engine.state; const ch = engine.tierCheck ? engine.tierCheck() : null; console.log('T', st.day, 'tier', st.tier, 'resp', Math.round(st.respect), 'crew', st.crew.length, 'kieze', engine.ownedKieze().length, 'dirty', Math.round(st.dirtyCash), ch ? JSON.stringify(ch).slice(0, 200) : ''); }
       }
       const s = engine.state;
       results.push({ bg: s.player.background, reached, tier: s.tier, day: s.day, kieze: engine.ownedKieze().length, crew: s.crew.length, fronts: s.fronts.length, officials: Object.keys(s.officials).length, cash: Math.round(s.dirtyCash + s.cleanCash), heat: Math.round(s.heat), broke, victory: s.victory, missions: s.stats.missions, arrests: s.stats.arrests });
