@@ -1,3 +1,4 @@
+import { OSM_OVERVIEW } from '../data/berlinMapGeo.js';
 import { TIERS, ACTIONS, BUSINESSES, CREW_ROLES } from '../data/gameCatalog.js';
 import { sfx } from '../engine/sound.js';
 
@@ -163,6 +164,64 @@ export class UIController {
     this.elStreetBanner.textContent = `${loc.streetName} · ${dName}`;
   }
 
+  // Straßen-/Bezirksebene der Minimap in ein Offscreen-Canvas zeichnen (nur bei Bedarf neu)
+  _renderMinimapBase(w, h, refX, refZ, scale, mode) {
+    if (!this._mmBase) {
+      this._mmBase = document.createElement('canvas');
+      this._mmBase.width = w * 2;
+      this._mmBase.height = h * 2;
+    }
+    const c = this._mmBase;
+    const ctx = c.getContext('2d');
+    const cx = c.width / 2;
+    const cy = c.height / 2;
+    const toMap = (wx, wz) => [cx + (wx - refX) * scale, cy + (wz - refZ) * scale];
+    ctx.fillStyle = '#0f1f33';
+    ctx.fillRect(0, 0, c.width, c.height);
+
+    const drawFlat = (flat) => {
+      ctx.beginPath();
+      for (let i = 0; i < flat.length; i += 2) {
+        const [mx, my] = toMap(flat[i], flat[i + 1]);
+        if (i === 0) ctx.moveTo(mx, my);
+        else ctx.lineTo(mx, my);
+      }
+    };
+
+    // Gewässer
+    ctx.fillStyle = '#1e4f7a';
+    OSM_OVERVIEW.water.forEach((rings) => { drawFlat(rings[0]); ctx.closePath(); ctx.fill(); });
+
+    if (mode === 'gta') {
+      const radius = (c.width / 2) / scale + 50;
+      const roads = this.world.tiles.roadsNear(refX, refZ, radius);
+      roads.sort((a, b) => b.c - a.c);
+      roads.forEach((r) => {
+        if (r.c >= 8) return;
+        ctx.strokeStyle = r.c <= 2 ? '#c9a14a' : (r.c <= 4 ? '#8ea2bd' : '#4b6180');
+        ctx.lineWidth = Math.max(1, r.w * scale);
+        drawFlat(r.pts);
+        ctx.stroke();
+      });
+    } else {
+      // Bezirksgrenzen und Hauptstraßen
+      this.engine.state.districts.forEach((d) => {
+        const polys = OSM_OVERVIEW.districts[d.id];
+        if (!polys) return;
+        ctx.strokeStyle = d.color;
+        ctx.lineWidth = d.id === this.engine.state.selectedDistrictId ? 2.5 : 1;
+        polys.forEach((rings) => { drawFlat(rings[0]); ctx.closePath(); ctx.stroke(); });
+      });
+      ctx.strokeStyle = '#8ea2bd';
+      ctx.lineWidth = 0.8;
+      OSM_OVERVIEW.roads.forEach(([code, flat]) => {
+        if (code > 2) return;
+        drawFlat(flat);
+        ctx.stroke();
+      });
+    }
+  }
+
   renderMinimap() {
     const ctx = this.minimapCtx;
     if (!ctx) return;
@@ -170,39 +229,35 @@ export class UIController {
     const h = this.elMinimap.height;
     const cx = w / 2;
     const cy = h / 2;
+    const mode = this.world.mode;
 
+    // GTA: ca. 450 m Umkreis um den Spieler; SimCity: ganz Berlin (~45 km)
+    const scale = mode === 'gta' ? w / 450 : w / 46000;
+    const refX = mode === 'gta' ? this.world.player.pos.x : 0;
+    const refZ = mode === 'gta' ? this.world.player.pos.z : 0;
+
+    const base = this._mmBaseInfo;
+    const stale = !base || base.mode !== mode || base.version !== this.world.tiles.version ||
+      Math.hypot(base.refX - refX, base.refZ - refZ) * scale > w * 0.35 ||
+      (mode !== 'gta' && base.selected !== this.engine.state.selectedDistrictId);
+    if (stale) {
+      this._renderMinimapBase(w, h, refX, refZ, scale, mode);
+      this._mmBaseInfo = { mode, version: this.world.tiles.version, refX, refZ, selected: this.engine.state.selectedDistrictId };
+    }
+    const info = this._mmBaseInfo;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#0f1f33';
-    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(this._mmBase, -w / 2 - (refX - info.refX) * scale, -h / 2 - (refZ - info.refZ) * scale);
 
-    // Center radar on player in GTA mode, or Berlin center in SimCity mode
-    const scale = this.world.mode === 'gta' ? 2.1 : 0.65;
-    const refX = this.world.mode === 'gta' ? this.world.player.pos.x : 4;
-    const refZ = this.world.mode === 'gta' ? this.world.player.pos.z : 2;
     const toMap = (wx, wz) => [cx + (wx - refX) * scale, cy + (wz - refZ) * scale];
 
-    // Draw Berlin streets on radar
-    ctx.strokeStyle = '#3b5170';
-    ctx.lineWidth = this.world.mode === 'gta' ? 3 : 1.5;
-    this.world.streetCurves.forEach((st) => {
-      const pts = st.curve.getPoints(10);
-      ctx.beginPath();
-      pts.forEach((p, idx) => {
-        const [mx, my] = toMap(p.x, p.z);
-        if (idx === 0) ctx.moveTo(mx, my);
-        else ctx.lineTo(mx, my);
-      });
-      ctx.stroke();
-    });
-
-    // Draw owned businesses (green/gold squares)
+    // Eigene Geschäfte
     this.world.businessMeshes.forEach((b) => {
       const [mx, my] = toMap(b.x, b.z);
       ctx.fillStyle = '#38d9a9';
       ctx.fillRect(mx - 3, my - 3, 6, 6);
     });
 
-    // Draw Police blips (flashing blue/red)
+    // Polizei (blinkend)
     const flash = Math.floor(performance.now() / 200) % 2 === 0;
     this.world.traffic.policeCars.forEach((p) => {
       const [mx, my] = toMap(p.mesh.position.x, p.mesh.position.z);
@@ -210,7 +265,7 @@ export class UIController {
       ctx.fillRect(mx - 3, my - 3, 6, 6);
     });
 
-    // Draw Player arrow
+    // Spieler
     const [px, py] = toMap(this.world.player.pos.x, this.world.player.pos.z);
     ctx.fillStyle = '#facc15';
     ctx.beginPath();
