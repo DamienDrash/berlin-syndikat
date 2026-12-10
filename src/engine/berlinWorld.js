@@ -26,8 +26,8 @@ import { settings } from './settings.js';
 
 // Maßstab: 1 Einheit = 1 Meter. Karte: echte OpenStreetMap-Daten (Straßen, Gebäude, Gewässer, Bezirke).
 const FRUSTUM = 110;            // sichtbare Höhe in Metern bei zoom = 1
-const STREET_ZOOM = 0.85;          // ~130 m Bildhöhe im Straßenmodus
-const STREET_PITCH = 0.615;         // Schrägsicht auf der Straße (~35°)
+const STREET_ZOOM = 1.5;           // ~85 m Bildhöhe im Straßenmodus (nah dran, Figuren gut sichtbar)
+const STREET_PITCH = 0.72;          // Schrägsicht auf der Straße (~41°)
 const CITY_PITCH = 1.38;            // Stadtplan: fast senkrecht (~79°), Nord-Süd kaum gestaucht
 const MIN_ZOOM = FRUSTUM / 60000;
 const MAX_ZOOM = FRUSTUM / 30;
@@ -192,7 +192,7 @@ export class BerlinWorld {
     this._bindControls();
   }
 
-  // Fragmente im Zylinder zwischen Spieler und Kamera per Raster-Dithering verwerfen
+  // Fragmente im Zylinder zwischen Spieler und Kamera verwerfen (Blick auf die Figur frei halten)
   _cutawayShader(shader) {
     Object.assign(shader.uniforms, this.cutUniforms);
     shader.vertexShader = shader.vertexShader
@@ -206,10 +206,8 @@ export class BerlinWorld {
           float t = dot(d, uCutDir);
           float perp = length(d - t * uCutDir);
           if (t > 1.5 && vCutW.y > 2.2) {
-            float fade = 1.0 - smoothstep(7.0, 11.0, perp);
-            vec2 g = floor(gl_FragCoord.xy);
-            float dither = mod(g.x + g.y, 2.0) * 0.5 + mod(g.y, 2.0) * 0.25 + 0.12;
-            if (fade * 0.92 > dither) discard;
+            // scharfer Schnitt (passt zur Pixelgrafik; Raster würde mit den Konturen flimmern)
+            if (perp < 9.0) discard;
           }
         }`);
   }
@@ -277,21 +275,28 @@ export class BerlinWorld {
   }
 
   _init64BitHDRPipeline() {
-    // True 64-Bit per pixel (RGBA16F = 4x16-bit HalfFloat) HDR Render Target + ACES Filmic + sRGB
+    // HDR-Zwischenbild (RGBA16F) mit Tiefe: Grundlage für Tonwerte, warme Farbgebung und Konturen
     this.hdrTarget = new THREE.WebGLRenderTarget(800, 500, {
       type: THREE.HalfFloatType,
       format: THREE.RGBAFormat,
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
       depthBuffer: true
     });
+    this.hdrTarget.depthTexture = new THREE.DepthTexture(800, 500);
+    this.hdrTarget.depthTexture.type = THREE.UnsignedIntType;
 
     this.postScene = new THREE.Scene();
     this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.postMaterial = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: this.hdrTarget.texture },
-        uTexelSize: { value: new THREE.Vector2(1 / 800, 1 / 500) }
+        tDepth: { value: this.hdrTarget.depthTexture },
+        uTexelSize: { value: new THREE.Vector2(1 / 800, 1 / 500) },
+        uDepthRange: { value: 4999 },
+        uEdge: { value: 1.0 },
+        uOutline: { value: 1.0 },
+        uNight: { value: 0 }
       },
       vertexShader: `
         varying vec2 vUv;
@@ -302,10 +307,14 @@ export class BerlinWorld {
       `,
       fragmentShader: `
         uniform sampler2D tDiffuse;
+        uniform sampler2D tDepth;
         uniform vec2 uTexelSize;
+        uniform float uDepthRange;
+        uniform float uEdge;
+        uniform float uOutline;
+        uniform float uNight;
         varying vec2 vUv;
 
-        // Accurate ACES Filmic Tone Mapping for 64-bit HDR values
         vec3 acesToneMap(vec3 x) {
           const float a = 2.51;
           const float b = 0.03;
@@ -314,6 +323,8 @@ export class BerlinWorld {
           const float e = 0.14;
           return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
         }
+        // Orthografische Kamera: Tiefe ist linear, in Meter umrechnen
+        float depthM(vec2 uv) { return texture2D(tDepth, uv).x * uDepthRange; }
 
         void main() {
           vec3 base = texture2D(tDiffuse, vUv).rgb;
@@ -323,22 +334,26 @@ export class BerlinWorld {
             texture2D(tDiffuse, vUv + vec2(0.0, uTexelSize.y * 2.0)).rgb +
             texture2D(tDiffuse, vUv - vec2(0.0, uTexelSize.y * 2.0)).rgb
           ) * 0.25;
+          vec3 bloom = max(blur - vec3(0.9), vec3(0.0)) * (0.3 + uNight * 0.5);
+          vec3 hdr = (base + bloom) * 1.1;
+          vec3 srgb = pow(acesToneMap(hdr), vec3(1.0 / 2.2));
 
-          // Subtle HDR bloom only on true >1.0 HDR highlights
-          vec3 bloom = max(blur - vec3(0.95), vec3(0.0)) * 0.28;
-          vec3 hdr = (base + bloom) * 1.08;
-
-          // ACES Filmic Tone Mapping + Linear -> sRGB gamma encoding
-          vec3 mapped = acesToneMap(hdr);
-          vec3 srgb = pow(mapped, vec3(1.0 / 2.2));
-
-          // Crisp saturation & gentle edge framing
+          // Warme Farbgebung: Schatten leicht violett, Lichter golden, Farben satter
           float luma = dot(srgb, vec3(0.299, 0.587, 0.114));
-          srgb = mix(vec3(luma), srgb, 1.12);
-          float dist = distance(vUv, vec2(0.5));
-          srgb *= smoothstep(1.0, 0.35, dist) * 0.12 + 0.88;
+          vec3 shadowTint = mix(vec3(0.94, 0.92, 1.04), vec3(0.80, 0.84, 1.10), uNight);
+          vec3 lightTint = mix(vec3(1.03, 1.01, 0.96), vec3(1.10, 0.98, 0.84), uNight);
+          srgb *= mix(shadowTint, lightTint, smoothstep(0.05, 0.85, luma));
+          luma = dot(srgb, vec3(0.299, 0.587, 0.114));
+          srgb = mix(vec3(luma), srgb, 1.28);
 
-          gl_FragColor = vec4(srgb, 1.0);
+          // Konturen: Pixel hinter einer Kante (deutlich größere Tiefe als ein Nachbar) abdunkeln
+          float d = depthM(vUv);
+          float dn = min(min(depthM(vUv + vec2(uTexelSize.x, 0.0)), depthM(vUv - vec2(uTexelSize.x, 0.0))),
+                         min(depthM(vUv + vec2(0.0, uTexelSize.y)), depthM(vUv - vec2(0.0, uTexelSize.y))));
+          float edge = step(uEdge, d - dn) * uOutline;
+          srgb = mix(srgb, vec3(0.20, 0.13, 0.09), edge * 0.62);
+
+          gl_FragColor = vec4(clamp(srgb, 0.0, 1.0), 1.0);
         }
       `
     });
@@ -383,14 +398,29 @@ export class BerlinWorld {
   _resize() {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
-    const scale = (this.renderScale || 1) * (this.dynScale || 1);
-    const rw = Math.max(480, Math.floor(w * scale / this.pixelScale));
-    const rh = Math.max(300, Math.floor(h * scale / this.pixelScale));
+    const P = Math.max(1, Number(settings.values.pixelSize) || 1);
+    let rw, rh;
+    if (P > 1) {
+      // Pixelgrafik: die Welt wird klein gezeichnet und mit harten Kanten hochskaliert.
+      // Wird das Spiel langsam, werden die Pixel etwas größer statt unscharf.
+      this.renderer.setPixelRatio(1);
+      const px = P / (this.dynScale || 1);
+      rw = Math.max(200, Math.floor(w / px));
+      rh = Math.max(130, Math.floor(h / px));
+    } else {
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      const scale = (this.renderScale || 1) * (this.dynScale || 1);
+      rw = Math.max(480, Math.floor(w * scale / this.pixelScale));
+      rh = Math.max(300, Math.floor(h * scale / this.pixelScale));
+    }
     this.renderer.setSize(rw, rh, false);
+    this.renderH = rh;
 
     if (this.hdrTarget) {
-      this.hdrTarget.setSize(rw, rh);
-      this.postMaterial.uniforms.uTexelSize.value.set(1 / rw, 1 / rh);
+      const buf = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+      this.hdrTarget.setSize(buf.x, buf.y);
+      this.postMaterial.uniforms.uTexelSize.value.set(1 / buf.x, 1 / buf.y);
+      this.renderH = buf.y;
     }
 
     if (this.camera) {
@@ -425,7 +455,7 @@ export class BerlinWorld {
   }
 
   _initLights() {
-    this.hemiLight = new THREE.HemisphereLight('#e4f0ff', '#5a5246', 1.25);
+    this.hemiLight = new THREE.HemisphereLight('#fff4dc', '#8a7550', 1.2);
     this.scene.add(this.hemiLight);
 
     this.sunDir = new THREE.Vector3(0.45, 0.78, 0.32).normalize();
@@ -461,7 +491,7 @@ export class BerlinWorld {
   _buildBrandenburgTerrain() {
     const geo = new THREE.PlaneGeometry(140000, 140000);
     geo.rotateX(-Math.PI / 2);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#7d9a62', roughness: 1 }));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#9cbc6c', roughness: 1 }));
     mesh.position.y = -0.3;
     mesh.receiveShadow = true;
     this.scene.add(mesh);
@@ -777,26 +807,36 @@ export class BerlinWorld {
     const isDay = hour >= 7 && hour <= 17;
     const isDusk = (hour >= 18 && hour <= 20) || (hour >= 5 && hour < 7);
 
+    // Warmes Licht über den Tag: goldene Sonne, rosa-oranger Abend, tiefblaue (nicht schwarze) Nacht
     if (isDay) {
-      this.scene.background.set('#8fb4d8');
-      this.scene.fog.color.set('#9fbcd9');
-      this.sunLight.color.set('#fff2d4');
-      this.sunLight.intensity = 2.1;
-      this.hemiLight.intensity = 1.25;
+      this.scene.background.set('#bfe3ea');
+      this.scene.fog.color.set('#d9e9dc');
+      this.sunLight.color.set('#fff0d4');
+      this.sunLight.intensity = 2.2;
+      this.hemiLight.color.set('#fff4dc');
+      this.hemiLight.groundColor.set('#8a7550');
+      this.hemiLight.intensity = 1.2;
+      this.fillLight.color.set('#b9d6ff');
       this.nightUniform.value = 0;
     } else if (isDusk) {
-      this.scene.background.set('#3d2c54');
-      this.scene.fog.color.set('#4c3563');
-      this.sunLight.color.set('#ff9e64');
-      this.sunLight.intensity = 1.55;
-      this.hemiLight.intensity = 0.85;
+      this.scene.background.set('#e9b08f');
+      this.scene.fog.color.set('#d9a896');
+      this.sunLight.color.set('#ffc49a');
+      this.sunLight.intensity = 1.75;
+      this.hemiLight.color.set('#e9d6e6');
+      this.hemiLight.groundColor.set('#5a4a66');
+      this.hemiLight.intensity = 1.0;
+      this.fillLight.color.set('#8f9be0');
       this.nightUniform.value = 0.55;
     } else {
-      this.scene.background.set('#141e36');
-      this.scene.fog.color.set('#182442');
-      this.sunLight.color.set('#7fa6e8');
-      this.sunLight.intensity = 0.9;
-      this.hemiLight.intensity = 0.6;
+      this.scene.background.set('#2a2c5a');
+      this.scene.fog.color.set('#30336a');
+      this.sunLight.color.set('#a9b8ff');
+      this.sunLight.intensity = 0.85;
+      this.hemiLight.color.set('#8d9be6');
+      this.hemiLight.groundColor.set('#3b2f4f');
+      this.hemiLight.intensity = 0.75;
+      this.fillLight.color.set('#6f7fd0');
       this.nightUniform.value = 1;
     }
     this._applyNight();
@@ -899,6 +939,11 @@ export class BerlinWorld {
       if (settings.actionsFor(k).includes('pause')) {
         e.preventDefault();
         if (this.cb.onPause) this.cb.onPause();
+        return;
+      }
+      if (settings.actionsFor(k).includes('journal')) {
+        e.preventDefault();
+        if (this.cb.onJournal) this.cb.onJournal();
         return;
       }
       if (this.inputBlocked && this.inputBlocked(e)) return;
@@ -1080,6 +1125,12 @@ export class BerlinWorld {
     this.camera.getWorldDirection(cu.uCutDir.value).negate();
 
     this._adaptResolution(rawDt);
+    const pu = this.postMaterial.uniforms;
+    pu.uDepthRange.value = this.camera.far - this.camera.near;
+    // Kantenschwelle wächst mit den Metern pro Pixel, sonst würde der schräge Boden selbst zur Kante
+    pu.uEdge.value = Math.max(0.9, (E / (this.renderH || 300)) * 3.2);
+    pu.uOutline.value = settings.values.outlines === false ? 0 : (this.mode === 'city' ? 0.5 : 1);
+    pu.uNight.value = this.nightUniform ? this.nightUniform.value : 0;
     this.renderer.setRenderTarget(this.hdrTarget);
     this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(null);

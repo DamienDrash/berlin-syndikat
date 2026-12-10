@@ -171,7 +171,7 @@ export class BerlinTrafficSystem {
     // Radfahrer & E-Scooter (Fahrer aus der Figuren-Crowd)
     const nBike = dens(12);
     const nScoot = dens(8);
-    this.riders = new Crowd(this.group, nBike + nScoot);
+    this.riders = new Crowd(this.group, nBike + nScoot, true, 1); // Fahrer sitzen auf echten Rädern: Originalgröße
     const bikes = new VehicleFleet(this.group, 'bike', nBike);
     const scooters = new VehicleFleet(this.group, 'scooter', nScoot);
     this.fleets.bike = bikes;

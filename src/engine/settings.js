@@ -16,6 +16,7 @@ export const ACTIONS = [
   { id: 'rotLeft', label: 'Kamera links drehen' },
   { id: 'rotRight', label: 'Kamera rechts drehen' },
   { id: 'mode', label: 'Straße / Stadt umschalten' },
+  { id: 'journal', label: 'Akte öffnen / schließen' },
   { id: 'pause', label: 'Pause-Menü' }
 ];
 
@@ -33,6 +34,7 @@ export const DEFAULT_KEYS = {
   rotLeft: ['q'],
   rotRight: ['e'],
   mode: ['tab'],
+  journal: ['j'],
   pause: ['escape', 'p']
 };
 
@@ -55,7 +57,9 @@ export const DEFAULTS = {
   fontScale: 1,
   colorblind: 'aus',          // aus | protan | deutan | tritan
   reduceMotion: false,
-  crt: true,
+  crt: true,              // Vignette am Bildrand
+  pixelSize: 3,           // Größe eines Grafikpixels (1 = aus)
+  outlines: true,         // Konturen um Häuser und Figuren
   showFps: false,
   camShake: true,
   hints: true,

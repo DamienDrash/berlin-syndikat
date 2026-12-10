@@ -408,10 +408,14 @@ const SHOES = ['#f5f5f5', '#111111', '#78350f', '#e5e5e5', '#ef4444', '#1f2937',
 
 const pickC = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+// Figuren wirken größer als im echten Maßstab: man soll Gesichter, Gang und Kleidung erkennen
+export const FIGURE_SCALE = 1.55;
+
 export class Crowd {
-  constructor(parent, count, castShadow = true) {
+  constructor(parent, count, castShadow = true, figureScale = FIGURE_SCALE) {
     if (!personGeo) personGeo = buildPersonGeometry();
     this.count = count;
+    this.figureScale = figureScale;
     const geo = personGeo.clone();
     this.attrs = {};
     ['iSkin', 'iHair', 'iTop', 'iPants', 'iShoes', 'iAccent', 'iAnim'].forEach((k) => {
@@ -516,7 +520,7 @@ export class Crowd {
 
   write(i, obj, visible, yOffset = 0) {
     if (!visible) { this.mesh.setMatrixAt(i, ZERO); return; }
-    const s = this.scaleVar ? this.scaleVar[i] : 1;
+    const s = (this.scaleVar ? this.scaleVar[i] : 1) * this.figureScale;
     obj.updateMatrix();
     _m.copy(obj.matrix);
     if (s !== 1 || yOffset) {

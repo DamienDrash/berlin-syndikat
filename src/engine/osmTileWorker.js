@@ -18,7 +18,7 @@ export const Y = {
 
 const FACADE_PALETTES = [
   // 0 Wohnhaus / Altbau / Mietskaserne
-  ['#e8dcc4', '#dccfb4', '#d9c3a0', '#cfc6b8', '#e6d3b3', '#c9b79c', '#e3cfc0', '#d4cbb8', '#bfb6a8', '#e9e1d0', '#d8b99a', '#c8c2b5'],
+  ['#e8dcc4', '#e9c98f', '#e7b8a0', '#bcd6c2', '#c5d5e6', '#f0d9a0', '#d9a98c', '#e3cfc0', '#d4cbb8', '#e9e1d0', '#d8b99a', '#c9d9b0'],
   // 1 Einfamilienhaus
   ['#f1ece2', '#ebe3d3', '#e7dcc8', '#f3efe6', '#ddd2bf'],
   // 2 Gewerbe / Büro
@@ -42,8 +42,8 @@ const ROOF_PALETTES = [
   ['#6b7280', '#57534e']
 ];
 
-const ROAD_COLORS = ['#4a4f57', '#4d525a', '#50555d', '#53585f', '#565b62', '#5a5f66', '#6a6d70', '#c9c1b2', '#bdb6a6'];
-const GREEN_COLORS = ['#6fa85a', '#3f7a45', '#7f9c6a', '#87a96b', '#b8b07a', '#8fa892'];
+const ROAD_COLORS = ['#5f6266', '#63666a', '#676a6e', '#6b6e72', '#6f7276', '#74777a', '#82847f', '#d8d2c4', '#cfc8b9'];
+const GREEN_COLORS = ['#7dbb4f', '#4f8f3a', '#8fbf5a', '#98c262', '#cdbf72', '#93bb7a'];
 
 const hexCache = new Map();
 function hexToRgb(hex) {
@@ -143,15 +143,16 @@ const F = {
 };
 
 const PALETTES = {
-  altbau: ['#efe4cf', '#e8d6b4', '#e3c99f', '#d9d2c4', '#ead8c8', '#d4c3a3', '#f0e6d6', '#cfc8bb', '#c7b8a0', '#e6dcc3',
-           '#dcb79a', '#c9cfc9', '#e8cfb0', '#d8c6d0', '#c4ced6', '#e9e0b8', '#b9b2a6', '#d6b48c'],
+  // Berliner Altbau: Ocker, Lachs, Mint, Hellblau, Sand – kräftig genug, dass Straßenzüge Charakter haben
+  altbau: ['#efe4cf', '#ecc98a', '#e9b39a', '#b9d7c0', '#bfd3e8', '#f2d98f', '#dca58a', '#e8d6b4', '#d3c3e0', '#c8dca4',
+           '#e6a98c', '#a9cbd2', '#f0d2a8', '#dcbfa0', '#e9e0b8', '#c9b29a', '#d6b48c', '#f4e0c0'],
   platte: ['#e4e2dc', '#d9d6cf', '#e8e4d8', '#cfd4d6', '#dcd2c0', '#e6e0d0'],
   neubau: ['#f2f2f0', '#e6e6e3', '#d4d4d2', '#bfc3c7', '#eae4d8', '#5f6468'],
   house: ['#f4efe6', '#efe6d4', '#e9dcc4', '#f6f3ee', '#e2d4bc', '#d9c9b0'],
   public: ['#e6d8b8', '#d9c9a5', '#ece2cb', '#d4c4a0'],
   plain: ['#d6d3cd', '#c9c6bf', '#dedad2']
 };
-const ROOF_FLAT = ['#6b6f76', '#5f646b', '#74777c', '#666159', '#575c63', '#7a7a74', '#6e6a62'];
+const ROOF_FLAT = ['#9a7f6a', '#8e7a6c', '#a3886e', '#7f8c94', '#8a8f9a', '#9c8f7a', '#87756a'];
 const ROOF_TILE = ['#9b4436', '#8a3d31', '#a8503c', '#7a3a2e', '#5f5f63', '#4f5560', '#8c5a3c'];
 
 const NAMED_COLOURS = {
@@ -527,7 +528,7 @@ const ICO = (() => {
     [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
   return { v, f };
 })();
-const CROWN_COLORS = ['#4a6b34', '#55763a', '#3f6232', '#62803f', '#4d6a3d', '#6b8040', '#58733a', '#4b5f35', '#6f7d3c'].map(hexToRgb);
+const CROWN_COLORS = ['#5d9a3a', '#6aab42', '#4f8a35', '#78b54a', '#5a9440', '#86b84c', '#68a23f', '#4e8536', '#8fbf4f'].map(hexToRgb);
 const TRUNK = hexToRgb('#5b4636');
 
 function addTree(buf, x, z, height, r) {
@@ -651,7 +652,7 @@ function buildTile(key, data) {
   (data.g || []).forEach(([kind, rings]) => {
     addFlatPolygon(flat, rings.map((r) => ringPts(r, ox, oz)), Y.green + (kind === 1 ? 0.004 : 0), hexToRgb(GREEN_COLORS[kind] || GREEN_COLORS[0]));
   });
-  const waterCol = hexToRgb('#3d7fb5');
+  const waterCol = hexToRgb('#4ea6d8');
   (data.w || []).forEach((rings) => {
     addFlatPolygon(flat, rings.map((r) => ringPts(r, ox, oz)), Y.water, waterCol);
   });

@@ -25,6 +25,7 @@ export class Shell {
     settings.onChange((k) => {
       this._applyDisplay();
       if (k === 'quality' || k === '*') this.world.applyQuality();
+      if (k === 'pixelSize') this.world._resize();
     });
     window.addEventListener('keydown', (e) => this._onKey(e), true);
   }
@@ -92,7 +93,7 @@ export class Shell {
   }
 
   _syncPause() {
-    const paused = Boolean(this.view) || this.creatorOpen();
+    const paused = Boolean(this.view) || this.creatorOpen() || Boolean(this.ui && this.ui.journalOpen);
     this.engine.paused = paused;
     this.world.paused = paused;
     if (this.reporter) this.reporter.breadcrumb('menu', this.view || 'spiel');
@@ -263,7 +264,12 @@ export class Shell {
         </select></label>
         <div class="set-note">Schatten: ${q.shadows ? `an (${q.shadowSize}px)` : 'aus'} · Auflösung ${Math.round(q.pixelRatio * 100)} % · Verkehr ${Math.round(q.traffic * 100)} %<br>
         Verkehrs- und Passantendichte gelten ab dem nächsten Neuladen der Seite.</div>
-        ${check('crt', 'Röhrenbildschirm-Effekt')}
+        <label class="set-row"><span>Pixelgröße<small>Wie grob die Welt gezeichnet wird. Größere Pixel sind auch schneller.</small></span>
+        <select data-set="pixelSize">
+          ${[[1, 'Aus (glatt)'], [2, 'Fein'], [3, 'Klassisch'], [4, 'Grob']].map(([n, l]) => `<option value="${n}" ${Number(v.pixelSize) === n ? 'selected' : ''}>${l}</option>`).join('')}
+        </select></label>
+        ${check('outlines', 'Konturen um Häuser und Figuren')}
+        ${check('crt', 'Vignette am Bildrand')}
         ${check('camShake', 'Kamerawackeln bei Treffern')}
         ${check('showFps', 'Bildrate anzeigen')}`;
     } else if (tab === 'ton') {
@@ -515,7 +521,7 @@ export class Shell {
     const key = t.dataset.set;
     if (!key) return;
     let val = t.type === 'checkbox' ? t.checked : t.value;
-    if (key === 'fontScale') val = Number(val);
+    if (key === 'fontScale' || key === 'pixelSize') val = Number(val);
     settings.set(key, val);
     if (t.tagName === 'SELECT' || t.type === 'checkbox') this._render();
   }
@@ -532,7 +538,7 @@ export class Shell {
   _applyDisplay() {
     const v = settings.values;
     const root = document.documentElement;
-    root.style.setProperty('--ui-zoom', String(v.fontScale || 1));
+    root.style.setProperty('--ui-user', String(v.fontScale || 1));
     document.body.classList.toggle('reduce-motion', Boolean(v.reduceMotion));
     document.body.classList.toggle('no-crt', !v.crt || v.reduceMotion);
     // Farbsehschwäche: Signalfarben auf unterscheidbare Paare umstellen (Okabe-Ito-Palette)
