@@ -1,0 +1,275 @@
+import * as THREE from 'three';
+import { OSM_OVERVIEW, TILE_SIZE, pointInPolygon, distToSegment } from '../data/berlinMapGeo.js';
+
+// Streamt echte OSM-Kacheln (500 m) rund um die Kamera und hält Spieldaten
+// (Kollision, Straßennamen, befahrbares Straßennetz) für die geladenen Kacheln vor.
+export class OsmTileManager {
+  constructor(scene, materials) {
+    this.scene = scene;
+    this.mats = materials;
+    this.available = new Set(OSM_OVERVIEW.tiles);
+    this.tiles = new Map();      // key -> { group, collision, roads, rails, cells }
+    this.pending = new Set();
+    this.queue = [];
+    this.maxTiles = 110;
+    this.baseUrl = new URL('osm/tiles/', document.baseURI).href;
+    this.workers = [];
+    this.version = 0; // erhöht sich bei jeder Änderung (für Verkehr/Minimap)
+    const n = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+    for (let i = 0; i < n; i++) {
+      const w = new Worker(new URL('./osmTileWorker.js', import.meta.url), { type: 'module' });
+      w.onmessage = (e) => this._onResult(e.data);
+      this.workers.push({ w, busy: 0 });
+    }
+    this.shadowsEnabled = true;
+  }
+
+  static key(ix, iz) { return `${ix}_${iz}`; }
+
+  // Kacheln im Radius um (x, z) anfordern, ferne entladen
+  update(x, z, radius) {
+    const want = [];
+    if (radius > 0) {
+      const r = Math.ceil(radius / TILE_SIZE);
+      const cix = Math.floor(x / TILE_SIZE), ciz = Math.floor(z / TILE_SIZE);
+      for (let dx = -r; dx <= r; dx++) {
+        for (let dz = -r; dz <= r; dz++) {
+          const ix = cix + dx, iz = ciz + dz;
+          const tx = (ix + 0.5) * TILE_SIZE, tz = (iz + 0.5) * TILE_SIZE;
+          const d = Math.hypot(tx - x, tz - z);
+          if (d > radius + TILE_SIZE * 0.71) continue;
+          const k = OsmTileManager.key(ix, iz);
+          if (!this.available.has(k)) continue;
+          want.push({ k, d });
+        }
+      }
+    }
+    want.sort((a, b) => a.d - b.d);
+    const wantSet = new Set(want.map((w) => w.k));
+    this.queue = want.filter((w) => !this.tiles.has(w.k) && !this.pending.has(w.k)).map((w) => w.k);
+    this._pump();
+
+    // Entladen: nur wenn zu viele geladen sind, die entferntesten zuerst
+    if (this.tiles.size > this.maxTiles) {
+      const loaded = [...this.tiles.keys()].filter((k) => !wantSet.has(k)).map((k) => {
+        const [ix, iz] = k.split('_').map(Number);
+        return { k, d: Math.hypot((ix + 0.5) * TILE_SIZE - x, (iz + 0.5) * TILE_SIZE - z) };
+      }).sort((a, b) => b.d - a.d);
+      while (this.tiles.size > this.maxTiles && loaded.length) this._unload(loaded.shift().k);
+    }
+  }
+
+  setVisible(v) {
+    this.tiles.forEach((t) => { t.group.visible = v; });
+    this.visible = v;
+  }
+
+  _pump() {
+    while (this.queue.length) {
+      const wk = this.workers.reduce((a, b) => (a.busy <= b.busy ? a : b));
+      if (wk.busy >= 2) break;
+      const k = this.queue.shift();
+      this.pending.add(k);
+      wk.busy++;
+      wk.w.postMessage({ key: k, url: `${this.baseUrl}${k}.json` });
+      wk.lastKey = k;
+      this._pendingWorker = this._pendingWorker || new Map();
+      this._pendingWorker.set(k, wk);
+    }
+  }
+
+  _onResult(msg) {
+    const key = msg.ok ? msg.res.key : msg.key;
+    const wk = this._pendingWorker && this._pendingWorker.get(key);
+    if (wk) { wk.busy--; this._pendingWorker.delete(key); }
+    this.pending.delete(key);
+    if (!msg.ok) {
+      console.warn('[OSM] Kachel fehlgeschlagen', key, msg.error);
+      this.available.delete(key);
+      this._pump();
+      return;
+    }
+    this._addTile(msg.res);
+    this._pump();
+  }
+
+  _geom(b, withUv) {
+    if (!b.pos.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(b.pos, 3));
+    if (b.nrm) g.setAttribute('normal', new THREE.BufferAttribute(b.nrm, 3));
+    if (withUv && b.uv) g.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(b.col, 3));
+    if (b.cell) g.setAttribute('aCell', new THREE.BufferAttribute(b.cell, 1));
+    g.setIndex(new THREE.BufferAttribute(b.idx, 1));
+    g.computeBoundingSphere();
+    return g;
+  }
+
+  _addTile(res) {
+    if (this.tiles.has(res.key)) return;
+    const group = new THREE.Group();
+    group.name = `osm_${res.key}`;
+
+    const flatGeo = this._geom(res.flat, false);
+    if (flatGeo) {
+      const m = new THREE.Mesh(flatGeo, this.mats.flat);
+      m.receiveShadow = true;
+      group.add(m);
+    }
+    const wallGeo = this._geom(res.walls, true);
+    if (wallGeo) {
+      const m = new THREE.Mesh(wallGeo, this.mats.walls);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+    }
+    const roofGeo = this._geom(res.roofs, false);
+    if (roofGeo) {
+      const m = new THREE.Mesh(roofGeo, this.mats.roofs);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+    }
+    const treeGeo = res.trees ? this._geom(res.trees, false) : null;
+    if (treeGeo) {
+      const m = new THREE.Mesh(treeGeo, this.mats.trees);
+      m.castShadow = true;
+      group.add(m);
+    }
+    if (this.visible === false) group.visible = false;
+    this.scene.add(group);
+
+    // Raster für schnelle Kollisions-/Straßenabfragen (50 m Zellen)
+    const [ix, iz] = res.key.split('_').map(Number);
+    const tile = {
+      group,
+      ix, iz,
+      collision: res.collision,
+      roads: res.roads,
+      rails: res.rails
+    };
+    this.tiles.set(res.key, tile);
+    this.version++;
+  }
+
+  _unload(k) {
+    const t = this.tiles.get(k);
+    if (!t) return;
+    this.scene.remove(t.group);
+    t.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    this.tiles.delete(k);
+    this.version++;
+  }
+
+  _nearTiles(x, z) {
+    const cix = Math.floor(x / TILE_SIZE), ciz = Math.floor(z / TILE_SIZE);
+    const out = [];
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const t = this.tiles.get(OsmTileManager.key(cix + dx, ciz + dz));
+        if (t) out.push(t);
+      }
+    }
+    return out;
+  }
+
+  isLoadedAt(x, z) {
+    return this.tiles.has(OsmTileManager.key(Math.floor(x / TILE_SIZE), Math.floor(z / TILE_SIZE)));
+  }
+
+  // Steht an (x, z) ein Gebäude?
+  insideBuilding(x, z) {
+    const near = this._nearTiles(x, z);
+    for (let t = 0; t < near.length; t++) {
+      const col = near[t].collision;
+      for (let i = 0; i < col.length; i++) {
+        const c = col[i];
+        const bb = c.bb;
+        if (x < bb[0] || x > bb[2] || z < bb[1] || z > bb[3]) continue;
+        if (pointInFlatRing(x, z, c.rings[0])) {
+          let inHole = false;
+          for (let h = 1; h < c.rings.length; h++) {
+            if (pointInFlatRing(x, z, c.rings[h])) { inHole = true; break; }
+          }
+          if (!inHole) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // Nächste benannte Straße (Name, Abstand)
+  nearestStreet(x, z, maxDist = 45) {
+    let best = null;
+    let bestD = maxDist;
+    this._nearTiles(x, z).forEach((t) => {
+      t.roads.forEach((r) => {
+        if (!r.n) return;
+        const p = r.pts;
+        for (let i = 0; i < p.length - 2; i += 2) {
+          const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3];
+          if (Math.min(ax, bx) - bestD > x || Math.max(ax, bx) + bestD < x) continue;
+          if (Math.min(az, bz) - bestD > z || Math.max(az, bz) + bestD < z) continue;
+          const d = distToSegment(x, z, ax, az, bx, bz) - r.w / 2;
+          if (d < bestD) { bestD = d; best = r; }
+        }
+      });
+    });
+    return best ? { name: best.n, dist: Math.max(0, bestD), road: best } : null;
+  }
+
+  // Nächster Punkt auf einer befahrbaren Straße (für Spawns/Teleports)
+  nearestRoadPoint(x, z, maxClass = 6) {
+    let best = null;
+    let bestD = Infinity;
+    this._nearTiles(x, z).forEach((t) => {
+      t.roads.forEach((r) => {
+        if (r.c > maxClass) return;
+        const p = r.pts;
+        for (let i = 0; i < p.length; i += 2) {
+          const d = Math.hypot(p[i] - x, p[i + 1] - z);
+          if (d < bestD) { bestD = d; best = { x: p[i], z: p[i + 1] }; }
+        }
+      });
+    });
+    return best;
+  }
+
+  // Alle geladenen Straßen/Gleise innerhalb eines Radius
+  roadsNear(x, z, radius, filter) {
+    const out = [];
+    this.tiles.forEach((t) => {
+      const tx = (t.ix + 0.5) * TILE_SIZE, tz = (t.iz + 0.5) * TILE_SIZE;
+      if (Math.hypot(tx - x, tz - z) > radius + TILE_SIZE) return;
+      t.roads.forEach((r) => { if (!filter || filter(r)) out.push(r); });
+    });
+    return out;
+  }
+
+  railsNear(x, z, radius, filter) {
+    const out = [];
+    this.tiles.forEach((t) => {
+      const tx = (t.ix + 0.5) * TILE_SIZE, tz = (t.iz + 0.5) * TILE_SIZE;
+      if (Math.hypot(tx - x, tz - z) > radius + TILE_SIZE) return;
+      t.rails.forEach((r) => { if (!filter || filter(r)) out.push(r); });
+    });
+    return out;
+  }
+
+  get loadedCount() { return this.tiles.size; }
+  get busy() { return this.pending.size + this.queue.length; }
+}
+
+function pointInFlatRing(x, z, r) {
+  let inside = false;
+  const n = r.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = r[i * 2], zi = r[i * 2 + 1];
+    const xj = r[j * 2], zj = r[j * 2 + 1];
+    if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi + 1e-9) + xi)) inside = !inside;
+  }
+  return inside;
+}
+
+export { pointInPolygon };
