@@ -138,7 +138,7 @@ export const CONTACTS = [
   { id: 'kalle_tuer', name: 'Kalle', role: 'Türsteherboss', minTier: 1, pool: ['gewalt_abreibung', 'gewalt_schutzgeld', 'gewalt_boxkeller', 'gewalt_exempel'], desc: 'Hat für jede Faust eine Verwendung.' },
   { id: 'lena_grosshandel', name: 'Lena', role: 'Großhändlerin', minTier: 1, pool: ['deal_lieferung', 'deal_gross', 'deal_ecke', 'fahren_kurier'], desc: 'Beliefert halb Berlin – nur nicht persönlich.' },
   { id: 'ivo_waffen', name: 'Ivo', role: 'Waffenhändler', minTier: 1, pool: ['waffen_schiessstand', 'waffen_lieferung', 'raub_tankstelle'], desc: 'Verkauft Waffen. Wer gut für ihn arbeitet, kauft billiger.' },
-  { id: 'anwalt_sommer', name: 'Dr. Sommer', role: 'Anwalt', minTier: 1, pool: ['botengang', 'zeuge_einschuechtern', 'beweise_vernichten'], desc: 'Verteidigt jeden. Gegen Bares auch außerhalb des Gerichts.' },
+  { id: 'anwalt_sommer', name: 'Dr. Sommerfeld', role: 'Anwalt', minTier: 1, pool: ['botengang', 'zeuge_einschuechtern', 'beweise_vernichten'], desc: 'Verteidigt jeden. Gegen Bares auch außerhalb des Gerichts.' },
   { id: 'onkel_aziz', name: 'Onkel Aziz', role: 'Alter Pate', minTier: 2, pool: ['raub_juwelier', 'gewalt_exempel', 'gewalt_revier', 'raub_transporter'], desc: 'Friedensrichter und Strippenzieher. Wer ihm hilft, steigt auf.' },
   { id: 'lka_maulwurf', name: 'KHK Overbeck', role: 'LKA-Maulwurf', minTier: 3, needsOfficial: 'lka', pool: ['beweise_vernichten', 'zeuge_einschuechtern'], desc: 'Dein Mann im LKA – hält dir Ermittlungen vom Hals.' }
 ];

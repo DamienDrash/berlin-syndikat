@@ -52,7 +52,7 @@ Diese Wissensdatenbank bündelt geografische, sozioökonomische und milieu-histo
 
 ## 3. Rivalisierende Fraktionen (Berliner Milieu-Archetypen)
 
-- **SO36 Kotti-Erben (Kreuzberg):** Traditionelle Straßenbande in der Nachfolge der 90er-Jahre-Jugendgangs. Stark am Kotti & Görli, stolz auf den Kiez, misstrauisch gegen Neulinge.
+- **SO-36 Kotti-Erben (Kreuzberg):** Traditionelle Straßenbande in der Nachfolge der 90er-Jahre-Jugendgangs. Stark am Kotti & Görli, stolz auf den Kiez, misstrauisch gegen Neulinge.
 - **Al-Mansoor Familienverbund (Neukölln):** Etablierte Großfamilie mit tiefen Wurzeln entlang der Sonnenallee. Kontrolliert Shisha-Bars, Juweliere und Immobilien. Verhandelt über Familienälteste und Friedensrichter.
 - **Spree-Wolves MC (Wedding & Moabit):** Rocker-Chapter mit Einfluss im Türsteher-, Werkstatt- und Transportmilieu. Hart bei Revierverletzungen, aber verlässlich bei klaren Absprachen.
 - **Eastside Security & Nightlife (Friedrichshain):** Netzwerk aus Club-Betreibern und Türsteher-Crews rund um die Warschauer Straße. Dominiert das Nachtgeschäft.
