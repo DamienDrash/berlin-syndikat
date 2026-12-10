@@ -7,8 +7,8 @@ import {
   TASKS, POLICE_LEVELS, RIVAL_TENSIONS, MERC_ROLES, BLACKMAIL_ROLES, DEFAULT_LOOK
 } from '../data/streetCatalog.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
+import { SaveStore, SAVE_VERSION } from './saveStore.js';
 
-const SAVE_KEY = 'berlin_syndikat_save_v4';
 const TIER_UPKEEP = [0, 80, 350, 1400, 4500];   // Unterschlupf, Fahrzeuge, Handys, Anwälte pro Tag
 const CONTACT_BY_NPC = { dealer: 'lena_grosshandel', kiosk: 'kiosk_hassan', fahrer: 'mehmet_taxi', schrauber: 'dragan_hehler', informant: 'ivo_waffen' };
 const fmt = (v) => `${Math.round(v).toLocaleString('de-DE')} €`;
@@ -32,6 +32,7 @@ export class GameEngine {
     this.jobCooldowns = {};
     this.activeJob = null;
     this.pendingStart = null;
+    this.store = callbacks.store || new SaveStore();
     this.state = this._fresh({});
   }
 
@@ -78,7 +79,7 @@ export class GameEngine {
     });
 
     const state = {
-      version: 4,
+      version: SAVE_VERSION,
       orgName,
       bossName,
       tier: 1,
@@ -125,6 +126,10 @@ export class GameEngine {
       ops: [],
       stats: { deal: 0, raub: 0, gewalt: 0, fahren: 0, klau: 0, training: 0, crew: 0, ops: 0, arrests: 0, kiezeTaken: 0, cars: 0, missions: 0 },
       jailUntil: 0,
+      weakUntil: 0,
+      watchUntil: 0,
+      tutorial: { step: 0, done: false, skipped: false },
+      playMinutes: 0,
       victory: false,
       logs: [`${bossName}, ${bg.name}, steht allein an der ${home.name}. Wenig Geld, keine Leute – nur ein Ziel: Berlin.`]
     };
@@ -139,35 +144,41 @@ export class GameEngine {
     this.activeJob = null;
     this.refreshRecruits(true);
     this._ensureOffers(true);
-    this.save();
+    this.store.currentSlot = 'auto';
+    this.save('auto');
     this._emit();
   }
 
-  hasSave() { return Boolean(localStorage.getItem(SAVE_KEY)); }
+  hasSave() { return this.store.hasAny(); }
 
-  save() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.state)); return true; } catch { return false; }
+  save(slot) {
+    const ok = this.store.save(this.state, slot);
+    if (!ok && this.cb.onSaveError) this.cb.onSaveError(this.store.lastError);
+    return ok;
   }
 
-  load() {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return false;
-      const parsed = JSON.parse(raw);
-      if (!parsed || parsed.version !== 4) return false;
-      // Bezirksdaten aus dem Katalog nachziehen (Texte können sich geändert haben)
-      parsed.districts = DISTRICTS.map((d) => ({ ...d, control: 0 }));
-      this.state = parsed;
-      this._recalcControl(this.state);
-      this.jobCooldowns = {};
-      this.activeEvent = null;
-      this.activeJob = null;
-      this._emit();
-      return true;
-    } catch {
-      return false;
-    }
+  // slot: 'auto' | '1' | '2' | '3'; ohne Angabe der zuletzt gespeicherte
+  load(slot) {
+    const target = slot || this.store.latestSlot();
+    if (!target) return false;
+    const parsed = this.store.load(target, () => this._fresh({}));
+    if (!parsed) return false;
+    // Bezirksdaten aus dem Katalog nachziehen (Texte können sich geändert haben)
+    parsed.districts = DISTRICTS.map((d) => ({ ...d, control: 0 }));
+    this.state = parsed;
+    this._recalcControl(this.state);
+    this.jobCooldowns = {};
+    this.activeEvent = null;
+    this.activeJob = null;
+    this.hourAccumulator = 0;
+    this._emit();
+    return true;
   }
+
+  // Haft-Folgen für die eigene Figur
+  isWeak() { return this.state.weakUntil > this.now; }
+  isWatched() { return this.state.watchUntil > this.now; }
+  jailHoursLeft() { return Math.max(0, this.state.jailUntil - this.now); }
 
   // -------------------------------------------------------------------------
   // Abfragen
@@ -356,9 +367,9 @@ export class GameEngine {
   attr(id) { return this.state.player.attrs[id] || ATTR_START; }
   background() { return BACKGROUNDS.find((b) => b.id === this.state.player.background) || BACKGROUNDS[1]; }
   maxHp() { return 100 + (this.attr('ausdauer') - 3) * 8; }
-  meleeMult() { return 1 + (this.attr('kampf') - 3) * 0.07; }
+  meleeMult() { return (1 + (this.attr('kampf') - 3) * 0.07) * (this.isWeak() ? 0.7 : 1); }
   driveMult() { return 1 + (this.attr('fahren') - 3) * 0.03; }
-  footMult() { return 1 + (this.attr('ausdauer') - 3) * 0.015; }
+  footMult() { return (1 + (this.attr('ausdauer') - 3) * 0.015) * (this.isWeak() ? 0.8 : 1); }
   crackMult() { return Math.max(0.3, 1 - (this.attr('knacken') - 3) * 0.06); }
   alarmChance() { return clamp(0.55 - this.attr('knacken') * 0.035, 0.05, 0.6); }
   charismaDiscount() {
@@ -770,6 +781,7 @@ export class GameEngine {
   }
 
   addWanted(stars) {
+    if (stars > 0 && this.isWatched()) stars *= 1.5;
     this.state.wanted = clamp(this.state.wanted + stars, 0, 5);
     if (stars > 0) this.addHeat(stars * 1.2);
   }
@@ -782,7 +794,7 @@ export class GameEngine {
 
   addHeat(v) {
     const m = this.mods();
-    const val = v > 0 ? v * (1 + m.heatGrowth) * this.policeLevel().heatMult : v;
+    const val = v > 0 ? v * (1 + m.heatGrowth) * this.policeLevel().heatMult * (this.isWatched() ? 1.4 : 1) : v;
     this.state.heat = clamp(this.state.heat + val, 0, 100);
   }
 
@@ -796,11 +808,29 @@ export class GameEngine {
     this.addHeat(8);
     const hours = Math.round(24 * (1 + m.jailMult));
     s.jailUntil = this.now + hours;
+    // Schusswaffe und Weste werden eingezogen
+    const eq = this.weaponDef(s.player.equipped);
+    let lost = '';
+    if (eq && eq.type === 'gun') {
+      delete s.player.weapons[eq.id];
+      s.player.equipped = 'faust';
+      lost = `, ${eq.name} eingezogen`;
+    }
+    s.player.armor = 0;
     if (this.activeJob) this.failMission(this.activeJob.uid, 'Festnahme');
-    const msg = `FESTNAHME! ${fmt(seized)} Schwarzgeld beschlagnahmt, ${hours} h U-Haft.`;
+    const msg = `FESTNAHME! ${fmt(seized)} Schwarzgeld beschlagnahmt${lost}, ${hours} h U-Haft.`;
     this.log(msg);
     this._emit();
     return msg;
+  }
+
+  _bossReleased() {
+    const s = this.state;
+    s.weakUntil = this.now + 36;
+    s.watchUntil = this.now + 72;
+    s.wanted = 0;
+    this.log(`${s.bossName} ist wieder draußen – ausgezehrt und unter Beobachtung (3 Tage).`);
+    if (this.cb.onBossReleased) this.cb.onBossReleased();
   }
 
   bossKnockedOut() {
@@ -819,11 +849,20 @@ export class GameEngine {
   injureMember(uid, hours = 24) {
     const m = this.member(uid);
     if (!m || m.uid === 'boss') return;
-    if (m.task) { m.lastTask = m.task; m.lastKiez = m.kiezId; }
+    this._takeOut(m, 'verletzt', hours);
+  }
+
+  // Mitglied fällt aus (Haft/Verletzung): Aufgabe und Revier merken, damit es danach weitermacht
+  _takeOut(m, status, hours) {
+    if (!m || m.uid === 'boss') return;
+    if (m.task || m.status === 'wache') {
+      m.lastTask = m.task || 'wache';
+      m.lastKiez = m.kiezId;
+    }
     this._releaseGuard(m);
-    m.status = 'verletzt';
+    m.status = status;
     m.task = null;
-    m.until = this.now + hours;
+    m.until = this.now + Math.round(hours);
   }
 
   // -------------------------------------------------------------------------
@@ -1020,12 +1059,7 @@ export class GameEngine {
       // Festnahme / Verletzung
       const risk = def.risk * 0.35 * pol * pl.raidMult * Math.max(0.3, 1 - m.geschick / 60);
       if (Math.random() < risk) {
-        m.lastTask = m.task;
-        m.lastKiez = m.kiezId;
-        this._releaseGuard(m);
-        m.status = 'haft';
-        m.task = null;
-        m.until = this.now + Math.round(48 * (1 + this.mods().jailMult));
+        this._takeOut(m, 'haft', 48 * (1 + this.mods().jailMult));
         this.log(`${m.name} wurde bei „${def.name}“ festgenommen.`);
         if (this.cb.onToast) this.cb.onToast(`${m.name} festgenommen!`, 'error');
         return;
@@ -1256,8 +1290,7 @@ export class GameEngine {
       members.forEach((m) => {
         const r = Math.random();
         if (r < op.risk * 1.6) {
-          m.status = 'haft';
-          m.until = this.now + Math.round(48 * (1 + this.mods().jailMult));
+          this._takeOut(m, 'haft', 48 * (1 + this.mods().jailMult));
           hurt.push(`${m.name} verhaftet`);
         } else if (r < op.risk * 3) {
           m.status = 'verletzt';
@@ -1350,7 +1383,7 @@ export class GameEngine {
     const hurt = [];
     members.forEach((m) => {
       const x = Math.random();
-      if (x < 0.15) { m.status = 'haft'; m.until = this.now + 48; hurt.push(`${m.name} verhaftet`); } else if (x < 0.5) { m.status = 'verletzt'; m.until = this.now + 24; hurt.push(`${m.name} verletzt`); }
+      if (x < 0.15) { this._takeOut(m, 'haft', 48); hurt.push(`${m.name} verhaftet`); } else if (x < 0.5) { this._takeOut(m, 'verletzt', 24); hurt.push(`${m.name} verletzt`); }
     });
     k.defense = Math.max(0, k.defense - pv.power * 0.25);
     s.respect = Math.max(0, s.respect - 15);
@@ -1778,10 +1811,7 @@ export class GameEngine {
         this.log('Dein Mann in der Justiz lässt ein Verfahren gegen deine Leute versanden.');
       } else {
         const c = pick(onStreet);
-        this._releaseGuard(c);
-        c.status = 'haft';
-        c.task = null;
-        c.until = this.now + Math.round(96 * (1 + m.jailMult));
+        this._takeOut(c, 'haft', 96 * (1 + m.jailMult));
         this.log(`STAATSANWALTSCHAFT: Haftbefehl gegen ${c.name} (${pl.name}).`);
         if (this.cb.onToast) this.cb.onToast(`Haftbefehl gegen ${c.name}!`, 'error');
       }
@@ -1814,9 +1844,7 @@ export class GameEngine {
     s.dirtyCash -= seized;
     const guard = k.guards.length ? this.member(pick(k.guards)) : null;
     if (guard) {
-      this._releaseGuard(guard);
-      guard.status = 'haft';
-      guard.until = this.now + Math.round(72 * (1 + this.mods().jailMult));
+      this._takeOut(guard, 'haft', 72 * (1 + this.mods().jailMult));
     }
     this.addHeat(-10);
     this.log(`RAZZIA in ${kd.name}: ${rname} hochgenommen, ${fmt(seized)} beschlagnahmt${guard ? `, ${guard.name} verhaftet` : ''}.`);
@@ -1855,7 +1883,12 @@ export class GameEngine {
   // Zeit
   // -------------------------------------------------------------------------
   tick(dt) {
-    if (this.speed === 0 || this.activeEvent) return;
+    if (this.paused || this.speed === 0) return;
+    this.state.playMinutes = (this.state.playMinutes || 0) + dt / 60;
+    // Autosave alle 90 s Spielzeit (zusätzlich zum täglichen Speichern)
+    this.autosaveT = (this.autosaveT || 0) + dt;
+    if (this.autosaveT >= 90) { this.autosaveT = 0; this.save('auto'); }
+    if (this.activeEvent) return;
     this.hourAccumulator += dt * this.speed;
     while (this.hourAccumulator >= 1.6) {
       this.hourAccumulator -= 1.6;
@@ -1899,7 +1932,7 @@ export class GameEngine {
         this.log(`${m.name} ist wieder da (${was === 'haft' ? 'aus der U-Haft entlassen' : 'genesen'})${back}.`);
       }
     });
-    if (s.jailUntil && s.jailUntil === now) this.log(`${s.bossName} ist wieder auf freiem Fuß.`);
+    if (s.jailUntil && s.jailUntil === now) this._bossReleased();
 
     // Crew-Aufgaben, Kontakte, Auftragsliste
     this._runTasks();
@@ -1957,7 +1990,7 @@ export class GameEngine {
     this._rivalAI(true);
     this._policeDaily();
     this._checkVictory();
-    this.save();
+    this.save('auto');
   }
 
   // Folgen, wenn die Kasse leer ist

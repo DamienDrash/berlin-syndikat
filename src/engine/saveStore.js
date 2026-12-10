@@ -1,0 +1,187 @@
+// Spielstände: Speicherplätze, Autosave mit Rückfallkopie, Migration alter Versionen,
+// Export/Import als Datei. Reines localStorage – nichts verlässt den Rechner.
+
+export const SAVE_VERSION = 5;
+export const SLOTS = ['auto', '1', '2', '3'];
+const PREFIX = 'berlin_syndikat_slot_';
+const META_KEY = 'berlin_syndikat_slots';
+const LEGACY_KEYS = ['berlin_syndikat_save_v4', 'berlin_syndikat_save_v3'];
+
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+
+// Fehlende Felder aus einem frischen Stand ergänzen (rekursiv nur für Objekte,
+// Arrays und vorhandene Werte bleiben unangetastet).
+export function fillDefaults(target, defaults) {
+  Object.keys(defaults).forEach((k) => {
+    if (!(k in target) || target[k] === undefined) {
+      target[k] = structuredClone(defaults[k]);
+    } else if (isObj(target[k]) && isObj(defaults[k])) {
+      fillDefaults(target[k], defaults[k]);
+    }
+  });
+  return target;
+}
+
+// Migrationskette. Jede Stufe hebt genau eine Version an.
+const MIGRATIONS = {
+  // v3 → v4: Straßen-Update (Figur, Aufträge, Aufgaben). Fehlendes kommt aus dem frischen Stand.
+  3: (s, fresh) => {
+    fillDefaults(s, fresh);
+    s.crew.forEach((m) => {
+      if (m.task === undefined) m.task = null;
+      if (!m.type) m.type = m.uid === 'boss' ? 'boss' : 'normal';
+    });
+    s.rivals.forEach((r) => { if (r.allied === undefined) r.allied = false; });
+    s.version = 4;
+    return s;
+  },
+  // v4 → v5: Haft-Folgen, Beobachtung, Einstellungen pro Spielstand, Tutorial
+  4: (s, fresh) => {
+    fillDefaults(s, fresh);
+    s.crew.forEach((m) => {
+      if (m.lastTask === undefined) m.lastTask = null;
+      if (m.lastKiez === undefined) m.lastKiez = null;
+    });
+    // Erfahrene Spielstände brauchen keine Einführung
+    if (s.day > 2 || (s.stats && s.stats.missions > 1)) s.tutorial.done = true;
+    s.version = 5;
+    return s;
+  }
+};
+
+export function migrate(state, freshFactory) {
+  if (!isObj(state) || typeof state.version !== 'number') throw new Error('Kein gültiger Spielstand');
+  if (state.version > SAVE_VERSION) throw new Error(`Spielstand stammt aus einer neueren Version (v${state.version})`);
+  let s = state;
+  while (s.version < SAVE_VERSION) {
+    const step = MIGRATIONS[s.version];
+    if (!step) throw new Error(`Spielstand v${s.version} kann nicht übernommen werden`);
+    s = step(s, freshFactory());
+  }
+  // Grundgerüst immer prüfen
+  ['crew', 'kieze', 'rivals', 'offers', 'fronts', 'logs'].forEach((k) => {
+    if (!Array.isArray(s[k])) throw new Error(`Spielstand beschädigt (${k})`);
+  });
+  return s;
+}
+
+export class SaveStore {
+  constructor(storage = globalThis.localStorage) {
+    this.storage = storage;
+    this.currentSlot = 'auto';
+    this.lastError = null;
+    this._importLegacy();
+  }
+
+  _key(slot) { return PREFIX + slot; }
+
+  meta() {
+    try { return JSON.parse(this.storage.getItem(META_KEY) || '{}') || {}; } catch { return {}; }
+  }
+
+  _writeMeta(meta) {
+    try { this.storage.setItem(META_KEY, JSON.stringify(meta)); } catch { /* Meta ist rekonstruierbar */ }
+  }
+
+  _describe(state, bytes) {
+    return {
+      orgName: state.orgName, bossName: state.bossName, day: state.day, hour: state.hour, tier: state.tier,
+      cash: Math.round((state.dirtyCash || 0) + (state.cleanCash || 0)), version: state.version, savedAt: Date.now(), bytes
+    };
+  }
+
+  // Alte Einzelspeicherstände (v3/v4) in den Autosave-Platz übernehmen
+  _importLegacy() {
+    try {
+      const meta = this.meta();
+      if (meta.auto) return;
+      for (const key of LEGACY_KEYS) {
+        const raw = this.storage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.version !== 'number') continue;
+        this.storage.setItem(this._key('auto'), raw);
+        meta.auto = { ...this._describe(parsed, raw.length), legacy: true };
+        this._writeMeta(meta);
+        return;
+      }
+    } catch { /* Altbestand unlesbar: ignorieren, nicht löschen */ }
+  }
+
+  has(slot) { return Boolean(this.storage.getItem(this._key(slot))); }
+  hasAny() { return SLOTS.some((s) => this.has(s)); }
+
+  latestSlot() {
+    const meta = this.meta();
+    return SLOTS.filter((s) => this.has(s)).sort((a, b) => (meta[b]?.savedAt || 0) - (meta[a]?.savedAt || 0))[0] || null;
+  }
+
+  // Schreiben mit Prüfung: erst serialisieren, dann alten Stand als Rückfallkopie behalten
+  save(state, slot = this.currentSlot) {
+    this.lastError = null;
+    let raw;
+    try {
+      raw = JSON.stringify(state);
+      JSON.parse(raw);
+    } catch (e) {
+      this.lastError = 'Spielstand ließ sich nicht serialisieren';
+      return false;
+    }
+    const key = this._key(slot);
+    try {
+      const prev = this.storage.getItem(key);
+      if (prev) this.storage.setItem(key + '_prev', prev);
+      this.storage.setItem(key, raw);
+    } catch (e) {
+      // Speicher voll: Rückfallkopien opfern und erneut versuchen
+      SLOTS.forEach((s) => this.storage.removeItem(this._key(s) + '_prev'));
+      try { this.storage.setItem(key, raw); } catch {
+        this.lastError = 'Browserspeicher voll – Spielstand nicht gesichert';
+        return false;
+      }
+    }
+    const meta = this.meta();
+    meta[slot] = this._describe(state, raw.length);
+    this._writeMeta(meta);
+    return true;
+  }
+
+  // Lesen mit Migration; bei beschädigtem Stand automatisch die Rückfallkopie
+  load(slot, freshFactory) {
+    this.lastError = null;
+    for (const key of [this._key(slot), this._key(slot) + '_prev']) {
+      const raw = this.storage.getItem(key);
+      if (!raw) continue;
+      try {
+        const state = migrate(JSON.parse(raw), freshFactory);
+        if (key.endsWith('_prev')) this.lastError = 'Spielstand war beschädigt – letzte Sicherung geladen';
+        this.currentSlot = slot;
+        return state;
+      } catch (e) {
+        this.lastError = e.message;
+      }
+    }
+    return null;
+  }
+
+  remove(slot) {
+    this.storage.removeItem(this._key(slot));
+    this.storage.removeItem(this._key(slot) + '_prev');
+    const meta = this.meta();
+    delete meta[slot];
+    this._writeMeta(meta);
+  }
+
+  exportText(slot) {
+    const raw = this.storage.getItem(this._key(slot));
+    if (!raw) return null;
+    return JSON.stringify({ game: 'berlin-syndikat', exportedAt: new Date().toISOString(), slot, state: JSON.parse(raw) }, null, 1);
+  }
+
+  importText(text, slot, freshFactory) {
+    const data = JSON.parse(text);
+    const state = migrate(data && data.state ? data.state : data, freshFactory);
+    if (!this.save(state, slot)) throw new Error(this.lastError || 'Speichern fehlgeschlagen');
+    return state;
+  }
+}
