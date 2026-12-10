@@ -1,0 +1,203 @@
+<div align="center">
+
+# BERLIN SYNDIKAT
+
+**Vom Einzelgänger zur Großfamilie – ein Unterwelt-Spiel auf der echten Karte Berlins.**
+
+Selbst auf der Straße spielen, Autos knacken, Aufträge erledigen – und gleichzeitig ein Syndikat führen:
+Crew, Reviere, Tarnfirmen, Beamte auf der Gehaltsliste. Läuft im Browser, ohne Installation.
+
+![Empfohlen ab 18](https://img.shields.io/badge/empfohlen%20ab-18-d62828?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.0.0-f4c430?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-vitest-6e9f18?style=flat-square)
+![three.js](https://img.shields.io/badge/three.js-r170-000000?style=flat-square)
+![Kartendaten ODbL](https://img.shields.io/badge/Karte-%C2%A9%20OSM%20(ODbL)-7ebc6f?style=flat-square)
+
+<img src="docs/screenshots/strasse.jpg" alt="Straßenmodus: Spielfigur in Neukölln, rechts Auftragsliste und Kasse" width="100%">
+
+</div>
+
+---
+
+> [!WARNING]
+> **Empfohlen ab 18 Jahren.** Das Spiel enthält realistische Gewalt mit Schuss- und Stichwaffen, Drogenhandel,
+> Erpressung, Zuhälterei als Spielthema, Korruption und grobe Sprache. Selbstkennzeichnung; eine Einstufung durch
+> USK/IARC liegt noch nicht vor. Alle Personen, Gruppen und Handlungen sind frei erfunden.
+
+## Inhalt
+
+- [Das Spiel](#das-spiel)
+- [Bilder](#bilder)
+- [Spielen](#spielen)
+- [Steuerung](#steuerung)
+- [Entwicklung](#entwicklung)
+- [Architektur](#architektur)
+- [Qualität](#qualität)
+- [Veröffentlichung auf GitHub Pages](#veröffentlichung-auf-github-pages)
+- [Datenschutz und Fehlerberichte](#datenschutz-und-fehlerberichte)
+- [Lizenzen und Quellen](#lizenzen-und-quellen)
+
+## Das Spiel
+
+Du beginnst **allein** an einer Straßenecke deiner Wahl. Zwei Ebenen greifen ineinander:
+
+| Straße – du spielst selbst | Stadt – du führst |
+|---|---|
+| Frei laufen und fahren auf **echten Berliner Straßen** (OpenStreetMap) | **36 Kieze** in 12 Bezirken sichern, verteidigen, erobern |
+| **Jedes Fahrzeug knacken** – Autos, Taxis, Transporter, Busse, Streifenwagen | **Crew ohne Obergrenze**: anwerben, Söldner, Erpressung, Übernahme |
+| **Aufträge** von Kontakten und Leuten auf der Straße (gelbes **!**) | **Aufgaben** zuweisen: Dealen, Schutzgeld, Rotlicht, Überfälle, Wache … |
+| **Nah- und Schusswaffen**, Westen, Verbandszeug | **Kasse**: Löhne, Unterhalt, Beamte – wer nicht zahlt, trägt die Folgen |
+| **Polizei** mit Fahndungssternen, Verfolgung, ab Stufe 4 SEK | **Tarnfirmen** waschen Geld, **Beamte** öffnen Türen |
+| **U-Haft** mit Folgen: geschwächt und unter Beobachtung | **Rivalen** führen Kriege, schließen Bündnisse – auch mit dir |
+
+**Aufstieg in fünf Stufen:** Einzelgänger → Clique → Straßenbande → Syndikat → **Großfamilie**.
+Mit jeder Stufe wird auch die Gegenseite härter: vom Polizeiabschnitt bis zu LKA, BKA und Bundesanwaltschaft.
+
+**Deine Figur** stellst du zu Beginn selbst zusammen: Aussehen, sechs Eigenschaften (Nahkampf, Schießen, Fahren,
+Knacken, Charisma, Ausdauer) mit 8 freien Punkten, Startkiez und Vorleben – Taxifahrer, Kleindealer, Schläger,
+Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Eigenschaften wachsen durch Tun und Training-Aufträge.
+
+**Ziel:** 24 Kieze, die Senatsverwaltung auf der Gehaltsliste und Stufe 5. Danach geht es weiter.
+
+## Bilder
+
+| Stadtansicht: alle Bezirke | Nacht in Kreuzberg |
+|---|---|
+| <img src="docs/screenshots/stadt.jpg" alt="Stadtansicht mit allen zwölf Bezirken und Kontrollanteilen"> | <img src="docs/screenshots/nacht.jpg" alt="Nachtszene am Kottbusser Tor mit beleuchteten Fenstern"> |
+
+## Spielen
+
+**Im Browser:** nach der Veröffentlichung unter GitHub Pages (siehe unten). Voraussetzungen:
+
+- aktueller Chrome, Edge, Firefox oder Safari mit **WebGL 2** und eingeschalteter Hardwarebeschleunigung
+- Tastatur und Maus; empfohlen ab 1280 × 720
+- beim ersten Start ca. 3 MB Code und Stadtplan, danach Kartenkacheln nach Bedarf (insgesamt bis 90 MB, werden im Browser zwischengespeichert)
+
+**Spielstände** liegen im Browser: Autosave alle 90 Sekunden und zu jedem Spieltag, drei weitere Plätze,
+je eine Rückfallkopie, Export/Import als Datei. Ältere Spielstände werden automatisch übernommen.
+
+## Steuerung
+
+Alle Tasten sind unter **Menü → Einstellungen → Steuerung** frei belegbar.
+
+| Taste | Aktion |
+|---|---|
+| `W` `A` `S` `D` / Pfeile | laufen, fahren |
+| `Shift` | sprinten, Boost |
+| Linksklick / `Leertaste` | Angriff auf Mausziel / Autoziel |
+| `F` | Fahrzeug knacken, aussteigen |
+| `E` | ansprechen, beim Hehler verkaufen |
+| `R` | nachladen |
+| `1`–`9` | Waffe wählen |
+| `X` | Auftrag abbrechen |
+| `Q` / `E` | Kamera drehen |
+| `Tab` | Straße ↔ Stadt |
+| `Esc` / `P` | Menü und Pause |
+
+**Barrierefreiheit:** Textgröße bis 150 %, Farbpaletten für Protanopie, Deuteranopie und Tritanopie,
+„Weniger Bewegung“ (keine Blink-, Wackel- und Röhreneffekte), Einführung abschaltbar, vollständig per Tastatur bedienbare Menüs.
+
+## Entwicklung
+
+```bash
+npm install          # einmalig
+npm run dev          # Entwicklungsserver auf http://localhost:5173
+npm test             # automatische Tests (Vitest)
+npm run build        # fertiger Build in dist/
+npm run preview      # Build lokal ansehen auf http://localhost:4173
+npm run sim:balance  # Balance-Simulation (Computerspieler, dauert einige Minuten)
+```
+
+Nur im Entwicklungsserver verfügbar:
+
+| Adresse | Zweck |
+|---|---|
+| `/?debug` | `window.__engine`, `__world`, `__ui` in der Konsole |
+| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` | feste Szenen für Screenshots |
+
+**Karte neu erzeugen** (Python 3 mit `osmium`, `shapely`, `numpy`):
+
+```bash
+# Berlin-Auszug von Geofabrik nach data/ legen, dann:
+npm run build:map
+```
+
+## Architektur
+
+```
+index.html              Gerüst: HUD, Panels, Dialoge, Ladebildschirm
+src/main.js             Start: WebGL-Prüfung, Stadtplan laden, Spiel starten, Service Worker
+src/game.js             Verdrahtung von Welt, Spiellogik, Oberfläche, Ton und Spielschleife
+src/config.js           Release-Werte: Version, Impressum, Altersgrenze, Repository für Fehlerberichte
+src/data/               Kataloge: Stufen, Kieze, Rivalen, Aufträge, Waffen, Aufgaben, Beamte
+src/engine/
+  gameState.js          Spiellogik (Wirtschaft, Crew, Rivalen, Polizei, Justiz, Aufträge) – ohne DOM
+  saveStore.js          Speicherplätze, Rückfallkopien, Migration alter Spielstände
+  settings.js           Einstellungen, Grafikstufen, Tastenbelegung
+  berlinWorld.js        three.js-Szene, Kamera, Eingabe, Tag/Nacht, dynamische Auflösung
+  osmTiles.js           Kachel-Streaming (500 m × 500 m) mit Web Workern
+  berlinTraffic.js      Verkehr, Passanten, Bahnen, Polizei
+  missions.js           Aufträge auf der Straße, Kampf, Fahrzeugklau, Fahndung
+  streetLife.js         Leute mit Aufträgen, Hehler
+  models.js             prozedurale Fahrzeug- und Figurenmodelle (instanziert)
+  sound.js              synthetischer Ton: Effekte, Musik, Stadt, Motor, Sirene
+  errorReport.js        lokale Fehlerberichte ohne personenbezogene Daten
+src/ui/
+  uiController.js       Panels, HUD, Minimap, Charakter-Editor
+  shell.js              Titel, Altersabfrage, Pause, Spielstände, Einstellungen, Rechtliches, U-Haft
+  tutorial.js           Einführung, die sich selbst abhakt
+public/osm/             Stadtplan-Übersicht und 4.151 Kartenkacheln (ODbL)
+public/sw.js            Service Worker: Kacheln und Code im Browser-Cache
+tests/                  Vitest-Suite und Balance-Simulation
+tools/build_osm.py      Erzeugt die Kartendaten aus OpenStreetMap
+```
+
+**Grundsätze**
+
+- Spiellogik (`gameState.js`) kennt weder DOM noch three.js und ist vollständig in Node testbar.
+- Maßstab 1 Welteinheit = 1 Meter; dieselbe Projektion in `tools/build_osm.py` und `src/data/berlinMapGeo.js`.
+- Alle Modelle, Texturen und Klänge entstehen im Programm – keine fremden Assets.
+- Spielstände sind versioniert (`SAVE_VERSION`); jede Änderung am Format bekommt eine Migrationsstufe in `saveStore.js` und einen Test.
+
+## Qualität
+
+| Bereich | Umsetzung |
+|---|---|
+| Tests | Vitest: Spielstände und Migration, Haft-Folgen, Crew-Aufgaben, 30-Tage-Wirtschaft, Rivalen-Kriege/Bündnisse, Aufstieg ohne Festfahren, Katalog-Verweise, Fehlerbericht-Bereinigung, Tastenbelegung |
+| Leistung | Kartenübersicht zur Laufzeit statt im Bundle (1,97 MB → 316 kB), three.js als eigener Chunk, Kachel-Streaming in Web Workern, instanzierte Modelle, Grafikstufen nach Gerät, dynamische Auflösung zum Halten der Bildrate, Service-Worker-Cache |
+| Sicherheit | strenge Content-Security-Policy im Build, keine externen Skripte, Schriften oder Tracker, `no-referrer` |
+| Robustheit | Fehler pro Bild werden abgefangen; bei Wiederholung Absturzdialog mit gesichertem Spielstand; WebGL-Verlust wird erkannt; Rückfallkopie bei beschädigtem Spielstand |
+| Barrierefreiheit | Textgröße, Farbsehschwäche-Paletten, reduzierte Bewegung, sichtbarer Tastaturfokus, frei belegbare Tasten |
+
+## Veröffentlichung auf GitHub Pages
+
+Der Workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) führt bei jedem Push auf `main` Tests und
+Build aus, prüft die Größengrenzen von GitHub Pages und veröffentlicht `dist/`.
+
+1. Repository auf GitHub anlegen und pushen.
+2. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. Vor dem ersten öffentlichen Release in [`src/config.js`](src/config.js) das **Impressum** ausfüllen und `GITHUB_REPO` prüfen.
+
+Der Build verwendet relative Pfade (`base: './'`) und funktioniert deshalb unter `https://<name>.github.io/<repo>/`.
+
+## Datenschutz und Fehlerberichte
+
+- Keine Konten, keine Cookies, kein Tracking, keine Werbung, keine externen Ressourcen.
+- Spielstände, Einstellungen und Fehlerberichte bleiben im Browser (`localStorage`); im Menü vollständig löschbar.
+- **Fehlerberichte** werden lokal gesammelt (Version, Browser, Grafikkarte, Fehlerstelle, letzte Aktionen).
+  Namen aus dem Spielstand, E-Mail-Adressen und Benutzerpfade werden vorher entfernt.
+  Gesendet wird nur auf Wunsch: als vorausgefülltes GitHub-Issue, das man vor dem Absenden sieht.
+  Ein eigener Empfänger (`REPORT_ENDPOINT`) ist vorbereitet, standardmäßig aus.
+
+## Lizenzen und Quellen
+
+- **Kartendaten:** © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/).
+  Die aufbereiteten Kacheln in `public/osm/` sind eine abgeleitete Datenbank und stehen ebenfalls unter der ODbL;
+  das Erzeugungsskript liegt unter `tools/build_osm.py`.
+- **three.js** – MIT-Lizenz · **Vite**, **Vitest** – MIT-Lizenz (nur Entwicklung)
+- **Grafik, Ton, Musik:** im Programm erzeugt, keine fremden Assets.
+- **Quellcode:** Lizenz noch nicht festgelegt – bis dahin alle Rechte vorbehalten.
+
+Alle Figuren, Gruppen, Firmen und Amtsträger sind frei erfunden. Orte und Behördenbezeichnungen dienen als Kulisse
+und sind bewusst verfremdet. Das Spiel verherrlicht keine Kriminalität.
+Wenn dich Themen des Spiels belasten: Telefonseelsorge **0800 111 0 111** · Sucht & Drogen Hotline **01806 313031**.

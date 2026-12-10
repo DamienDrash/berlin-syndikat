@@ -1,0 +1,88 @@
+// Balance-Simulation: ein Computerspieler ohne Geldspritzen.
+// Läuft nur mit BALANCE=1 (npm run sim:balance), weil sie zufallsabhängig und langsam ist.
+import { describe, it } from 'vitest';
+import { FRONTS, OFFICIALS, TIERS } from '../src/data/gameCatalog.js';
+import { makeEngine, autoEvents } from './helpers.js';
+
+const SEC_PER_DAY = 1.6 * 24;
+const MISSIONS_PER_DAY = 0.4;     // ein Auftrag dauert real 1–3 Minuten
+const SUCCESS = 0.85;
+
+function playDay(engine) {
+  const s = engine.state;
+  // Aufträge
+  if (!engine.isJailed() && Math.random() < MISSIONS_PER_DAY) {
+    const offers = engine.openOffers().filter((o) => engine.canStartMission(o.uid).ok)
+      .sort((a, b) => engine.offerPay(b) - engine.offerPay(a));
+    const o = offers[0];
+    if (o) {
+      const st = engine.startMission(o.uid);
+      if (st && st.ok !== false && engine.activeJob) {
+        if (Math.random() < SUCCESS) engine.completeMission(o.uid, o.kiezId, []);
+        else engine.failMission(o.uid, Math.random() < 0.3 ? 'Festnahme' : 'gescheitert');
+      }
+    }
+  }
+  // Kieze sichern / angreifen
+  s.kieze.filter((k) => !k.owner && k.inf >= 100).forEach((k) => engine.claimKiez(k.id));
+  if (s.tier >= 2) {
+    const t = s.kieze.filter((k) => k.owner && k.owner !== 'player')
+      .map((k) => ({ k, pv: engine.attackPreview(k.id) })).sort((a, b) => b.pv.chance - a.pv.chance)[0];
+    if (t && t.pv.chance > 0.6 && t.pv.team.length >= engine.minAttackTeam()) engine.attackKiez(t.k.id);
+  }
+  // Leute: nur einstellen, wenn eine Woche Lohn gedeckt ist
+  const daily = engine.getDailySummary();
+  const burn = daily.crewWages + daily.officialWages + daily.upkeep + daily.overhead;
+  (s.recruits || []).slice().forEach((r) => {
+    const cost = engine.recruitCost(r);
+    if (s.dirtyCash - cost > burn * 7 + 500 && s.respect >= (r.minRespect || 0)) engine.hireRecruit(r.uid);
+  });
+  // Aufgaben verteilen
+  const ks = engine.ownedKieze();
+  const home = ks[0] ? ks[0].id : s.homeKiezId;
+  s.crew.filter((m) => m.uid !== 'boss' && m.status === 'frei').forEach((m, i) => {
+    const opts = i % 4 === 3 && ks.length ? ['wache'] : ['dealen', 'schutzgeld', 'autoklau', 'rotlicht', 'ueberfall'];
+    for (const t of opts) if (engine.assignTask(m.uid, t, ks.length ? ks[i % ks.length].id : home).ok) break;
+  });
+  // Firmen und Beamte
+  FRONTS.forEach((f) => {
+    if (s.fronts.length >= 8) return;
+    if (s.fronts.some((x) => (x.type || x.frontId || x.defId) === f.id)) return;
+    const c = engine.frontCost(f);
+    if (s.dirtyCash > c.dirty + burn * 5 && s.cleanCash >= c.clean && ks[0]) engine.buyFront(f.id, ks[0].id);
+  });
+  OFFICIALS.forEach((o) => {
+    if (s.officials[o.id]) return;
+    if (s.dirtyCash > engine.officialCost(o) + burn * 5) engine.approachOfficial(o.id);
+  });
+  engine.upgradeTier();
+  for (let h = 0; h < 24; h++) {
+    engine._advanceHour();
+    if (engine.activeEvent && engine.cb.onEvent) engine.cb.onEvent(engine.activeEvent);
+  }
+}
+
+describe.runIf(process.env.BALANCE)('Balance', () => {
+  it('Zeit bis zu jeder Stufe', () => {
+    const RUNS = Number(process.env.RUNS || 6);
+    const MAX_DAYS = Number(process.env.DAYS || 900);
+    const results = [];
+    for (let r = 0; r < RUNS; r++) {
+      const { engine } = makeEngine({ background: ['schlaeger', 'dealer', 'taxifahrer', 'ex_soldat'][r % 4] });
+      autoEvents(engine);
+      const reached = { 1: 1 };
+      let broke = 0;
+      for (let d = 0; d < MAX_DAYS && !engine.state.victory; d++) {
+        playDay(engine);
+        if (!reached[engine.state.tier]) reached[engine.state.tier] = engine.state.day;
+        if (engine.state.dirtyCash < 0) broke += 1;
+      }
+      const s = engine.state;
+      results.push({ bg: s.player.background, reached, tier: s.tier, day: s.day, kieze: engine.ownedKieze().length, crew: s.crew.length, fronts: s.fronts.length, officials: Object.keys(s.officials).length, cash: Math.round(s.dirtyCash + s.cleanCash), heat: Math.round(s.heat), broke, victory: s.victory, missions: s.stats.missions, arrests: s.stats.arrests });
+    }
+    const fmtH = (d) => (d ? `${d} (${(d * SEC_PER_DAY / 3600).toFixed(1)} h)` : '—');
+    console.log(results.map((x) => `${x.bg.padEnd(10)} ` + [2, 3, 4, 5].map((t) => `S${t}: ${fmtH(x.reached[t])}`).join(' | ')
+      + ` | Ende Tag ${x.day}: Stufe ${x.tier}, ${x.kieze} Kieze, ${x.crew} Leute, ${x.fronts} Firmen, ${x.officials} Beamte, ${x.cash.toLocaleString('de-DE')} €, Akte ${x.heat}, pleite ${x.broke}, Aufträge ${x.missions}, Festnahmen ${x.arrests}${x.victory ? ', SIEG' : ''}`).join('\n'));
+    void TIERS;
+  });
+});

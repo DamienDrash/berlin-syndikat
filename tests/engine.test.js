@@ -125,3 +125,33 @@ describe('Rivalen untereinander', () => {
     expect(durations.reduce((x, y) => x + y, 0) / durations.length).toBeGreaterThan(7);
   });
 });
+
+describe('Kein Festfahren im Aufstieg', () => {
+  it('Clique kann Reviere angreifen, auch wenn kein Kiez mehr frei ist', () => {
+    const { engine } = makeEngine();
+    autoEvents(engine);
+    const s = engine.state;
+    const rid = s.rivals[0].id;
+    s.kieze.forEach((k) => { if (!k.owner) { k.owner = rid; k.defense = 5; } });
+    s.tier = 2;
+    s.rivals[0].relation = -30;
+    engine._addMember('schlaeger', {}); engine._addMember('schlaeger', {});
+    const target = s.kieze.find((k) => k.owner === rid);
+    let won = false;
+    for (let i = 0; i < 20 && !won; i++) {
+      s.crew.forEach((m) => { if (m.uid !== 'boss') { m.status = 'frei'; m.task = null; } });
+      const r = engine.attackKiez(target.id);
+      expect(r.msg).not.toMatch(/Stufe 3|erst als/);
+      won = r.ok;
+    }
+    expect(won).toBe(true);
+  });
+
+  it('Rivalen besetzen nie den Heimatkiez', () => {
+    const { engine } = makeEngine();
+    autoEvents(engine);
+    advance(engine, 24 * 60);
+    const home = engine.kiez(engine.state.homeKiezId);
+    expect(home.owner === null || home.owner === 'player').toBe(true);
+  });
+});

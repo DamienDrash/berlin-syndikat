@@ -79,6 +79,8 @@ export class Tutorial {
 
   update(dt, active) {
     const st = this.state;
+    // Wer schon aufgestiegen ist, braucht keine Einführung mehr
+    if (!st.done && (this.engine.state.tier >= 3 || this.engine.state.day > 10)) st.done = true;
     const show = active && settings.values.hints && !st.done;
     this.el.classList.toggle('hidden', !show);
     if (!show) return;

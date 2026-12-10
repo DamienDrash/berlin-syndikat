@@ -1002,9 +1002,9 @@ export class UIController {
       const r = e.rival(k.owner);
       const pv = e.attackPreview(k.id);
       desc = `Revier von ${r?.name}. Schwäche die Verteidigung mit Gewalt-Jobs (Fremde Dealer vertreiben, Straßenschlacht) oder dem Auftrag „Rivalen-Lager überfallen“. Fällt sie auf 0, gehört der Kiez dir – oder du greifst direkt mit der Crew an.`;
-      body += `<div class="card-stats"><span class="pill heat">Verteidigung ${pv.def}</span><span class="pill">Deine freie Kampfkraft ${pv.power} (${pv.team.length} Leute)</span>${pv.team.length >= 3 ? `<span class="pill ${pv.chance > 0.55 ? 'clean' : 'heat'}">${Math.round(pv.chance * 100)} % Chance</span>` : ''}</div>`;
+      body += `<div class="card-stats"><span class="pill heat">Verteidigung ${pv.def}</span><span class="pill">Deine freie Kampfkraft ${pv.power} (${pv.team.length} Leute)</span>${pv.team.length >= e.minAttackTeam() ? `<span class="pill ${pv.chance > 0.55 ? 'clean' : 'heat'}">${Math.round(pv.chance * 100)} % Chance</span>` : ''}</div>`;
       const truce = r && r.relation >= 25 && !r.war;
-      actions = `<button class="px-btn danger" data-act="attack" ${s.tier >= 3 && pv.team.length >= 3 && !truce ? '' : 'disabled'}>${s.tier < 3 ? 'AB STRASSENBANDE' : (truce ? 'WAFFENSTILLSTAND' : 'ANGREIFEN')}</button>` + actions;
+      actions = `<button class="px-btn danger" data-act="attack" ${s.tier >= 2 && pv.team.length >= e.minAttackTeam() && !truce ? '' : 'disabled'}>${s.tier < 2 ? 'AB CLIQUE (STUFE 2)' : (truce ? 'WAFFENSTILLSTAND' : (pv.team.length < e.minAttackTeam() ? `${e.minAttackTeam()} FREIE LEUTE NÖTIG` : 'ANGREIFEN'))}</button>` + actions;
     } else {
       const inc = e.racketIncome(k);
       const slots = RACKET_SLOTS[kd.wealth];

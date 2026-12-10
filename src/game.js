@@ -311,6 +311,6 @@ export function startGame() {
     }
   }
 
-  shell.boot();
+  if (shotPreset) { shell.inGame = true; shell._syncPause(); } else shell.boot();
   requestAnimationFrame(animate);
 }

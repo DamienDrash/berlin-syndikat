@@ -1355,15 +1355,18 @@ export class GameEngine {
     return { team, power, def, chance };
   }
 
+  // Clique: zu zweit gegen schwache Reviere; ab Straßenbande in größeren Gruppen
+  minAttackTeam() { return this.state.tier >= 3 ? 3 : 2; }
+
   attackKiez(kiezId) {
     const s = this.state;
     const k = this.kiez(kiezId);
     if (!k || !k.owner || k.owner === 'player') return { ok: false, msg: 'Kein feindlicher Kiez.' };
-    if (s.tier < 3) return { ok: false, msg: 'Angriffe auf Reviere erst als Straßenbande (Stufe 3).' };
+    if (s.tier < 2) return { ok: false, msg: 'Allein greifst du kein Revier an – gründe erst eine Clique.' };
     const r = this.rival(k.owner);
     if (r && r.relation >= 25 && !r.war) return { ok: false, msg: `Du hast einen Waffenstillstand mit ${r.name}.` };
     const pv = this.attackPreview(kiezId);
-    if (pv.team.length < 3) return { ok: false, msg: 'Du brauchst mindestens 3 freie Leute.' };
+    if (pv.team.length < this.minAttackTeam()) return { ok: false, msg: `Du brauchst mindestens ${this.minAttackTeam()} freie Leute.` };
     const win = Math.random() < pv.chance;
     const kd = KIEZ_DEF.get(kiezId);
     const dist = s.districts.find((d) => d.id === kd.districtId);
@@ -1677,7 +1680,7 @@ export class GameEngine {
       // Ausbreitung in unorganisierte Kieze
       if (daily && Math.random() < 0.07) {
         const dists = new Set(owned.map((k) => KIEZ_DEF.get(k.id).districtId).concat([r.district]));
-        const free = s.kieze.filter((k) => !k.owner && k.inf < 50 && dists.has(KIEZ_DEF.get(k.id).districtId));
+        const free = s.kieze.filter((k) => !k.owner && k.inf < 50 && k.id !== s.homeKiezId && dists.has(KIEZ_DEF.get(k.id).districtId));
         if (free.length) {
           const k = pick(free);
           {
