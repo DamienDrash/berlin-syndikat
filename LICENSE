@@ -1,0 +1,41 @@
+MIT License
+
+Copyright (c) 2026 Damien Frigewski
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------------------
+Exceptions / Ausnahmen
+
+The MIT License above applies to the source code only. It does NOT cover:
+
+1. Name and brand assets: the name "Berlin Syndikat", the bear logo and all
+   files in public/brand/ and docs/brand/. All rights reserved. You may not use
+   them to publish the game or a derivative under this name or with this logo.
+   Forks must use their own name and logo.
+
+2. Map data: the files in public/osm/ are derived from OpenStreetMap data,
+   (c) OpenStreetMap contributors, and are licensed under the Open Database
+   License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/
+
+3. Third-party software (three.js and development tools) remains under its own
+   licenses.
+
+Die MIT-Lizenz gilt nur für den Quellcode. Name, Logo und Markengrafiken sind
+ausgenommen (alle Rechte vorbehalten); die Kartendaten stehen unter der ODbL.

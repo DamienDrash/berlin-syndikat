@@ -13,6 +13,7 @@ Crew, Reviere, Tarnfirmen, Beamte auf der Gehaltsliste. Läuft im Browser, ohne 
 ![Version](https://img.shields.io/badge/version-1.0.0-f4c430?style=flat-square)
 ![Tests](https://img.shields.io/badge/tests-vitest-6e9f18?style=flat-square)
 ![three.js](https://img.shields.io/badge/three.js-r170-000000?style=flat-square)
+![Lizenz MIT](https://img.shields.io/badge/Code-MIT-3c527a?style=flat-square)
 ![Kartendaten ODbL](https://img.shields.io/badge/Karte-%C2%A9%20OSM%20(ODbL)-7ebc6f?style=flat-square)
 
 <img src="docs/screenshots/strasse.jpg" alt="Straßenmodus: Spielfigur in Neukölln, rechts Auftragsliste und Kasse" width="100%">
@@ -201,8 +202,11 @@ Der Build verwendet relative Pfade (`base: './'`) und funktioniert deshalb unter
 - **three.js** – MIT-Lizenz · **Vite**, **Vitest** – MIT-Lizenz (nur Entwicklung)
 - **Grafik, Ton, Musik im Spiel:** im Programm erzeugt, keine fremden Assets.
 - **Logo, App-Icon, Teaser, Banner** (`public/brand/`, `docs/brand/`): KI-gestützt erstellt (ChatGPT) für dieses Projekt, eigenes Bärenmotiv ohne Bezug zum Berliner Landeswappen.
-- **Quellcode:** Lizenz noch nicht festgelegt – bis dahin alle Rechte vorbehalten.
+- **Quellcode:** [MIT-Lizenz](LICENSE) © 2026 Damien Frigewski.
+- **Ausgenommen von MIT:** Name „Berlin Syndikat“, Bärenlogo und Markengrafiken – alle Rechte vorbehalten. Forks bitte mit eigenem Namen und Logo.
 
 Alle Figuren, Gruppen, Firmen und Amtsträger sind frei erfunden. Orte und Behördenbezeichnungen dienen als Kulisse
 und sind bewusst verfremdet. Das Spiel verherrlicht keine Kriminalität.
 Wenn dich Themen des Spiels belasten: Telefonseelsorge **0800 111 0 111** · Sucht & Drogen Hotline **01806 313031**.
+
+**Kontakt:** über die [Issues-Seite](https://github.com/DamienDrash/berlin-syndikat/issues). Impressum und Datenschutzerklärung stehen im Spiel unter Menü → Rechtliches.

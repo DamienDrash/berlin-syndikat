@@ -1,7 +1,7 @@
 # PO-STATUS · Berlin Syndikat
 
 **Phase:** 3 (Release-Vorbereitung)
-**Fortschritt:** 85 % (belegt, siehe ROADMAP.md)
+**Fortschritt:** 88 % (belegt, siehe ROADMAP.md)
 **Roadmap-Status:** Entwurf (2026-12-10) — Übernahme durch Damien steht aus
 **Version:** 1.0.0 (Build siehe `git rev-parse --short HEAD`)
 **Vertrieb:** in Entwicklung
@@ -11,16 +11,19 @@
 
 ## Freigaben und Entscheidungen von Damien
 
+- 2026-12-10: Keine externe rechtliche Prüfung vor Release.
+- 2026-12-10: Impressum mit Name und Kontakt über GitHub-Issues, ohne Anschrift und E-Mail.
+- 2026-12-10: Quellcode unter MIT-Lizenz.
 - 2026-12-10: GTA/SimCity entfernen, ODbL nennen, Altersfreigabe 18 kennzeichnen, Bezeichnungen nah am Original aber verfremdet, Pflichtangaben, Fenstertest, U-Haft mit Schwächung und Beobachtung, Tutorial, Menüs, Migration, Git mit historischen Commits, Tests, Leistung, GitHub Pages, Fehlerberichte, Feinschliff.
 
 ## Offene Fragen
 
-1. **Impressum-Angaben?** `src/config.js` enthält Platzhalter; ohne echte Angaben darf das Spiel in Deutschland nicht öffentlich angeboten werden. *Default:* Damien trägt Name, ladungsfähige Anschrift und E-Mail ein.
+1. **Impressum um Anschrift und E-Mail ergänzen?** Steht nur Name plus GitHub-Issues, ist das Impressum nach § 5 DDG unvollständig, falls die Pflicht greift (für ein kostenloses Hobbyprojekt umstritten); Folge wäre ein Abmahnrisiko. *Default:* so lassen; bei Einnahmen (Spenden, Werbung) oder Abmahnung c/o-Anschrift und Projekt-E-Mail nachtragen.
 2. **GitHub-Repository öffentlich anlegen und pushen (GO-1)?** Name in `src/config.js`: `DamienDrash/berlin-syndikat`. *Default:* Repository anlegen, Pages auf „GitHub Actions“ stellen, pushen.
-3. **Medienrechtliche Prüfung vor Release?** Altersfreigabe (Selbstkennzeichnung statt USK/IARC), Darstellung von Clans und Behörden. *Default:* kurze Prüfung durch Fachanwältin/Fachanwalt vor öffentlichem Link.
+3. ~~**Medienrechtliche Prüfung vor Release?**~~ **Erledigt** — Damien: keine externe Prüfung (2026-12-10).
 4. ~~**Grafiken: Stil an das Spiel angleichen?**~~ **Erledigt** — zweite Fassung im Spielstil mit eigenem Bären eingebunden (2026-12-10).
 6. **Spieldauer bis zum Sieg verlängern?** Laut Simulation ca. 100–230 Spieltage, das sind 1–2,5 h bei 1×-Tempo plus echte Auftragszeit; danach geht das Spiel weiter. *Default:* so lassen, nach ersten Rückmeldungen nachjustieren.
-5. **Lizenz des Quellcodes?** Ohne Lizenz sind alle Rechte vorbehalten, auch bei öffentlichem Repository. *Default:* vorerst keine Lizenz.
+5. ~~**Lizenz des Quellcodes?**~~ **Erledigt** — MIT für Code, Name/Logo vorbehalten, Karte ODbL (2026-12-10).
 
 ## ESKALIERT-Flags
 

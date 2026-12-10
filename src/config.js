@@ -14,11 +14,10 @@ export const REPORT_ENDPOINT = null;
 // Altersempfehlung (Selbstkennzeichnung, keine USK-Prüfung)
 export const AGE_MIN = 18;
 
-// Impressum – Pflichtangaben nach § 5 DDG. TODO: vor Veröffentlichung ausfüllen.
+// Anbieterangaben. Privates, nicht-kommerzielles Projekt; Kontakt nur über GitHub (Entscheidung Damien, 2026-12-10).
+// Hinweis: Eine ladungsfähige Anschrift und E-Mail fehlen bewusst – siehe PO-STATUS.md, Offene Frage 1.
 export const IMPRESSUM = {
-  name: '[Vor- und Nachname]',
-  street: '[Straße und Hausnummer]',
-  city: '[PLZ Ort]',
-  email: '[E-Mail-Adresse]',
-  responsible: '[Verantwortlich nach § 18 Abs. 2 MStV: Name, Anschrift]'
+  name: 'Damien Frigewski',
+  github: GITHUB_REPO ? `https://github.com/${GITHUB_REPO.split('/')[0]}` : '',
+  contact: GITHUB_REPO ? `https://github.com/${GITHUB_REPO}/issues` : ''
 };

@@ -170,6 +170,7 @@ export class Shell {
           <button class="px-btn primary lg" data-shell="age-ok">ICH BIN ${AGE_MIN} ODER ÄLTER</button>
           <button class="px-btn lg" data-shell="age-no">VERLASSEN</button>
         </div>
+        <div class="shell-actions"><button class="px-btn" data-shell="legal">IMPRESSUM · DATENSCHUTZ</button></div>
       </div>`;
   }
 
@@ -317,13 +318,14 @@ export class Shell {
       .map(([id, l]) => `<button class="px-btn sm ${tab === id ? 'active' : ''}" data-shell="ltab" data-tab="${id}">${l}</button>`).join('');
     const I = IMPRESSUM;
     const body = {
-      impressum: `<h4>Angaben gemäß § 5 DDG</h4>
-        <p>${esc(I.name)}<br>${esc(I.street)}<br>${esc(I.city)}</p>
-        <p>E-Mail: ${esc(I.email)}</p>
-        <h4>Verantwortlich für den Inhalt</h4><p>${esc(I.responsible)}</p>
-        <p class="dim">Nicht-kommerzielles Hobbyprojekt. Version ${esc(APP_VERSION)} (${esc(BUILD_ID)}).</p>`,
+      impressum: `<h4>Anbieter</h4>
+        <p>${esc(I.name)}</p>
+        <h4>Kontakt</h4>
+        <p>Über die Issues-Seite des Projekts:<br><a href="${esc(I.contact)}" target="_blank" rel="noopener noreferrer">${esc(I.contact)}</a></p>
+        <p>GitHub-Profil: <a href="${esc(I.github)}" target="_blank" rel="noopener noreferrer">${esc(I.github)}</a></p>
+        <p class="dim">Privates, nicht-kommerzielles Hobbyprojekt ohne Einnahmen, Werbung oder Datenerhebung. Version ${esc(APP_VERSION)} (${esc(BUILD_ID)}).</p>`,
       datenschutz: `<h4>Datenschutzerklärung</h4>
-        <p><strong>Verantwortlich:</strong> siehe Impressum.</p>
+        <p><strong>Verantwortlich:</strong> ${esc(I.name)}, erreichbar über ${esc(I.contact)} (siehe Impressum).</p>
         <p><strong>Hosting:</strong> Das Spiel wird als statische Website über GitHub Pages (GitHub Inc., USA) ausgeliefert.
         Beim Abruf verarbeitet GitHub technisch notwendige Daten (u. a. IP-Adresse, Zeitpunkt, Browser) in Server-Logs.
         Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (Bereitstellung der Website). Details: GitHub Privacy Statement.</p>
@@ -342,7 +344,11 @@ export class Shell {
         <p><strong>three.js</strong> – MIT-Lizenz, © 2010–2024 three.js authors<br>
         <strong>Vite</strong> (Build-Werkzeug) – MIT-Lizenz, © 2019–present VoidZero Inc. and Vite contributors</p>
         <h4>Grafik, Ton, Musik</h4>
-        <p>Alle Modelle, Texturen, Klänge und die Musik werden im Programm erzeugt. Es werden keine fremden Grafiken, Aufnahmen, Marken oder Schriften verwendet.</p>`,
+        <p>Alle Modelle, Texturen, Klänge und die Musik werden im Programm erzeugt. Es werden keine fremden Grafiken, Aufnahmen, Marken oder Schriften verwendet.
+        Logo und App-Icon wurden KI-gestützt für dieses Projekt erstellt.</p>
+        <h4>Dieses Spiel</h4>
+        <p>Quellcode: <strong>MIT-Lizenz</strong>, © 2026 ${esc(I.name)}. Ausgenommen sind Name, Logo und Markengrafiken (alle Rechte vorbehalten)
+        sowie die Kartendaten (ODbL). Vollständiger Text: Datei <span class="mono">LICENSE</span> im Quellcode.</p>`,
       hinweise: `<h4>Altersempfehlung: ab ${AGE_MIN}</h4>
         <p>Inhalte: Gewalt mit Schuss- und Stichwaffen, Drogenhandel, Erpressung, Zuhälterei als Spielthema, Korruption, Schimpfwörter.
         Selbstkennzeichnung; eine Einstufung durch USK/IARC liegt noch nicht vor.</p>

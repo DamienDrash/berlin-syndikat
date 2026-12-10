@@ -1,6 +1,6 @@
 # ROADMAP · Berlin Syndikat
 
-**Stand:** 2026-12-10 · **Fortschritt: 85 %** (gewichtet, belegt)
+**Stand:** 2026-12-10 · **Fortschritt: 88 %** (gewichtet, belegt)
 
 Browserspiel ab 18: selbst auf der echten Karte Berlins spielen und gleichzeitig ein Syndikat vom Einzelgänger zur Großfamilie führen. „Fertig“ heißt: öffentlich auf GitHub Pages spielbar, rechtlich sauber gekennzeichnet, ausbalanciert und getestet.
 
@@ -25,13 +25,13 @@ Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 - [x] **M2.3 Fenstertest Start bis Sieg** — Beleg: Chrome, 2026-12-10, ohne Konsolenfehler, Siegbildschirm erreicht
 - [~] **M2.4 Browser-Matrix** — in Arbeit: nur Chrome geprüft; Firefox, Safari, Edge offen
 
-## M3 · Sicherheit und Datenschutz · Gewicht 15 · erfüllt: 12
+## M3 · Sicherheit und Datenschutz · Gewicht 15 · erfüllt: 15
 
 - [x] **M3.1 Strenge CSP im Build** — Beleg: `vite.config.js`, Build in Chrome ohne CSP-Verstöße
 - [x] **M3.2 Fehlerberichte ohne Personendaten, Senden nur auf Wunsch** — Beleg: 4 Tests in `tests/errorReport.test.js` grün
 - [x] **M3.3 Datenschutzerklärung im Spiel** — Beleg: Menü → Rechtliches → Datenschutz (`src/ui/shell.js`)
-- [ ] 👤 **M3.4 Impressum ausfüllen** — Entscheidung Damien: Name, Anschrift, E-Mail (Offene Frage 1)
-- [ ] 👤 **M3.5 Rechtliche Prüfung** — Medienrecht: Altersfreigabe, Darstellung, Marken (Offene Frage 3)
+- [~] **M3.4 Impressum** — bewusst akzeptiert: Name und Kontakt über GitHub-Issues, ohne Anschrift und E-Mail (Entscheidung Damien 2026-12-10, Risiko siehe Offene Frage 1)
+- [~] **M3.5 Rechtliche Prüfung** — bewusst akzeptiert: Damien verzichtet auf externe Prüfung (2026-12-10); Selbstkennzeichnung 18+, verfremdete Bezeichnungen
 
 ## M4 · Tests und CI · Gewicht 10 · erfüllt: 9
 
@@ -57,6 +57,8 @@ Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 - [ ] **M6.5 Bedienung per Gamepad und Touch** — nicht unterstützt
 
 ## M7 · Dokumentation · Gewicht 5 · erfüllt: 5
+
+- [x] **M7.3 Lizenz** — Beleg: `LICENSE` (MIT für Code; Marke und Grafiken vorbehalten; Karte ODbL), 2026-12-10
 
 - [x] **M7.1 README** — Beleg: `README.md` mit Screenshots, Steuerung, Architektur, Lizenzen
 - [x] **M7.2 Projektstand** — Beleg: `ROADMAP.md`, `PO-STATUS.md`
