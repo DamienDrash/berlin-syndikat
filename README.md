@@ -13,6 +13,7 @@ Crew, Reviere, Tarnfirmen, Beamte auf der Gehaltsliste. Läuft im Browser, ohne 
 mit Tastatur und Maus, Gamepad oder Touch, auf Deutsch und Englisch.
 
 [![Jetzt spielen](https://img.shields.io/badge/%E2%96%B6%20jetzt%20spielen-GitHub%20Pages-2ea44f?style=flat-square)](https://damiendrash.github.io/berlin-syndikat/)
+[![Spielstarts](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fberlin-syndikat.goatcounter.com%2Fcounter%2Fspielstart.json&query=%24.count&style=flat-square&color=f5a623&label=Spielstarts)](https://berlin-syndikat.goatcounter.com/counter/spielstart.json)
 [![auf itch.io](https://img.shields.io/badge/itch.io-berlin--syndikat-fa5c5c?style=flat-square&logo=itchdotio&logoColor=white)](https://damiendrash.itch.io/berlin-syndikat)
 [![Mitmachen erwünscht](https://img.shields.io/badge/mitmachen-erw%C3%BCnscht-a855f7?style=flat-square)](CONTRIBUTING.md)
 ![Empfohlen ab 18](https://img.shields.io/badge/empfohlen%20ab-18-d62828?style=flat-square)

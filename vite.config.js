@@ -13,7 +13,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "worker-src 'self' blob:",
-  "connect-src 'self'",
+  "connect-src 'self' https://berlin-syndikat.goatcounter.com",
   "font-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

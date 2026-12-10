@@ -11,6 +11,10 @@ export const GITHUB_REPO = 'DamienDrash/berlin-syndikat';
 // Optionaler Empfänger für Fehlerberichte (eigener Server). null = es wird nie etwas gesendet.
 export const REPORT_ENDPOINT = null;
 
+// Anonyme Zählung von Spielstarts (GoatCounter, ohne Cookies). null = es wird nie gezählt.
+// Öffentlicher Zählerstand für das README-Abzeichen: https://berlin-syndikat.goatcounter.com/counter/spielstart.json
+export const COUNTER_ENDPOINT = 'https://berlin-syndikat.goatcounter.com/count';
+
 // Altersempfehlung (Selbstkennzeichnung, keine USK-Prüfung)
 export const AGE_MIN = 18;
 

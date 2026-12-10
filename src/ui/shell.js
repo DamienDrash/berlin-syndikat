@@ -3,7 +3,8 @@
 import { settings, ACTIONS, QUALITY, keyLabel, DEFAULT_KEYS } from '../engine/settings.js';
 import { SLOTS } from '../engine/saveStore.js';
 import { sfx } from '../engine/sound.js';
-import { APP_VERSION, BUILD_ID, AGE_MIN, IMPRESSUM, GITHUB_REPO, REPORT_ENDPOINT } from '../config.js';
+import { APP_VERSION, BUILD_ID, AGE_MIN, IMPRESSUM, GITHUB_REPO, REPORT_ENDPOINT, COUNTER_ENDPOINT } from '../config.js';
+import { countPlay } from '../engine/playCounter.js';
 import { TIERS } from '../data/gameCatalog.js';
 import { t, LANG, LOCALE, eur, setLang } from '../i18n/index.js';
 
@@ -300,10 +301,11 @@ export class Shell {
         ${check('hints', 'Einführung und Tipps anzeigen')}`;
     } else {
       body = `<div class="legal-text">
-        <p><strong>${t('Was gespeichert wird:')}</strong> ${t('Spielstände, Einstellungen und Fehlerberichte liegen ausschließlich im Speicher dieses Browsers (localStorage). Es gibt keine Konten, keine Werbung, kein Tracking und keine Cookies.')}</p>
+        <p><strong>${t('Was gespeichert wird:')}</strong> ${t('Spielstände, Einstellungen und Fehlerberichte liegen ausschließlich im Speicher dieses Browsers (localStorage). Es gibt keine Konten, keine Werbung und keine Cookies.')}</p>
         <p><strong>${t('Fehlerberichte:')}</strong> ${t('Fehler werden lokal mit technischen Angaben (Version, Browser, Grafikkarte, Fehlerstelle) gesammelt. Namen aus deinem Spielstand werden vorher entfernt. Gesendet wird nur, wenn du es selbst tust')}
         ${GITHUB_REPO ? t('(als GitHub-Issue, das du vor dem Absenden siehst)') : ''}${REPORT_ENDPOINT ? ` ${t('oder der automatischen Übermittlung zustimmst')}` : ''}.</p>
         </div>
+        ${COUNTER_ENDPOINT ? `<div class="legal-text"><p><strong>${t('Spielstarts zählen:')}</strong> ${t('Beim Start eines Spiels wird ein anonymer Zähler bei GoatCounter erhöht (ohne Cookies, ohne Spielstand, ohne Namen). Damit sehen wir, wie oft das Spiel gespielt wird. Bei „Do Not Track“ wird nie gezählt.')}</p></div>${check('countPlays', 'Spielstarts anonym mitzählen')}` : ''}
         ${REPORT_ENDPOINT ? check('sendReports', 'Fehlerberichte automatisch senden') : ''}
         <div class="shell-actions">
           <button class="px-btn sm" data-shell="errors">${t('FEHLERBERICHTE ANSEHEN')}</button>
@@ -332,11 +334,12 @@ export class Shell {
         <h4>${t('Kontakt')}</h4>
         <p>${t('Über die Issues-Seite des Projekts:')}<br><a href="${esc(I.contact)}" target="_blank" rel="noopener noreferrer">${esc(I.contact)}</a></p>
         <p>${t('GitHub-Profil:')} <a href="${esc(I.github)}" target="_blank" rel="noopener noreferrer">${esc(I.github)}</a></p>
-        <p class="dim">${t('Privates, nicht-kommerzielles Hobbyprojekt ohne Einnahmen, Werbung oder Datenerhebung. Version {v} ({build}).', { v: esc(APP_VERSION), build: esc(BUILD_ID) })}</p>`,
+        <p class="dim">${t('Privates, nicht-kommerzielles Hobbyprojekt ohne Einnahmen oder Werbung. Version {v} ({build}).', { v: esc(APP_VERSION), build: esc(BUILD_ID) })}</p>`,
       datenschutz: `<h4>${t('Datenschutzerklärung')}</h4>
         <p><strong>${t('Verantwortlich:')}</strong> ${t('{name}, erreichbar über {contact} (siehe Impressum).', { name: esc(I.name), contact: esc(I.contact) })}</p>
         <p><strong>${t('Hosting:')}</strong> ${t('Das Spiel wird als statische Website über GitHub Pages (GitHub Inc., USA) ausgeliefert. Beim Abruf verarbeitet GitHub technisch notwendige Daten (u. a. IP-Adresse, Zeitpunkt, Browser) in Server-Logs. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (Bereitstellung der Website). Details: GitHub Privacy Statement.')}</p>
-        <p><strong>${t('Im Spiel:')}</strong> ${t('Spielstände, Einstellungen und Fehlerberichte werden nur lokal in deinem Browser gespeichert (localStorage) und nicht übertragen. Keine Cookies, kein Tracking, keine Werbung, keine Konten, keine externen Schriften oder Skripte.')}</p>
+        <p><strong>${t('Im Spiel:')}</strong> ${t('Spielstände, Einstellungen und Fehlerberichte werden nur lokal in deinem Browser gespeichert (localStorage) und nicht übertragen. Keine Cookies, keine Werbung, keine Konten, keine externen Schriften oder Skripte.')}</p>
+        ${COUNTER_ENDPOINT ? `<p><strong>${t('Zählung von Spielstarts:')}</strong> ${t('Beim Start eines Spiels (Neues Spiel, Weiterspielen, Laden) sendet das Spiel einmal pro Seitenaufruf eine Zählanfrage an GoatCounter (Martin Tournoij, Niederlande; goatcounter.com). Übertragen werden: der Ereignisname „Spielstart“, die Bildschirmgröße, die Domain der Seite, von der du kamst (z. B. itch.io), sowie technisch bedingt deine IP-Adresse und Browserkennung. GoatCounter setzt keine Cookies, speichert die IP-Adresse nicht und bildet daraus nur kurzzeitig (höchstens 8 Stunden) einen anonymen Wert, um Doppelzählungen zu vermeiden; daraus entstehen nur Gesamtzahlen (Spielstarts, Länder, Browser). Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse, die Reichweite des Projekts zu kennen). Bei aktiviertem „Do Not Track“ oder „Global Privacy Control“ wird nie gezählt; abschalten kannst du die Zählung jederzeit unter Einstellungen → Datenschutz.')}</p>` : ''}
         <p><strong>${t('Fehlerberichte:')}</strong> ${t('Werden nur übermittelt, wenn du sie selbst als GitHub-Issue einreichst. Dabei gelten die Bedingungen von GitHub; du siehst den vollständigen Inhalt vor dem Absenden.')}</p>
         <p><strong>${t('Deine Rechte:')}</strong> ${t('Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Beschwerde bei einer Aufsichtsbehörde. Lokale Daten löschst du jederzeit unter Einstellungen → Datenschutz.')}</p>`,
       lizenzen: `<h4>${t('Kartendaten')}</h4>
@@ -407,6 +410,7 @@ export class Shell {
       case 'age-no': window.location.href = 'about:blank'; break;
       case 'continue': this._loadSlot(store.latestSlot()); break;
       case 'new':
+        countPlay();
         this.view = null; this.stack = [];
         this.elBackdrop.classList.add('hidden');
         this.ui.openCreator();
@@ -482,6 +486,7 @@ export class Shell {
   _loadSlot(slot) {
     if (!slot) return;
     if (this.engine.load(slot)) {
+      countPlay();
       this.inGame = true;
       this.view = null; this.stack = [];
       this.elBackdrop.classList.add('hidden');

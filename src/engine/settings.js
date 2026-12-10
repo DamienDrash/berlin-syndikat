@@ -72,7 +72,8 @@ export const DEFAULTS = {
   showFps: false,
   camShake: true,
   hints: true,
-  autosave: true
+  autosave: true,
+  countPlays: true        // anonyme Zählung von Spielstarts (Datenschutz-Tab)
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
