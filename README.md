@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/brand/banner.jpg" alt="BERLIN SYNDIKAT – Bärenkopf und Schriftzug vor nächtlicher Berliner Skyline mit Fernsehturm" width="100%">
+
 # BERLIN SYNDIKAT
 
 **Vom Einzelgänger zur Großfamilie – ein Unterwelt-Spiel auf der echten Karte Berlins.**
@@ -148,6 +150,8 @@ src/ui/
   tutorial.js           Einführung, die sich selbst abhakt
 public/osm/             Stadtplan-Übersicht und 4.151 Kartenkacheln (ODbL)
 public/sw.js            Service Worker: Kacheln und Code im Browser-Cache
+public/brand/           Logo, Favicon, App-Icons, Vorschaubild (Open Graph)
+public/manifest.webmanifest  Installierbar als Web-App (Vollbild, Querformat)
 tests/                  Vitest-Suite und Balance-Simulation
 tools/build_osm.py      Erzeugt die Kartendaten aus OpenStreetMap
 ```
@@ -195,7 +199,8 @@ Der Build verwendet relative Pfade (`base: './'`) und funktioniert deshalb unter
   Die aufbereiteten Kacheln in `public/osm/` sind eine abgeleitete Datenbank und stehen ebenfalls unter der ODbL;
   das Erzeugungsskript liegt unter `tools/build_osm.py`.
 - **three.js** – MIT-Lizenz · **Vite**, **Vitest** – MIT-Lizenz (nur Entwicklung)
-- **Grafik, Ton, Musik:** im Programm erzeugt, keine fremden Assets.
+- **Grafik, Ton, Musik im Spiel:** im Programm erzeugt, keine fremden Assets.
+- **Logo, App-Icon, Teaser, Banner** (`public/brand/`, `docs/brand/`): KI-gestützt erstellt (ChatGPT) für dieses Projekt, eigenes Bärenmotiv ohne Bezug zum Berliner Landeswappen.
 - **Quellcode:** Lizenz noch nicht festgelegt – bis dahin alle Rechte vorbehalten.
 
 Alle Figuren, Gruppen, Firmen und Amtsträger sind frei erfunden. Orte und Behördenbezeichnungen dienen als Kulisse

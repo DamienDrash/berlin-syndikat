@@ -180,7 +180,7 @@ export class Shell {
     const err = store.lastError ? `<p class="shell-warn">${esc(store.lastError)}</p>` : '';
     return `${this._head('BERLIN SYNDIKAT', `<span class="age-badge">${AGE_MIN}+</span>`)}
       <div class="modal-body shell-body title-body">
-        <div class="title-logo">BERLIN<br><span>SYNDIKAT</span></div>
+        <img class="title-logo-img" src="./brand/logo.png" width="900" height="339" alt="BERLIN SYNDIKAT">
         <div class="title-sub">Vom Einzelgänger zur Großfamilie</div>
         ${err}
         <div class="title-menu">

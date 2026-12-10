@@ -1,7 +1,7 @@
 # PO-STATUS · Berlin Syndikat
 
 **Phase:** 3 (Release-Vorbereitung)
-**Fortschritt:** 83 % (belegt, siehe ROADMAP.md)
+**Fortschritt:** 85 % (belegt, siehe ROADMAP.md)
 **Roadmap-Status:** Entwurf (2026-12-10) — Übernahme durch Damien steht aus
 **Version:** 1.0.0 (Build siehe `git rev-parse --short HEAD`)
 **Vertrieb:** in Entwicklung
@@ -18,7 +18,7 @@
 1. **Impressum-Angaben?** `src/config.js` enthält Platzhalter; ohne echte Angaben darf das Spiel in Deutschland nicht öffentlich angeboten werden. *Default:* Damien trägt Name, ladungsfähige Anschrift und E-Mail ein.
 2. **GitHub-Repository öffentlich anlegen und pushen (GO-1)?** Name in `src/config.js`: `DamienDrash/berlin-syndikat`. *Default:* Repository anlegen, Pages auf „GitHub Actions“ stellen, pushen.
 3. **Medienrechtliche Prüfung vor Release?** Altersfreigabe (Selbstkennzeichnung statt USK/IARC), Darstellung von Clans und Behörden. *Default:* kurze Prüfung durch Fachanwältin/Fachanwalt vor öffentlichem Link.
-4. **Grafiken: Stil an das Spiel angleichen?** Die ChatGPT-Entwürfe sind fotorealistisch und nutzen den Berliner Wappenbären. *Default:* Neuauflage im Pixel-/Low-Poly-Stil des Spiels mit eigenem Bären (Prompt siehe Gespräch vom 2026-12-10).
+4. ~~**Grafiken: Stil an das Spiel angleichen?**~~ **Erledigt** — zweite Fassung im Spielstil mit eigenem Bären eingebunden (2026-12-10).
 6. **Spieldauer bis zum Sieg verlängern?** Laut Simulation ca. 100–230 Spieltage, das sind 1–2,5 h bei 1×-Tempo plus echte Auftragszeit; danach geht das Spiel weiter. *Default:* so lassen, nach ersten Rückmeldungen nachjustieren.
 5. **Lizenz des Quellcodes?** Ohne Lizenz sind alle Rechte vorbehalten, auch bei öffentlichem Repository. *Default:* vorerst keine Lizenz.
 
@@ -35,6 +35,7 @@
 ### 2026-12-10
 - Git eingerichtet, Historie aus Sicherungen und Zeitstempeln in 5 Commits nachgebildet.
 - Release-Paket umgesetzt: Hülle (Altersabfrage, Titel, Pause, Spielstände, Einstellungen, Rechtliches), Fehlerberichte, Ton, Leistung, Service Worker, Pages-Workflow, 26 Tests, README.
+- Markengrafiken (zweite Fassung) eingebunden: Logo, Favicon, App-Icons, Manifest, Vorschaubild, README-Banner.
 - Balance-Simulation: Aufstieg blieb ohne Geldspritzen auf Stufe 2 hängen; behoben (freie Kieze bleiben, Kontakt-Aufträge in Nachbarkiezen).
 - Fenstertest bis zum Sieg; Fix: Aufstieg konnte festfahren, wenn Rivalen alle freien Kieze besetzten.
 

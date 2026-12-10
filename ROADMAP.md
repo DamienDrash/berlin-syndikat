@@ -1,6 +1,6 @@
 # ROADMAP · Berlin Syndikat
 
-**Stand:** 2026-12-10 · **Fortschritt: 83 %** (gewichtet, belegt)
+**Stand:** 2026-12-10 · **Fortschritt: 85 %** (gewichtet, belegt)
 
 Browserspiel ab 18: selbst auf der echten Karte Berlins spielen und gleichzeitig ein Syndikat vom Einzelgänger zur Großfamilie führen. „Fertig“ heißt: öffentlich auf GitHub Pages spielbar, rechtlich sauber gekennzeichnet, ausbalanciert und getestet.
 
@@ -39,14 +39,14 @@ Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 - [x] **M4.2 CI-Workflow** — Beleg: `.github/workflows/pages.yml` (Tests, Build, Größenprüfung, Deploy)
 - [ ] **M4.3 CI auf GitHub einmal grün** — wartet auf Push (GO-1)
 
-## M5 · Release und Vertrieb · Gewicht 15 · erfüllt: 9
+## M5 · Release und Vertrieb · Gewicht 15 · erfüllt: 11
 
 - [x] **M5.1 Marken entfernt (GTA, SimCity)** — Beleg: Commit `0628d57`
 - [x] **M5.2 ODbL-Hinweis sichtbar** — Beleg: Ladebildschirm, Titel, Fußleiste, Menü → Lizenzen
 - [x] **M5.3 Altersfreigabe gekennzeichnet** — Beleg: Altersabfrage 18+ beim ersten Start, Meta `rating=adult`
 - [x] **M5.4 Leistung** — Beleg: Bundle 1,97 MB → 316 kB, Service Worker cacht Kacheln (Messung 2026-12-10)
 - [ ] 👤 **M5.5 GitHub-Repository und Pages aktivieren** — Freigabe Damien (GO-1)
-- [ ] 👤 **M5.6 Logo, App-Icon, Favicon, Teaser** — Grafiken in Arbeit, Überarbeitung nötig (Offene Frage 4)
+- [x] **M5.6 Logo, App-Icon, Favicon, Teaser** — Beleg: `public/brand/`, Manifest, Open-Graph-Bild, Titel und Ladebildschirm im Browser geprüft (2026-12-10)
 
 ## M6 · Barrierefreiheit und Gestaltung · Gewicht 10 · erfüllt: 7
 

@@ -1090,3 +1090,7 @@ body.cb-tritan { --dirty: #d55e00; --clean: #009e73; --cyan: #cc79a7; }
 #hurt-flash { position: absolute; inset: 0; pointer-events: none; z-index: 5; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(200, 20, 30, 0.55) 100%); }
 #hurt-flash.on { animation: hurtFlash 0.45s ease-out; }
 @keyframes hurtFlash { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Markenlogo (Ladebildschirm und Titel) */
+.boot-logo-img { width: min(460px, 78vw); height: auto; image-rendering: auto; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.6)); }
+.title-logo-img { display: block; width: min(340px, 80%); height: auto; margin: 0 auto 4px; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.55)); }
