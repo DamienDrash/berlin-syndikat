@@ -1,12 +1,12 @@
 # ROADMAP · Berlin Syndikat
 
-**Stand:** 2026-12-10 · **Fortschritt: 82 %** (gewichtet, belegt)
+**Stand:** 2026-12-10 · **Fortschritt: 83 %** (gewichtet, belegt)
 
 Browserspiel ab 18: selbst auf der echten Karte Berlins spielen und gleichzeitig ein Syndikat vom Einzelgänger zur Großfamilie führen. „Fertig“ heißt: öffentlich auf GitHub Pages spielbar, rechtlich sauber gekennzeichnet, ausbalanciert und getestet.
 
 Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 
-## M1 · Kernfunktionen · Gewicht 30 · erfüllt: 27
+## M1 · Kernfunktionen · Gewicht 30 · erfüllt: 28
 
 - [x] **M1.1 Echte Berlin-Karte** — Beleg: 4.151 OSM-Kacheln in `public/osm/tiles`, Commit `517c331`
 - [x] **M1.2 Fahrzeuge und Figuren im eigenen Stil** — Beleg: `src/engine/models.js`, Commit `c0a2b46`
@@ -15,7 +15,7 @@ Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 - [x] **M1.5 Haft-Folgen (geschwächt, Beobachtung)** — Beleg: Test „U-Haft und Beobachtung“ grün, Commit `b823bae`
 - [x] **M1.6 Aufstieg ohne Festfahren** — Beleg: Tests „Kein Festfahren im Aufstieg“ grün, Commit `31af7ff`
 - [x] **M1.7 Zusätzliche Aufträge** — Beleg: 6 neue Aufträge, Katalog-Test grün, Commit `81c8293`
-- [~] **M1.8 Balance** — in Arbeit: Balance-Simulation `npm run sim:balance` vorhanden, Auswertung und Feinjustierung offen
+- [x] **M1.8 Balance** — Beleg: `npm run sim:balance` 4/4 Vorleben siegen an Tag 93–130 (Stufe 5), nie pleite (2026-12-10), Commit `6948dde`
 - [ ] **M1.9 Englische Sprachfassung** — Texte liegen fest im Code, i18n fehlt
 
 ## M2 · Stabilität und Qualität · Gewicht 15 · erfüllt: 13
