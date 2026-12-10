@@ -1,5 +1,7 @@
 <div align="center">
 
+**Deutsch** · [English](README.en.md)
+
 <img src="docs/brand/banner.jpg" alt="BERLIN SYNDIKAT – Bärenkopf und Schriftzug vor nächtlicher Berliner Skyline mit Fernsehturm" width="100%">
 
 # BERLIN SYNDIKAT
@@ -7,7 +9,8 @@
 **Vom Einzelgänger zur Großfamilie – ein Unterwelt-Spiel auf der echten Karte Berlins.**
 
 Selbst auf der Straße spielen, Autos knacken, Aufträge erledigen – und gleichzeitig ein Syndikat führen:
-Crew, Reviere, Tarnfirmen, Beamte auf der Gehaltsliste. Läuft im Browser, ohne Installation.
+Crew, Reviere, Tarnfirmen, Beamte auf der Gehaltsliste. Läuft im Browser, ohne Installation –
+mit Tastatur und Maus, Gamepad oder Touch, auf Deutsch und Englisch.
 
 ![Empfohlen ab 18](https://img.shields.io/badge/empfohlen%20ab-18-d62828?style=flat-square)
 ![Version](https://img.shields.io/badge/version-1.0.0-f4c430?style=flat-square)
@@ -33,6 +36,7 @@ Crew, Reviere, Tarnfirmen, Beamte auf der Gehaltsliste. Läuft im Browser, ohne 
 - [Bilder](#bilder)
 - [Spielen](#spielen)
 - [Steuerung](#steuerung)
+- [Wie OpenStreetMap-Daten genutzt werden](#wie-openstreetmap-daten-genutzt-werden)
 - [Entwicklung](#entwicklung)
 - [Architektur](#architektur)
 - [Qualität](#qualität)
@@ -46,7 +50,7 @@ Du beginnst **allein** an einer Straßenecke deiner Wahl. Zwei Ebenen greifen in
 
 | Straße – du spielst selbst | Stadt – du führst |
 |---|---|
-| Frei laufen und fahren auf **echten Berliner Straßen** (OpenStreetMap) | **36 Kieze** in 12 Bezirken sichern, verteidigen, erobern |
+| Frei laufen und fahren auf **echten Berliner Straßen** (OpenStreetMap) – mit Verfolgerkamera oder im **Cockpit** mit Spiegeln, Tacho, Navi und Radio | **36 Kieze** in 12 Bezirken sichern, verteidigen, erobern |
 | **Jedes Fahrzeug knacken** – Autos, Taxis, Transporter, Busse, Streifenwagen | **Crew ohne Obergrenze**: anwerben, Söldner, Erpressung, Übernahme |
 | **Aufträge** von Kontakten und Leuten auf der Straße (gelbes **!**) | **Aufgaben** zuweisen: Dealen, Schutzgeld, Rotlicht, Überfälle, Wache … |
 | **Nah- und Schusswaffen**, Westen, Verbandszeug | **Kasse**: Löhne, Unterhalt, Beamte – wer nicht zahlt, trägt die Folgen |
@@ -60,7 +64,7 @@ Mit jeder Stufe wird auch die Gegenseite härter: vom Polizeiabschnitt bis zu LK
 Knacken, Charisma, Ausdauer) mit 8 freien Punkten, Startkiez und Vorleben – Taxifahrer, Kleindealer, Schläger,
 Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Eigenschaften wachsen durch Tun und Training-Aufträge.
 
-**Ziel:** 24 Kieze, die Senatsverwaltung auf der Gehaltsliste und Stufe 5. Danach geht es weiter.
+**Ziel:** 33 Kieze, die Senatsverwaltung auf der Gehaltsliste und Stufe 5 – ein Durchgang dauert viele Stunden. Danach geht es weiter.
 
 ## Bilder
 
@@ -73,7 +77,8 @@ Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Eigenschaften wachsen du
 **Im Browser:** nach der Veröffentlichung unter GitHub Pages (siehe unten). Voraussetzungen:
 
 - aktueller Chrome, Edge, Firefox oder Safari mit **WebGL 2** und eingeschalteter Hardwarebeschleunigung
-- Tastatur und Maus; empfohlen ab 1280 × 720
+- Tastatur und Maus, Gamepad (Xbox-/PlayStation-Belegung) oder Touch auf Handy und Tablet (Querformat); am Rechner empfohlen ab 1280 × 720
+- Sprache: Deutsch bei deutschem Browser, sonst Englisch; umstellbar unter Menü → Einstellungen
 - beim ersten Start ca. 3 MB Code und Stadtplan, danach Kartenkacheln nach Bedarf (insgesamt bis 90 MB, werden im Browser zwischengespeichert)
 
 **Spielstände** liegen im Browser: Autosave alle 90 Sekunden und zu jedem Spieltag, drei weitere Plätze,
@@ -83,22 +88,37 @@ je eine Rückfallkopie, Export/Import als Datei. Ältere Spielstände werden aut
 
 Alle Tasten sind unter **Menü → Einstellungen → Steuerung** frei belegbar.
 
-| Taste | Aktion |
-|---|---|
-| `W` `A` `S` `D` / Pfeile | laufen, fahren |
-| `Shift` | sprinten, Boost |
-| Linksklick / `Leertaste` | Angriff auf Mausziel / Autoziel |
-| `F` | Fahrzeug knacken, aussteigen |
-| `E` | ansprechen, beim Hehler verkaufen |
-| `R` | nachladen |
-| `1`–`9` | Waffe wählen |
-| `X` | Auftrag abbrechen |
-| `Q` / `E` | Kamera drehen |
-| `Tab` | Straße ↔ Stadt |
-| `Esc` / `P` | Menü und Pause |
+| Taste | zu Fuß | im Fahrzeug |
+|---|---|---|
+| `W` `A` `S` `D` / Pfeile | laufen | Gas, Bremse/Rückwärts, lenken |
+| `Shift` | sprinten | Boost |
+| Linksklick / `Leertaste` | Angriff auf Mausziel / nächstes Ziel | `Leertaste`: Handbremse (driften) |
+| `F` | Fahrzeug knacken | aussteigen |
+| `E` | ansprechen, beim Hehler verkaufen | |
+| `V` | | Ansicht: Verfolger, Cockpit, Draufsicht |
+| `G` | | Radiosender wechseln |
+| `R` · `1`–`9` | nachladen · Waffe wählen | |
+| `X` | Auftrag abbrechen | |
+| `Q` / `E` | Kamera drehen | |
+| `Tab` · `J` · `Esc` | Straße ↔ Stadt · Akte · Menü und Pause | |
+
+**Gamepad:** linker Stick laufen und lenken, rechter Stick Kamera, `RT` Gas bzw. Angriff, `LT` Bremse bzw. rennen,
+`A` Aktion, `B` Handbremse bzw. rennen, `X` Angriff, `Y` ein-/aussteigen, `LB`/`RB` Waffe bzw. Ansicht und Radio,
+Steuerkreuz: hoch Straße ↔ Stadt, runter nachladen, links/rechts Kamera; `Start` Pause, `Back` Akte.
+Menüs und Panels bedient man weiter mit Maus oder Touch.
+
+**Touch:** Stick links unten (im Fahrzeug hoch = Gas, runter = Bremse), Knöpfe rechts; Wischen dreht die Kamera
+bzw. verschiebt die Stadtkarte, zwei Finger zoomen, Tippen wählt Bezirke und greift auf der Straße an.
 
 **Barrierefreiheit:** Textgröße bis 150 %, Farbpaletten für Protanopie, Deuteranopie und Tritanopie,
 „Weniger Bewegung“ (keine Blink-, Wackel- und Röhreneffekte), Einführung abschaltbar, vollständig per Tastatur bedienbare Menüs.
+
+## Wie OpenStreetMap-Daten genutzt werden
+
+Die Stadt ist nicht nur Hintergrundkarte, sie wird **aus OpenStreetMap-Daten gebaut**: `tools/build_osm.py` liest
+einen Berlin-Auszug und erzeugt 4.151 Kacheln mit Straßen (Breite, Spuren, Typ), Gebäudegrundrissen samt Höhe und
+Stockwerken, Grünflächen, Gewässern, Gleisen und Straßennamen. Im Spiel werden daraus zur Laufzeit 3D-Gebäude,
+befahrbare Straßen mit Verkehr, die Kollision, die Minikarte und das Navi. Bezirksgrenzen stammen ebenfalls aus OSM.
 
 ## Entwicklung
 
@@ -117,6 +137,7 @@ Nur im Entwicklungsserver verfügbar:
 |---|---|
 | `/?debug` | `window.__engine`, `__world`, `__ui` in der Konsole |
 | `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` | feste Szenen für Screenshots |
+| `/?touch` | Touch-Steuerung auch im Desktop-Browser zeigen |
 
 **Karte neu erzeugen** (Python 3 mit `osmium`, `shapely`, `numpy`):
 
@@ -132,12 +153,15 @@ index.html              Gerüst: HUD, Panels, Dialoge, Ladebildschirm
 src/main.js             Start: WebGL-Prüfung, Stadtplan laden, Spiel starten, Service Worker
 src/game.js             Verdrahtung von Welt, Spiellogik, Oberfläche, Ton und Spielschleife
 src/config.js           Release-Werte: Version, Impressum, Altersgrenze, Repository für Fehlerberichte
+src/i18n/               Spracherkennung, t(), englische Wörterbücher (Deutsch ist Quellsprache)
 src/data/               Kataloge: Stufen, Kieze, Rivalen, Aufträge, Waffen, Aufgaben, Beamte
 src/engine/
   gameState.js          Spiellogik (Wirtschaft, Crew, Rivalen, Polizei, Justiz, Aufträge) – ohne DOM
   saveStore.js          Speicherplätze, Rückfallkopien, Migration alter Spielstände
   settings.js           Einstellungen, Grafikstufen, Tastenbelegung
   berlinWorld.js        three.js-Szene, Kamera, Eingabe, Tag/Nacht, dynamische Auflösung
+  gamepad.js            Gamepad-Eingabe (Standardbelegung)
+  driveViews.js         Cockpit-Kamera und Spiegel
   osmTiles.js           Kachel-Streaming (500 m × 500 m) mit Web Workern
   berlinTraffic.js      Verkehr, Passanten, Bahnen, Polizei
   missions.js           Aufträge auf der Straße, Kampf, Fahrzeugklau, Fahndung
@@ -149,6 +173,7 @@ src/ui/
   uiController.js       Panels, HUD, Minimap, Charakter-Editor
   shell.js              Titel, Altersabfrage, Pause, Spielstände, Einstellungen, Rechtliches, U-Haft
   tutorial.js           Einführung, die sich selbst abhakt
+  touchControls.js      Touch-Stick, Knöpfe und Gesten
 public/osm/             Stadtplan-Übersicht und 4.151 Kartenkacheln (ODbL)
 public/sw.js            Service Worker: Kacheln und Code im Browser-Cache
 public/brand/           Logo, Favicon, App-Icons, Vorschaubild (Open Graph)

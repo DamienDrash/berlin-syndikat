@@ -1,0 +1,239 @@
+<div align="center">
+
+[Deutsch](README.md) · **English**
+
+<img src="docs/brand/banner.jpg" alt="BERLIN SYNDIKAT – bear head and lettering in front of Berlin's night skyline with the TV tower" width="100%">
+
+# BERLIN SYNDIKAT
+
+**From lone wolf to crime family – an underworld game on the real map of Berlin.**
+
+Hit the streets yourself, steal cars, run jobs – and at the same time lead a syndicate:
+crew, turf, front businesses, officials on the payroll. Runs in the browser, no install –
+with keyboard and mouse, gamepad or touch, in English and German.
+
+![Recommended 18+](https://img.shields.io/badge/recommended-18%2B-d62828?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.0.0-f4c430?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-vitest-6e9f18?style=flat-square)
+![three.js](https://img.shields.io/badge/three.js-r170-000000?style=flat-square)
+![License MIT](https://img.shields.io/badge/code-MIT-3c527a?style=flat-square)
+![Map data ODbL](https://img.shields.io/badge/map-%C2%A9%20OSM%20(ODbL)-7ebc6f?style=flat-square)
+
+<img src="docs/screenshots/strasse.jpg" alt="Street mode on Sonnenallee: wooden sign with cash, clock, job note, minimap and weapon bar" width="100%">
+
+</div>
+
+---
+
+> [!WARNING]
+> **Recommended for ages 18 and up.** The game contains realistic violence with firearms and knives, drug dealing,
+> extortion, pimping as a game theme, corruption and coarse language. Self-rated; no USK/IARC rating yet.
+> All people, groups and events are fictional.
+
+## Contents
+
+- [The game](#the-game)
+- [Screenshots](#screenshots)
+- [Playing](#playing)
+- [Controls](#controls)
+- [How OpenStreetMap data is used](#how-openstreetmap-data-is-used)
+- [Development](#development)
+- [Architecture](#architecture)
+- [Quality](#quality)
+- [Publishing on GitHub Pages](#publishing-on-github-pages)
+- [Privacy and error reports](#privacy-and-error-reports)
+- [Licenses and sources](#licenses-and-sources)
+
+## The game
+
+You start **alone** on a street corner of your choice. Two layers interlock:
+
+| Street – you play yourself | City – you lead |
+|---|---|
+| Walk and drive freely on **real Berlin streets** (OpenStreetMap) – with a chase camera or from the **cockpit** with mirrors, speedometer, satnav and radio | Secure, defend and conquer **36 turfs** in 12 districts |
+| **Break into any vehicle** – cars, taxis, vans, buses, police cruisers | **Crew without a cap**: recruit, hire mercenaries, blackmail, take over |
+| **Jobs** from contacts and people on the street (yellow **!**) | Assign **tasks**: dealing, protection money, red light, robberies, guard duty … |
+| **Melee and firearms**, vests, bandages | **Cash flow**: wages, upkeep, officials – if you can't pay, you pay the price |
+| **Police** with wanted stars, pursuits, SWAT from tier 4 | **Front businesses** launder money, **officials** open doors |
+| **Custody** with consequences: weakened and under surveillance | **Rivals** wage wars and make alliances – with you too |
+
+**Rise through five tiers:** Lone wolf → Clique → Street gang → Syndicate → **Crime family**.
+Each tier brings a tougher opponent: from the local precinct up to state and federal investigators and the federal prosecutor.
+
+**Your character** is yours to build: looks, six attributes (melee, shooting, driving, lockpicking, charisma,
+stamina) with 8 free points, home turf and background – taxi driver, small-time dealer, thug, car thief,
+ex-soldier, con artist or bouncer. Attributes grow by doing and through training jobs.
+
+**Goal:** 33 turfs, the Senate administration on the payroll and tier 5 – a run takes many hours. The game continues afterwards.
+
+## Screenshots
+
+| City view: all districts | Night in Kreuzberg |
+|---|---|
+| <img src="docs/screenshots/stadt.jpg" alt="City view with all twelve districts and control shares"> | <img src="docs/screenshots/nacht.jpg" alt="Night on Sonnenallee with lit windows"> |
+
+Screenshots show the German interface; the game switches to English automatically in non-German browsers.
+
+## Playing
+
+**In the browser:** on GitHub Pages once published (see below). Requirements:
+
+- a current Chrome, Edge, Firefox or Safari with **WebGL 2** and hardware acceleration enabled
+- keyboard and mouse, gamepad (Xbox/PlayStation layout) or touch on phone and tablet (landscape); on desktop 1280 × 720 or more is recommended
+- language: German for German browsers, English for everything else; switchable under Menu → Settings
+- first start loads about 3 MB of code and city map, then map tiles as needed (up to 90 MB in total, cached in the browser)
+
+**Saves** live in the browser: autosave every 90 seconds and every in-game day, three more slots,
+a fallback copy for each, export/import as a file. Older saves are migrated automatically.
+
+## Controls
+
+All keys can be rebound under **Menu → Settings → Controls**.
+
+| Key | On foot | In a vehicle |
+|---|---|---|
+| `W` `A` `S` `D` / arrows | walk | gas, brake/reverse, steer |
+| `Shift` | sprint | boost |
+| Left click / `Space` | attack the mouse target / nearest target | `Space`: handbrake (drift) |
+| `F` | break into a vehicle | get out |
+| `E` | talk, sell to the fence | |
+| `V` | | view: chase, cockpit, top-down |
+| `G` | | change radio station |
+| `R` · `1`–`9` | reload · choose weapon | |
+| `X` | cancel job | |
+| `Q` / `E` | rotate camera | |
+| `Tab` · `J` · `Esc` | street ↔ city · case file · menu and pause | |
+
+**Gamepad:** left stick walks and steers, right stick turns the camera, `RT` gas or attack, `LT` brake or run,
+`A` action, `B` handbrake or run, `X` attack, `Y` get in/out, `LB`/`RB` weapon or view and radio,
+D-pad: up street ↔ city, down reload, left/right camera; `Start` pause, `Back` case file.
+Menus and panels are still used with mouse or touch.
+
+**Touch:** stick at the bottom left (in a vehicle up = gas, down = brake), buttons on the right; swipe to turn
+the camera or pan the city map, pinch to zoom, tap to select districts and to attack on the street.
+
+**Accessibility:** text size up to 150 %, colour palettes for protanopia, deuteranopia and tritanopia,
+"reduced motion" (no blinking, shaking or CRT effects), optional tutorial, menus fully usable by keyboard.
+
+## How OpenStreetMap data is used
+
+The city is not just a background map, it is **built from OpenStreetMap data**: `tools/build_osm.py` reads a
+Berlin extract and generates 4,151 tiles with streets (width, lanes, type), building footprints with height and
+levels, green spaces, water, rail lines and street names. At runtime the game turns them into 3D buildings,
+drivable roads with traffic, collision, the minimap and the satnav. District boundaries come from OSM as well.
+
+## Development
+
+```bash
+npm install          # once
+npm run dev          # dev server on http://localhost:5173
+npm test             # automated tests (Vitest)
+npm run build        # production build in dist/
+npm run preview      # preview the build on http://localhost:4173
+npm run sim:balance  # balance simulation (computer player, takes a few minutes)
+```
+
+Only available in the dev server:
+
+| Address | Purpose |
+|---|---|
+| `/?debug` | `window.__engine`, `__world`, `__ui` in the console |
+| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` | fixed scenes for screenshots |
+| `/?touch` | show the touch controls on a desktop browser |
+
+**Rebuild the map** (Python 3 with `osmium`, `shapely`, `numpy`):
+
+```bash
+# put a Berlin extract from Geofabrik into data/, then:
+npm run build:map
+```
+
+## Architecture
+
+```
+index.html              Skeleton: HUD, panels, dialogs, loading screen
+src/main.js             Startup: WebGL check, load city map, start game, service worker
+src/game.js             Wires world, game logic, UI, sound and the game loop
+src/config.js           Release values: version, legal notice, age limit, repository for error reports
+src/i18n/               Language detection, t(), English dictionaries (German is the source language)
+src/data/               Catalogues: tiers, turfs, rivals, jobs, weapons, tasks, officials
+src/engine/
+  gameState.js          Game logic (economy, crew, rivals, police, justice, jobs) – no DOM
+  saveStore.js          Save slots, fallback copies, migration of old saves
+  settings.js           Settings, quality levels, key bindings
+  berlinWorld.js        three.js scene, camera, input, day/night, dynamic resolution
+  gamepad.js            Gamepad input (standard mapping)
+  driveViews.js         Cockpit camera and mirrors
+  osmTiles.js           Tile streaming (500 m × 500 m) with web workers
+  berlinTraffic.js      Traffic, pedestrians, trains, police
+  missions.js           Street jobs, combat, car theft, wanted level
+  streetLife.js         People with jobs, fences
+  models.js             Procedural vehicle and character models (instanced)
+  sound.js              Synthesised sound: effects, music, radio, city, engine, siren
+  errorReport.js        Local error reports without personal data
+src/ui/
+  uiController.js       Panels, HUD, minimap, cockpit, character editor
+  shell.js              Title, age gate, pause, saves, settings, legal, custody
+  tutorial.js           Tutorial that ticks itself off
+  touchControls.js      Touch stick, buttons and gestures
+public/osm/             City map overview and 4,151 map tiles (ODbL)
+public/sw.js            Service worker: tiles and code in the browser cache
+public/brand/           Logo, favicon, app icons, preview image (Open Graph)
+public/manifest.webmanifest  Installable as a web app (fullscreen, landscape)
+tests/                  Vitest suite and balance simulation
+tools/build_osm.py      Generates the map data from OpenStreetMap
+```
+
+**Principles**
+
+- Game logic (`gameState.js`) knows neither the DOM nor three.js and is fully testable in Node.
+- Scale: 1 world unit = 1 metre; the same projection in `tools/build_osm.py` and `src/data/berlinMapGeo.js`.
+- All models, textures and sounds are generated in code – no third-party assets.
+- Saves are versioned (`SAVE_VERSION`); every format change gets a migration step in `saveStore.js` and a test.
+
+## Quality
+
+| Area | Implementation |
+|---|---|
+| Tests | Vitest: saves and migration, custody consequences, crew tasks, 30-day economy, rival wars/alliances, promotion without dead ends, catalogue references, error-report sanitising, key bindings |
+| Performance | City overview loaded at runtime instead of bundled (1.97 MB → 316 kB), three.js in its own chunk, tile streaming in web workers, instanced models, quality levels per device, dynamic resolution to hold the frame rate, service-worker cache |
+| Security | strict Content Security Policy in the build, no external scripts, fonts or trackers, `no-referrer` |
+| Robustness | per-frame errors are caught; on repetition a crash dialog with a saved game; WebGL context loss is detected; fallback copy for corrupted saves |
+| Accessibility | text size, colour-blind palettes, reduced motion, visible keyboard focus, rebindable keys |
+
+## Publishing on GitHub Pages
+
+The workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) runs tests and the build on every push to
+`main`, checks GitHub Pages' size limits and publishes `dist/`.
+
+1. Create the repository on GitHub and push.
+2. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. Before the first public release, check the **legal notice** and `GITHUB_REPO` in [`src/config.js`](src/config.js).
+
+The build uses relative paths (`base: './'`) and therefore works under `https://<name>.github.io/<repo>/`.
+
+## Privacy and error reports
+
+- No accounts, no cookies, no tracking, no ads, no external resources.
+- Saves, settings and error reports stay in the browser (`localStorage`); they can be deleted completely from the menu.
+- **Error reports** are collected locally (version, browser, GPU, error location, recent actions).
+  Names from the save, e-mail addresses and user paths are removed first.
+  Nothing is sent unless you choose to: as a pre-filled GitHub issue that you see before submitting.
+  A custom receiver (`REPORT_ENDPOINT`) is prepared and off by default.
+
+## Licenses and sources
+
+- **Map data:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/).
+  The processed tiles in `public/osm/` are a derived database and are also under the ODbL;
+  the generator script is `tools/build_osm.py`.
+- **three.js** – MIT license · **Vite**, **Vitest** – MIT license (development only)
+- **Graphics, sound and music in the game:** generated in code, no third-party assets.
+- **Logo, app icon, teaser, banner** (`public/brand/`, `docs/brand/`): created with AI assistance (ChatGPT) for this project; an original bear motif unrelated to Berlin's coat of arms.
+- **Source code:** [MIT license](LICENSE) © 2026 Damien Frigewski.
+- **Excluded from MIT:** the name "Berlin Syndikat", the bear logo and brand graphics – all rights reserved. Please give forks their own name and logo.
+
+All characters, groups, companies and officials are fictional. Places and authority names serve as a backdrop
+and are deliberately altered. The game does not glorify crime.
+If themes in the game weigh on you: in Germany, TelefonSeelsorge **0800 111 0 111**; elsewhere, please contact a local helpline.
+
+**Contact:** via the [issues page](https://github.com/DamienDrash/berlin-syndikat/issues). The legal notice and privacy policy are in the game under Menu → Legal.

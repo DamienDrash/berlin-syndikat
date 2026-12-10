@@ -46,6 +46,7 @@
 - Eigene Figuren im Retro-Stil (großer Kopf, Augen, Wipp-Gang), doppelt so viele Passanten in Sichtweite, Panik bei Schüssen. Passanten und Fahrzeuge nehmen Schaden; Autos rauchen, brennen und explodieren; Unfälle mit dem eigenen Wagen. Ein-/Aussteige-Animationen, ruhigeres Abendlicht.
 - Fahren neu: Fahrphysik (Gas, Bremse/Rückwärts, Lenken relativ zum Fahrzeug, Trägheit, Handbremse/Drift, Rutschen an Wänden), drei Ansichten (Verfolger, Cockpit mit Rück- und Außenspiegeln, Tacho, Gang, Lenkrad, Radio mit 6 Sendern, Navi; Draufsicht), Cockpit-Extras je Fahrzeug (Taxameter, Polizeifunk, Liniendisplay, Drehzahl).
 - Spieldauer verlängert: Aufstiegshürden deutlich höher (Stufe 5: 14.000 Respekt, 40 Leute, 22 Kieze), Sieg mit 33 Kiezen; Balance-Bot braucht 5–12 h.
+- Englische Sprachfassung (automatisch nach Browsersprache, Umschalter in den Einstellungen), README.en.md; Gamepad- und Touch-Steuerung mit Handy-Layout; Recherche Verbreitungskanäle (Ergebnis in der Antwort an Damien).
 
 ## WORKER-ENDE
 

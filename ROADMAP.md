@@ -1,6 +1,6 @@
 # ROADMAP · Berlin Syndikat
 
-**Stand:** 2026-12-10 · **Fortschritt: 90 %** (gewichtet, belegt)
+**Stand:** 2026-12-10 · **Fortschritt: 94 %** (gewichtet, belegt)
 
 Browserspiel ab 18: selbst auf der echten Karte Berlins spielen und gleichzeitig ein Syndikat vom Einzelgänger zur Großfamilie führen. „Fertig“ heißt: öffentlich auf GitHub Pages spielbar, rechtlich sauber gekennzeichnet, ausbalanciert und getestet.
 
@@ -16,7 +16,7 @@ Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 - [x] **M1.6 Aufstieg ohne Festfahren** — Beleg: Tests „Kein Festfahren im Aufstieg“ grün, Commit `31af7ff`
 - [x] **M1.7 Zusätzliche Aufträge** — Beleg: 6 neue Aufträge, Katalog-Test grün, Commit `81c8293`
 - [x] **M1.8 Balance** — Beleg: `npm run sim:balance` 4/4 Vorleben siegen an Tag 93–130 (Stufe 5), nie pleite (2026-12-10), Commit `6948dde`
-- [ ] **M1.9 Englische Sprachfassung** — Texte liegen fest im Code, i18n fehlt
+- [x] **M1.9 Englische Sprachfassung** — `src/i18n/`: Deutsch bei deutscher Browsersprache, sonst Englisch, umschaltbar in den Einstellungen; README.en.md
 
 ## M2 · Stabilität und Qualität · Gewicht 15 · erfüllt: 13
 
@@ -55,7 +55,7 @@ Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 - [x] **M6.3 Einführung** — Beleg: `src/ui/tutorial.js`, Fenstertest Schritte 1–4 abgehakt
 - [x] **M6.6 Einheitliche Retro-Gestaltung (Holz/Papier-Oberfläche, Pixelwelt mit Konturen, warme Tageszeiten, Akte statt Seitenleisten)** — Beleg: Commits `d0b123c`, `e85e756`, `docs/screenshots/*`
 - [x] **M6.4 Animationen und Schaden** — Treffer-Aufblitzen, Umfallen, Ein-/Aussteigen, Panik; Fahrzeuge mit Rauch, Feuer, Explosion — Beleg: `src/engine/effects.js`, Browsertest 2026-12-10
-- [ ] **M6.5 Bedienung per Gamepad und Touch** — nicht unterstützt
+- [x] **M6.5 Bedienung per Gamepad und Touch** — Gamepad (Standardbelegung) und Touch (Stick, Knöpfe, Gesten), Handy-Querformat; Menüs per Maus/Touch
 
 ## M7 · Dokumentation · Gewicht 5 · erfüllt: 5
 
