@@ -13,6 +13,7 @@ crew, turf, front businesses, officials on the payroll. Runs in the browser, no 
 with keyboard and mouse, gamepad or touch, in English and German.
 
 [![Play now](https://img.shields.io/badge/%E2%96%B6%20play%20now-GitHub%20Pages-2ea44f?style=flat-square)](https://damiendrash.github.io/berlin-syndikat/)
+[![on itch.io](https://img.shields.io/badge/itch.io-berlin--syndikat-fa5c5c?style=flat-square&logo=itchdotio&logoColor=white)](https://damiendrash.itch.io/berlin-syndikat)
 [![Contributions welcome](https://img.shields.io/badge/contributions-welcome-a855f7?style=flat-square)](CONTRIBUTING.md)
 ![Recommended 18+](https://img.shields.io/badge/recommended-18%2B-d62828?style=flat-square)
 ![Version](https://img.shields.io/badge/version-1.0.0-f4c430?style=flat-square)
