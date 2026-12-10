@@ -27,6 +27,8 @@ import { settings } from './settings.js';
 // Maßstab: 1 Einheit = 1 Meter. Karte: echte OpenStreetMap-Daten (Straßen, Gebäude, Gewässer, Bezirke).
 const FRUSTUM = 110;            // sichtbare Höhe in Metern bei zoom = 1
 const STREET_ZOOM = 0.85;          // ~130 m Bildhöhe im Straßenmodus
+const STREET_PITCH = 0.615;         // Schrägsicht auf der Straße (~35°)
+const CITY_PITCH = 1.38;            // Stadtplan: fast senkrecht (~79°), Nord-Süd kaum gestaucht
 const MIN_ZOOM = FRUSTUM / 60000;
 const MAX_ZOOM = FRUSTUM / 30;
 const TILE_STREAM_EXTENT = 2600; // ab dieser Bildhöhe (m) werden Detailkacheln gestreamt
@@ -123,9 +125,11 @@ export class BerlinWorld {
 
     this.camTarget = new THREE.Vector3(0, 0, 0);
     this.camDesiredTarget = new THREE.Vector3(0, 0, 0);
-    this.camYaw = Math.PI * 0.25;
-    this.camDesiredYaw = Math.PI * 0.25;
-    this.camPitch = 0.615;
+    // Genordet: Kamera steht im Süden und blickt nach Norden (Norden = oben)
+    this.camYaw = 0;
+    this.camDesiredYaw = 0;
+    this.camPitch = STREET_PITCH;
+    this.camDesiredPitch = STREET_PITCH;
     this.zoom = STREET_ZOOM;
     this.desiredZoom = STREET_ZOOM;
     this.frustumSize = FRUSTUM;
@@ -613,21 +617,49 @@ export class BerlinWorld {
   setMode(newMode) {
     this.mode = newMode === 'city' ? 'city' : 'street';
     if (this.mode === 'street') {
+      this.camDesiredPitch = STREET_PITCH;
       this.desiredZoom = STREET_ZOOM;
       this.camDesiredTarget.set(this.player.pos.x, 0, this.player.pos.z);
     } else {
+      // Stadtplan: fast senkrecht und immer genordet, damit man Berlin an seiner Form erkennt
+      this.camDesiredPitch = CITY_PITCH;
+      this.camDesiredYaw = Math.round(this.camDesiredYaw / (Math.PI * 2)) * Math.PI * 2;
       this.desiredZoom = this._fitBerlinZoom();
-      this.camDesiredTarget.set((BERLIN_BOUNDS.minX + BERLIN_BOUNDS.maxX) / 2, 0, (BERLIN_BOUNDS.minZ + BERLIN_BOUNDS.maxZ) / 2);
+      const c = this._cityCenter(this.desiredZoom);
+      this.camDesiredTarget.set(c.x, 0, c.z);
     }
+  }
+
+  // Sichtbarer Bereich ohne die seitlichen Panels (in Pixeln), damit der Stadtplan dort mittig sitzt
+  _viewInsets() {
+    const cw = this.container.clientWidth || window.innerWidth;
+    let left = 0, right = 0;
+    const l = document.getElementById('district-sidebar');
+    const r = document.getElementById('right-panel');
+    if (l && l.offsetParent) left = Math.max(0, l.getBoundingClientRect().right);
+    if (r && r.offsetParent) right = Math.max(0, cw - r.getBoundingClientRect().left);
+    return { left, right, cw, ch: this.container.clientHeight || window.innerHeight };
   }
 
   _fitBerlinZoom() {
     const h = BERLIN_BOUNDS.maxZ - BERLIN_BOUNDS.minZ;
     const w = BERLIN_BOUNDS.maxX - BERLIN_BOUNDS.minX;
-    const aspect = (this.container.clientWidth || window.innerWidth) / (this.container.clientHeight || window.innerHeight);
-    const needed = Math.max(h * 0.85, (w / aspect) * 0.85);
+    const v = this._viewInsets();
+    const aspect = Math.max(0.3, (v.cw - v.left - v.right) / v.ch);
+    const needed = Math.max(h * Math.sin(CITY_PITCH) / 0.9, (w / aspect) / 0.9);
     return Math.max(MIN_ZOOM, FRUSTUM / needed);
   }
+
+  // Stadtplan-Mitte so verschieben, dass Berlin im freien Bereich zwischen den Panels liegt
+  _cityCenter(zoom) {
+    const v = this._viewInsets();
+    const metersPerPx = (FRUSTUM / zoom) / v.ch;
+    return {
+      x: (BERLIN_BOUNDS.minX + BERLIN_BOUNDS.maxX) / 2 - ((v.left - v.right) / 2) * metersPerPx,
+      z: (BERLIN_BOUNDS.minZ + BERLIN_BOUNDS.maxZ) / 2
+    };
+  }
+
 
   rotateCamera(deltaQuarterTurns) {
     this.camDesiredYaw += deltaQuarterTurns * (Math.PI / 2);
@@ -1007,6 +1039,7 @@ export class BerlinWorld {
 
     this.camTarget.lerp(this.camDesiredTarget, this.mode === 'street' ? 0.2 : 0.14);
     this.camYaw += (this.camDesiredYaw - this.camYaw) * 0.14;
+    this.camPitch += (this.camDesiredPitch - this.camPitch) * 0.12;
     // Zoom logarithmisch interpolieren (große Spanne von Straße bis Stadt)
     this.zoom = Math.exp(Math.log(this.zoom) + (Math.log(this.desiredZoom) - Math.log(this.zoom)) * 0.14);
     this.camera.zoom = this.zoom;
