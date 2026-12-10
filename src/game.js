@@ -8,300 +8,304 @@ import { ErrorReporter } from './engine/errorReport.js';
 import { Shell } from './ui/shell.js';
 import { Tutorial } from './ui/tutorial.js';
 
-const container = document.getElementById('canvas-container');
 
-let ui = null;
-let world = null;
-let shell = null;
-let engine = null;
+// Startet das Spiel – erst aufrufen, wenn die Kartenübersicht geladen ist
+export function startGame() {
+  const container = document.getElementById('canvas-container');
 
-// Fehlerberichte zuerst, damit auch Startfehler erfasst werden
-const reporter = new ErrorReporter({
-  getContext: () => {
-    if (!engine) return { phase: 'start' };
-    const s = engine.state;
-    return {
-      tag: s.day, stunde: s.hour, stufe: s.tier, crew: s.crew.length, kieze: engine.ownedKieze().length,
-      modus: world ? world.mode : '-', grafik: world && world.quality ? world.quality.id : '-',
-      auftrag: engine.activeJob ? engine.activeJob.job.tplId || 'ja' : 'nein', haft: engine.isJailed() ? 'ja' : 'nein'
-    };
-  },
-  // Diese Texte werden aus jedem Bericht entfernt
-  getSecrets: () => (engine ? [engine.state.orgName, engine.state.bossName, ...engine.state.crew.map((m) => m.name)] : []),
-  onFatal: (r) => { if (shell) shell.showCrash(r); }
-}).install();
+  let ui = null;
+  let world = null;
+  let shell = null;
+  let engine = null;
 
-function startupFailure(err) {
-  const lbl = document.getElementById('boot-label');
-  if (lbl) lbl.textContent = 'Start fehlgeschlagen';
-  throw err;
-}
-
-engine = new GameEngine({
-  onSaveError: (msg) => { if (ui) ui.toast(msg || 'Speichern fehlgeschlagen', 'error'); },
-  onBossReleased: () => {
-    if (!world) return;
-    world.missions.health = Math.round(engine.maxHp() * 0.35);
-    world.player.teleport(world.missions.precinct.x + 12, world.missions.precinct.z + 6);
-    world.pendingSnap = true;
-    if (ui) ui.toast('Wieder draußen – ausgezehrt und unter Beobachtung. Halt dich ein paar Tage zurück.', 'error');
-  },
-  onStateChange: () => {
-    if (ui) ui.renderTopHud();
-  },
-  onHourTick: (hour) => {
-    if (world) world.updateTimeOfDay(hour);
-    if (ui) {
-      ui.renderTopHud();
-      ui.renderDistrictSidebar();
-      ui.renderRightPanel(false);
-    }
-  },
-  onTicker: (msg) => { if (ui) ui.setTicker(msg); },
-  onToast: (msg, type) => { if (ui) ui.toast(msg, type); },
-  onEvent: (ev) => { if (ui) ui.showEventModal(ev); },
-  onVictory: () => { if (ui) ui.showVictory(); },
-  onPolicePatrol: (districtId) => { if (world) world.spawnPolicePatrol(districtId); }
-});
-
-try {
-  world = new BerlinWorld(container, DISTRICTS, {
-    onSelectDistrict: (districtId) => {
-      engine.selectDistrict(districtId);
-      if (ui) ui.renderAll();
+  // Fehlerberichte zuerst, damit auch Startfehler erfasst werden
+  const reporter = new ErrorReporter({
+    getContext: () => {
+      if (!engine) return { phase: 'start' };
+      const s = engine.state;
+      return {
+        tag: s.day, stunde: s.hour, stufe: s.tier, crew: s.crew.length, kieze: engine.ownedKieze().length,
+        modus: world ? world.mode : '-', grafik: world && world.quality ? world.quality.id : '-',
+        auftrag: engine.activeJob ? engine.activeJob.job.tplId || 'ja' : 'nein', haft: engine.isJailed() ? 'ja' : 'nein'
+      };
     },
-    onPlaceBusinessAt: (bizId, districtId, wx, wz) => {
-      const kid = engine.kiezAt(wx, wz) || engine.state.selectedKiezId;
-      const res = engine.buyFront(bizId, kid, wx, wz);
-      if (res.ok) world.syncBusinesses(engine.state.fronts);
-      if (ui) { ui.toast(res.msg, res.ok ? 'success' : 'error'); ui.renderAll(); }
+    // Diese Texte werden aus jedem Bericht entfernt
+    getSecrets: () => (engine ? [engine.state.orgName, engine.state.bossName, ...engine.state.crew.map((m) => m.name)] : []),
+    onFatal: (r) => { if (shell) shell.showCrash(r); }
+  }).install();
+
+  function startupFailure(err) {
+    const lbl = document.getElementById('boot-label');
+    if (lbl) lbl.textContent = 'Start fehlgeschlagen';
+    throw err;
+  }
+
+  engine = new GameEngine({
+    onSaveError: (msg) => { if (ui) ui.toast(msg || 'Speichern fehlgeschlagen', 'error'); },
+    onBossReleased: () => {
+      if (!world) return;
+      world.missions.health = Math.round(engine.maxHp() * 0.35);
+      world.player.teleport(world.missions.precinct.x + 12, world.missions.precinct.z + 6);
+      world.pendingSnap = true;
+      if (ui) ui.toast('Wieder draußen – ausgezehrt und unter Beobachtung. Halt dich ein paar Tage zurück.', 'error');
     },
-    onPlayerMove: (loc) => {
-      if (ui) ui.updateStreetBanner(loc);
+    onStateChange: () => {
+      if (ui) ui.renderTopHud();
     },
-    onPlayerToast: (msg) => {
-      sfx.click();
-      if (ui) ui.toast(msg, 'info');
+    onHourTick: (hour) => {
+      if (world) world.updateTimeOfDay(hour);
+      if (ui) {
+        ui.renderTopHud();
+        ui.renderDistrictSidebar();
+        ui.renderRightPanel(false);
+      }
     },
-    onToggleMode: () => {
-      if (ui) ui.setViewMode(world.mode === 'street' ? 'city' : 'street');
-    }
+    onTicker: (msg) => { if (ui) ui.setTicker(msg); },
+    onToast: (msg, type) => { if (ui) ui.toast(msg, type); },
+    onEvent: (ev) => { if (ui) ui.showEventModal(ev); },
+    onVictory: () => { if (ui) ui.showVictory(); },
+    onPolicePatrol: (districtId) => { if (world) world.spawnPolicePatrol(districtId); }
   });
-} catch (err) {
-  reporter.capture(err, { source: 'start' });
-  startupFailure(err);
-}
 
-// Straße <-> Spiellogik
-const W_FIST = { def: { id: 'faust', name: 'Fäuste', type: 'melee', dmg: 14, range: 1.6, rate: 0.35 }, ammo: 0 };
-world.missions.cb = {
-  getWanted: () => engine.state.wanted,
-  addWanted: (n) => { engine.addWanted(n); if (ui) ui.renderTopHud(); },
-  decayWanted: (n) => engine.decayWanted(n),
-  getTier: () => engine.state.tier,
-  getPoliceLevel: () => ({ ...engine.policeLevel(), tier: engine.state.tier }),
-  kiezAt: (x, z) => engine.kiezAt(x, z),
-  getWeapon: () => {
-    const def = engine.equippedWeapon();
-    return def ? { def, ammo: engine.ammo(def.id) } : W_FIST;
-  },
-  hasWeapon: (id) => id in engine.state.player.weapons,
-  spendAmmo: (id, n) => engine.spendAmmo(id, n),
-  getArmor: () => engine.state.player.armor,
-  setArmor: (v) => { engine.state.player.armor = Math.max(0, v); },
-  getPlayerStats: () => ({
-    maxHp: engine.maxHp(), meleeMult: engine.meleeMult(), schiessen: engine.attr('schiessen'),
-    ausdauer: engine.attr('ausdauer'), crackMult: engine.crackMult(), alarm: engine.alarmChance()
-  }),
-  gainXp: (attr, xp) => engine.gainAttrXp(attr, xp),
-  onVehicleStolen: (type, police) => engine.vehicleStolen(type, police),
-  onComplete: (uid, kiezId, escorts) => {
-    escorts.filter((e) => e.down).forEach((e) => engine.injureMember(e.uid, 18));
-    const msg = engine.completeMission(uid, kiezId, escorts);
-    if (ui) { ui.toast(msg, 'success'); ui.renderAll(); }
-  },
-  onFail: (uid, reason) => {
-    const msg = engine.failMission(uid, reason);
-    if (ui) { ui.toast(msg, 'error'); ui.renderAll(); }
-  },
-  onEscortDown: (uid) => engine.injureMember(uid, 18),
-  onArrest: () => {
-    const msg = engine.bossArrested();
-    if (ui) { ui.toast(msg, 'error'); ui.renderAll(); }
-  },
-  onKnockout: () => {
-    const msg = engine.bossKnockedOut();
-    if (ui) { ui.toast(msg, 'error'); ui.renderAll(); }
-  },
-  onToast: (msg, type) => { if (ui) ui.toast(msg, type || 'info'); }
-};
-
-// Leute auf der Straße & Hehler
-world.streetLife.cb = {
-  busy: () => !!world.missions.active || engine.isJailed() || !!engine.activeEvent,
-  onTalk: (npc, x, z) => {
-    sfx.click();
-    const o = engine.streetOffer(npc.id, engine.kiezAt(x, z) || engine.state.homeKiezId);
-    if (!o && ui) ui.toast(`${npc.name}: „Hab grad nichts für dich.“`, 'info');
-  },
-  onSellVehicle: (type) => {
-    const res = engine.sellVehicle(type);
-    sfx.cash();
-    if (ui) { ui.toast(res.msg, res.ok ? 'success' : 'error'); ui.renderAll(); }
-  }
-};
-
-world.cb.onWeaponSlot = (n) => {
-  const target = engine.ownedWeapons()[n - 1];
-  if (!target) return;
-  const res = engine.equip(target.id);
-  if (ui && res.ok) ui.toast(res.msg, 'info');
-};
-
-ui = new UIController(engine, world);
-world.applyQuality();
-shell = new Shell({ engine, world, ui, reporter });
-const tutorial = new Tutorial({ engine, world });
-ui.shell = shell;
-ui.tutorial = tutorial;
-world.cb.onPause = () => shell.togglePause();
-world.inputBlocked = () => shell.blocksGame || engine.isJailed();
-world.renderer.domElement.addEventListener('webglcontextlost', (e) => {
-  e.preventDefault();
-  reporter.capture(new Error('WebGL-Kontext verloren (Grafiktreiber zurückgesetzt)'), { source: 'webgl', fatal: true });
-});
-world.setSelectedDistrict(engine.state.selectedDistrictId, false);
-world.updateTimeOfDay(engine.state.hour);
-ui.renderAll();
-ui.updateStreetBanner(world.getPlayerLocationInfo());
-
-const DEV = import.meta.env.DEV;
-if (DEV && new URLSearchParams(window.location.search).has('debug')) {
-  window.__world = world;
-  window.__engine = engine;
-  window.__ui = ui;
-}
-
-// Optionale Vorschau-Presets (?shot=street|city|mitte_car|night|syndikat)
-const shotPreset = DEV ? new URLSearchParams(window.location.search).get('shot') : null;
-if (shotPreset) {
-  window.__world = world;
-  window.__engine = engine;
-  window.__ui = ui;
-  localStorage.setItem('berlin_syndikat_age_ok', '1');
-  engine.startNewGame({ orgName: 'Kiez-Kommando', bossName: 'Tarek', homeKiezId: 'sonnenallee', background: 'ex_soldat' });
-  engine.state.tutorial.done = true;
-  ui._afterLoad();
-  if (shotPreset !== 'street') {
-    // Fortgeschrittener Spielstand zum Ansehen
-    const s = engine.state;
-    s.tier = 3;
-    s.respect = 520;
-    s.dirtyCash = 48000;
-    s.cleanCash = 26000;
-    for (let i = 0; i < 6; i++) s.crew.push(engine.makeRecruit(['schlaeger', 'dealer', 'fahrer', 'vollstrecker'][i % 4]));
-    ['sonnenallee', 'tempelhofer_damm', 'weissensee'].forEach((id) => {
-      const k = engine.kiez(id);
-      k.owner = 'player'; k.inf = 100; k.rackets = ['ecke', 'schutzgeld'];
+  try {
+    world = new BerlinWorld(container, DISTRICTS, {
+      onSelectDistrict: (districtId) => {
+        engine.selectDistrict(districtId);
+        if (ui) ui.renderAll();
+      },
+      onPlaceBusinessAt: (bizId, districtId, wx, wz) => {
+        const kid = engine.kiezAt(wx, wz) || engine.state.selectedKiezId;
+        const res = engine.buyFront(bizId, kid, wx, wz);
+        if (res.ok) world.syncBusinesses(engine.state.fronts);
+        if (ui) { ui.toast(res.msg, res.ok ? 'success' : 'error'); ui.renderAll(); }
+      },
+      onPlayerMove: (loc) => {
+        if (ui) ui.updateStreetBanner(loc);
+      },
+      onPlayerToast: (msg) => {
+        sfx.click();
+        if (ui) ui.toast(msg, 'info');
+      },
+      onToggleMode: () => {
+        if (ui) ui.setViewMode(world.mode === 'street' ? 'city' : 'street');
+      }
     });
-    engine.buyFront('spaeti', 'sonnenallee');
-    engine.buyFront('shisha', 'sonnenallee');
-    engine._recalcControl(s);
-    world.syncBusinesses(s.fronts);
+  } catch (err) {
+    reporter.capture(err, { source: 'start' });
+    startupFailure(err);
   }
-  if (shotPreset === 'city') {
-    ui.setViewMode('city', true);
-    world.zoom = world.desiredZoom;
-    world.camTarget.copy(world.camDesiredTarget);
-  } else if (shotPreset === 'mitte_car') {
-    world.teleportPlayerToDistrict('mitte');
-    world.player.enterVehicle('sports', '#d9480f');
-    engine.state.wanted = 2;
-  } else if (shotPreset === 'night') {
-    engine.state.hour = 22;
-    world.updateTimeOfDay(22);
-    world.teleportPlayerToDistrict('friedrichshain_kreuzberg');
-  }
+
+  // Straße <-> Spiellogik
+  const W_FIST = { def: { id: 'faust', name: 'Fäuste', type: 'melee', dmg: 14, range: 1.6, rate: 0.35 }, ammo: 0 };
+  world.missions.cb = {
+    getWanted: () => engine.state.wanted,
+    addWanted: (n) => { engine.addWanted(n); if (ui) ui.renderTopHud(); },
+    decayWanted: (n) => engine.decayWanted(n),
+    getTier: () => engine.state.tier,
+    getPoliceLevel: () => ({ ...engine.policeLevel(), tier: engine.state.tier }),
+    kiezAt: (x, z) => engine.kiezAt(x, z),
+    getWeapon: () => {
+      const def = engine.equippedWeapon();
+      return def ? { def, ammo: engine.ammo(def.id) } : W_FIST;
+    },
+    hasWeapon: (id) => id in engine.state.player.weapons,
+    spendAmmo: (id, n) => engine.spendAmmo(id, n),
+    getArmor: () => engine.state.player.armor,
+    setArmor: (v) => { engine.state.player.armor = Math.max(0, v); },
+    getPlayerStats: () => ({
+      maxHp: engine.maxHp(), meleeMult: engine.meleeMult(), schiessen: engine.attr('schiessen'),
+      ausdauer: engine.attr('ausdauer'), crackMult: engine.crackMult(), alarm: engine.alarmChance()
+    }),
+    gainXp: (attr, xp) => engine.gainAttrXp(attr, xp),
+    onVehicleStolen: (type, police) => engine.vehicleStolen(type, police),
+    onComplete: (uid, kiezId, escorts) => {
+      escorts.filter((e) => e.down).forEach((e) => engine.injureMember(e.uid, 18));
+      const msg = engine.completeMission(uid, kiezId, escorts);
+      if (ui) { ui.toast(msg, 'success'); ui.renderAll(); }
+    },
+    onFail: (uid, reason) => {
+      const msg = engine.failMission(uid, reason);
+      if (ui) { ui.toast(msg, 'error'); ui.renderAll(); }
+    },
+    onEscortDown: (uid) => engine.injureMember(uid, 18),
+    onArrest: () => {
+      const msg = engine.bossArrested();
+      if (ui) { ui.toast(msg, 'error'); ui.renderAll(); }
+    },
+    onKnockout: () => {
+      const msg = engine.bossKnockedOut();
+      if (ui) { ui.toast(msg, 'error'); ui.renderAll(); }
+    },
+    onToast: (msg, type) => { if (ui) ui.toast(msg, type || 'info'); }
+  };
+
+  // Leute auf der Straße & Hehler
+  world.streetLife.cb = {
+    busy: () => !!world.missions.active || engine.isJailed() || !!engine.activeEvent,
+    onTalk: (npc, x, z) => {
+      sfx.click();
+      const o = engine.streetOffer(npc.id, engine.kiezAt(x, z) || engine.state.homeKiezId);
+      if (!o && ui) ui.toast(`${npc.name}: „Hab grad nichts für dich.“`, 'info');
+    },
+    onSellVehicle: (type) => {
+      const res = engine.sellVehicle(type);
+      sfx.cash();
+      if (ui) { ui.toast(res.msg, res.ok ? 'success' : 'error'); ui.renderAll(); }
+    }
+  };
+
+  world.cb.onWeaponSlot = (n) => {
+    const target = engine.ownedWeapons()[n - 1];
+    if (!target) return;
+    const res = engine.equip(target.id);
+    if (ui && res.ok) ui.toast(res.msg, 'info');
+  };
+
+  ui = new UIController(engine, world);
+  world.applyQuality();
+  shell = new Shell({ engine, world, ui, reporter });
+  const tutorial = new Tutorial({ engine, world });
+  ui.shell = shell;
+  ui.tutorial = tutorial;
+  world.cb.onPause = () => shell.togglePause();
+  world.inputBlocked = () => shell.blocksGame || engine.isJailed();
+  world.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    reporter.capture(new Error('WebGL-Kontext verloren (Grafiktreiber zurückgesetzt)'), { source: 'webgl', fatal: true });
+  });
+  world.setSelectedDistrict(engine.state.selectedDistrictId, false);
+  world.updateTimeOfDay(engine.state.hour);
   ui.renderAll();
   ui.updateStreetBanner(world.getPlayerLocationInfo());
-}
 
-let lastFrame = performance.now();
-let ambushT = 30;
-let frameErrors = 0;
-
-// Ton startet erst nach der ersten Eingabe (Browser-Regel)
-const startAudio = () => {
-  sfx.startAmbient();
-  sfx.startMusic();
-  window.removeEventListener('pointerdown', startAudio);
-  window.removeEventListener('keydown', startAudio);
-};
-window.addEventListener('pointerdown', startAudio);
-window.addEventListener('keydown', startAudio);
-
-function updateAudio(dt) {
-  const p = world.player;
-  const street = world.mode === 'street';
-  const running = shell.inGame && !shell.blocksGame;
-  const vt = p.vehicleType || '';
-  sfx.setEngine(running && street && Boolean(p.inVehicle), Math.min(1, Math.abs(p.speed || 0) / 30),
-    p.inVehicle === 'bike' ? 'bike' : (['bus', 'van', 'tram'].includes(vt) ? 'heavy' : 'car'));
-  let siren = 0;
-  if (running && street) {
-    world.traffic.policeCars.forEach((c) => {
-      const d = Math.hypot(c.mesh.position.x - p.pos.x, c.mesh.position.z - p.pos.z);
-      siren = Math.max(siren, 1 - d / 260);
-    });
+  const DEV = import.meta.env.DEV;
+  if (DEV && new URLSearchParams(window.location.search).has('debug')) {
+    window.__world = world;
+    window.__engine = engine;
+    window.__ui = ui;
   }
-  sfx.setSiren(engine.state.wanted > 0 ? siren : 0);
-  sfx.setMusicIntensity(running ? engine.state.wanted / 5 : 0);
-  sfx.updateAmbient(dt, { hour: engine.state.hour, busy: street ? 0.7 : 0.3, street: running && street });
-}
 
-function gameFrame(dt) {
-  const startOpen = !document.getElementById('start-modal').classList.contains('hidden');
-  if (!startOpen) engine.tick(dt);
+  // Optionale Vorschau-Presets (?shot=street|city|mitte_car|night|syndikat)
+  const shotPreset = DEV ? new URLSearchParams(window.location.search).get('shot') : null;
+  if (shotPreset) {
+    window.__world = world;
+    window.__engine = engine;
+    window.__ui = ui;
+    localStorage.setItem('berlin_syndikat_age_ok', '1');
+    engine.startNewGame({ orgName: 'Kiez-Kommando', bossName: 'Tarek', homeKiezId: 'sonnenallee', background: 'ex_soldat' });
+    engine.state.tutorial.done = true;
+    ui._afterLoad();
+    if (shotPreset !== 'street') {
+      // Fortgeschrittener Spielstand zum Ansehen
+      const s = engine.state;
+      s.tier = 3;
+      s.respect = 520;
+      s.dirtyCash = 48000;
+      s.cleanCash = 26000;
+      for (let i = 0; i < 6; i++) s.crew.push(engine.makeRecruit(['schlaeger', 'dealer', 'fahrer', 'vollstrecker'][i % 4]));
+      ['sonnenallee', 'tempelhofer_damm', 'weissensee'].forEach((id) => {
+        const k = engine.kiez(id);
+        k.owner = 'player'; k.inf = 100; k.rackets = ['ecke', 'schutzgeld'];
+      });
+      engine.buyFront('spaeti', 'sonnenallee');
+      engine.buyFront('shisha', 'sonnenallee');
+      engine._recalcControl(s);
+      world.syncBusinesses(s.fronts);
+    }
+    if (shotPreset === 'city') {
+      ui.setViewMode('city', true);
+      world.zoom = world.desiredZoom;
+      world.camTarget.copy(world.camDesiredTarget);
+    } else if (shotPreset === 'mitte_car') {
+      world.teleportPlayerToDistrict('mitte');
+      world.player.enterVehicle('sports', '#d9480f');
+      engine.state.wanted = 2;
+    } else if (shotPreset === 'night') {
+      engine.state.hour = 22;
+      world.updateTimeOfDay(22);
+      world.teleportPlayerToDistrict('friedrichshain_kreuzberg');
+    }
+    ui.renderAll();
+    ui.updateStreetBanner(world.getPlayerLocationInfo());
+  }
 
-  // Spielerwerte an die Figur geben
-  world.player.footMult = engine.footMult();
-  world.player.driveMult = engine.driveMult();
-  // Rivalen lauern in feindlichen Revieren
-  ambushT -= dt;
-  if (ambushT <= 0) {
-    ambushT = 25;
-    if (shell.inGame && !shell.blocksGame && world.mode === 'street' && !world.missions.active && !engine.activeEvent && !engine.isJailed()) {
-      const p = world.player.pos;
-      const kid = engine.kiezAt(p.x, p.z, 900);
-      const k = kid ? engine.kiez(kid) : null;
-      const r = k && k.owner && k.owner !== 'player' ? engine.rival(k.owner) : null;
-      if (r && !r.allied && (r.war || r.relation <= -40) && Math.random() < (r.war ? 0.35 : 0.15)) ui.startAmbush(r.id);
+  let lastFrame = performance.now();
+  let ambushT = 30;
+  let frameErrors = 0;
+
+  // Ton startet erst nach der ersten Eingabe (Browser-Regel)
+  const startAudio = () => {
+    sfx.startAmbient();
+    sfx.startMusic();
+    window.removeEventListener('pointerdown', startAudio);
+    window.removeEventListener('keydown', startAudio);
+  };
+  window.addEventListener('pointerdown', startAudio);
+  window.addEventListener('keydown', startAudio);
+
+  function updateAudio(dt) {
+    const p = world.player;
+    const street = world.mode === 'street';
+    const running = shell.inGame && !shell.blocksGame;
+    const vt = p.vehicleType || '';
+    sfx.setEngine(running && street && Boolean(p.inVehicle), Math.min(1, Math.abs(p.speed || 0) / 30),
+      p.inVehicle === 'bike' ? 'bike' : (['bus', 'van', 'tram'].includes(vt) ? 'heavy' : 'car'));
+    let siren = 0;
+    if (running && street) {
+      world.traffic.policeCars.forEach((c) => {
+        const d = Math.hypot(c.mesh.position.x - p.pos.x, c.mesh.position.z - p.pos.z);
+        siren = Math.max(siren, 1 - d / 260);
+      });
+    }
+    sfx.setSiren(engine.state.wanted > 0 ? siren : 0);
+    sfx.setMusicIntensity(running ? engine.state.wanted / 5 : 0);
+    sfx.updateAmbient(dt, { hour: engine.state.hour, busy: street ? 0.7 : 0.3, street: running && street });
+  }
+
+  function gameFrame(dt) {
+    const startOpen = !document.getElementById('start-modal').classList.contains('hidden');
+    if (!startOpen) engine.tick(dt);
+
+    // Spielerwerte an die Figur geben
+    world.player.footMult = engine.footMult();
+    world.player.driveMult = engine.driveMult();
+    // Rivalen lauern in feindlichen Revieren
+    ambushT -= dt;
+    if (ambushT <= 0) {
+      ambushT = 25;
+      if (shell.inGame && !shell.blocksGame && world.mode === 'street' && !world.missions.active && !engine.activeEvent && !engine.isJailed()) {
+        const p = world.player.pos;
+        const kid = engine.kiezAt(p.x, p.z, 900);
+        const k = kid ? engine.kiez(kid) : null;
+        const r = k && k.owner && k.owner !== 'player' ? engine.rival(k.owner) : null;
+        if (r && !r.allied && (r.war || r.relation <= -40) && Math.random() < (r.war ? 0.35 : 0.15)) ui.startAmbush(r.id);
+      }
+    }
+
+    world.render(engine.getWantedStars());
+    ui.updateFloatingLabels();
+    ui.updateFrameHud(dt);
+    ui.renderMinimap();
+    shell.frame(dt);
+    tutorial.update(dt, shell.inGame && !shell.blocksGame && !engine.isJailed());
+    updateAudio(dt);
+  }
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.1, (now - lastFrame) / 1000);
+    lastFrame = now;
+    try {
+      gameFrame(dt);
+      frameErrors = 0;
+    } catch (err) {
+      // Ein Fehler pro Bild darf das Spiel nicht einfrieren; wiederholt er sich, Fehlerdialog
+      frameErrors += 1;
+      reporter.capture(err, { source: 'frame', fatal: frameErrors === 3 });
+      if (DEV) console.error(err);
     }
   }
 
-  world.render(engine.getWantedStars());
-  ui.updateFloatingLabels();
-  ui.updateFrameHud(dt);
-  ui.renderMinimap();
-  shell.frame(dt);
-  tutorial.update(dt, shell.inGame && !shell.blocksGame && !engine.isJailed());
-  updateAudio(dt);
-}
-
-function animate(now) {
+  shell.boot();
   requestAnimationFrame(animate);
-  const dt = Math.min(0.1, (now - lastFrame) / 1000);
-  lastFrame = now;
-  try {
-    gameFrame(dt);
-    frameErrors = 0;
-  } catch (err) {
-    // Ein Fehler pro Bild darf das Spiel nicht einfrieren; wiederholt er sich, Fehlerdialog
-    frameErrors += 1;
-    reporter.capture(err, { source: 'frame', fatal: frameErrors === 3 });
-    if (DEV) console.error(err);
-  }
 }
-
-shell.boot();
-requestAnimationFrame(animate);

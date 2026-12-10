@@ -23,6 +23,14 @@ function fail(err) {
   document.body.appendChild(box);
 }
 
+// Offline-Cache nur im fertigen Build (im Dev-Server würde er Änderungen verdecken)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  /* global __BUILD_ID__ */
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`./sw.js?v=${__BUILD_ID__}`).catch(() => { /* ohne Cache weiter */ });
+  });
+}
+
 function hasWebGL2() {
   try { return Boolean(document.createElement('canvas').getContext('webgl2')); } catch { return false; }
 }
@@ -35,7 +43,8 @@ function hasWebGL2() {
     const game = import('./game.js');
     await loadOverview((p) => setProgress(0.05 + p * 0.75, 'Lade Stadtplan …'));
     setProgress(0.85, 'Baue Berlin …');
-    await game;
+    const { startGame } = await game;
+    startGame();
     setProgress(1, 'Bereit');
     if (loader) {
       loader.classList.add('done');
