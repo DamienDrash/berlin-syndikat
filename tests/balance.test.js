@@ -24,25 +24,31 @@ function playDay(engine) {
     }
   }
   // Kieze sichern / angreifen
-  s.kieze.filter((k) => !k.owner && k.inf >= 100).forEach((k) => engine.claimKiez(k.id));
+  s.kieze.filter((k) => !k.owner && k.inf >= 100).forEach((k) => { const r = engine.claimKiez(k.id); if (process.env.DIAG && !r.ok) console.log('claim', k.id, r.msg); });
   if (s.tier >= 2) {
     const t = s.kieze.filter((k) => k.owner && k.owner !== 'player')
       .map((k) => ({ k, pv: engine.attackPreview(k.id) })).sort((a, b) => b.pv.chance - a.pv.chance)[0];
-    if (t && t.pv.chance > 0.6 && t.pv.team.length >= engine.minAttackTeam()) engine.attackKiez(t.k.id);
+    if (process.env.DIAG && s.day % 50 === 0) console.log('DIAG Tag', s.day, 'best', t && t.k.id, t && t.pv.chance.toFixed(2), 'team', t && t.pv.team.length, 'inf', s.kieze.filter((k) => !k.owner || k.owner === 'player').map((k) => k.id + ':' + Math.round(k.inf) + (k.owner ? 'P' : '')).join(' '));
+    if (t && t.pv.chance > 0.45 && t.pv.team.length >= engine.minAttackTeam()) { const r = engine.attackKiez(t.k.id); if (process.env.DIAG) console.log('attack', r.ok, r.msg.slice(0, 60)); }
   }
   // Leute: nur einstellen, wenn eine Woche Lohn gedeckt ist
   const daily = engine.getDailySummary();
   const burn = daily.crewWages + daily.officialWages + daily.upkeep + daily.overhead;
   (s.recruits || []).slice().forEach((r) => {
+    if (s.crew.length >= 8 + s.tier * 8) return;
     const cost = engine.recruitCost(r);
     if (s.dirtyCash - cost > burn * 7 + 500 && s.respect >= (r.minRespect || 0)) engine.hireRecruit(r.uid);
   });
   // Aufgaben verteilen
   const ks = engine.ownedKieze();
   const home = ks[0] ? ks[0].id : s.homeKiezId;
-  s.crew.filter((m) => m.uid !== 'boss' && m.status === 'frei').forEach((m, i) => {
+  // Reserve für Angriffe frei lassen; ein Teil dealt im aussichtsreichsten freien Kiez
+  const target = s.kieze.filter((k) => !k.owner).sort((a, b) => b.inf - a.inf)[0];
+  const freeCrew = s.crew.filter((m) => m.uid !== 'boss' && m.status === 'frei');
+  freeCrew.slice(engine.minAttackTeam() + 1).forEach((m, i) => {
+    if (target && i % 3 === 0 && engine.assignTask(m.uid, 'dealen', target.id).ok) return;
     const opts = i % 4 === 3 && ks.length ? ['wache'] : ['dealen', 'schutzgeld', 'autoklau', 'rotlicht', 'ueberfall'];
-    for (const t of opts) if (engine.assignTask(m.uid, t, ks.length ? ks[i % ks.length].id : home).ok) break;
+    for (const tk of opts) if (engine.assignTask(m.uid, tk, ks.length ? ks[i % ks.length].id : home).ok) break;
   });
   // Firmen und Beamte
   FRONTS.forEach((f) => {

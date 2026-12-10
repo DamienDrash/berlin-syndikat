@@ -542,6 +542,21 @@ export class GameEngine {
     return ok.length ? pick(ok) : null;
   }
 
+  // Wo ein Kontakt-Auftrag spielt: meist im Heimatkiez, sonst in freien Kiezen desselben Bezirks
+  // oder dort, wo man schon Fuß gefasst hat – so wächst Einfluss auch außerhalb des Heimatkiezes
+  _offerKiez() {
+    const s = this.state;
+    if (Math.random() < 0.5) return s.homeKiezId;
+    const homeDist = KIEZ_DEF.get(s.homeKiezId)?.districtId;
+    const free = s.kieze.filter((k) => k.id !== s.homeKiezId && !k.owner);
+    const near = free.filter((k) => k.inf > 0 || KIEZ_DEF.get(k.id).districtId === homeDist);
+    // Gibt es nahe nichts Freies mehr, schicken die Kontakte einen in den nächsten freien Kiez der Stadt
+    const cand = near.length ? near : (free.length ? [free.sort((a, b) => b.inf - a.inf)[0]] : []);
+    const own = s.kieze.filter((k) => k.owner === 'player' && k.id !== s.homeKiezId);
+    const all = cand.concat(own);
+    return all.length ? pick(all).id : s.homeKiezId;
+  }
+
   // Kontakte melden sich mit neuen Aufträgen
   _ensureOffers(force = false) {
     const s = this.state;
@@ -554,7 +569,7 @@ export class GameEngine {
       if (!force && Math.random() > (mine === 0 ? 0.1 : 0.03)) return;
       const tpl = this._pickTpl(def.pool);
       if (!tpl) return;
-      this._makeOffer(tpl, { kind: 'kontakt', id: cid, name: `${def.name} (${def.role})` }, s.homeKiezId);
+      this._makeOffer(tpl, { kind: 'kontakt', id: cid, name: `${def.name} (${def.role})` }, this._offerKiez());
       if (!force && this.cb.onToast) this.cb.onToast(`📱 ${def.name}: neuer Auftrag „${tpl.name}“`, 'info');
     });
   }
@@ -1678,7 +1693,9 @@ export class GameEngine {
       }
 
       // Ausbreitung in unorganisierte Kieze
-      if (daily && Math.random() < 0.07) {
+      // Ein Rest freier Kieze bleibt immer, damit der Aufstieg offen bleibt
+      const neutral = s.kieze.filter((k) => !k.owner).length;
+      if (daily && neutral > 8 && Math.random() < 0.05) {
         const dists = new Set(owned.map((k) => KIEZ_DEF.get(k.id).districtId).concat([r.district]));
         const free = s.kieze.filter((k) => !k.owner && k.inf < 50 && k.id !== s.homeKiezId && dists.has(KIEZ_DEF.get(k.id).districtId));
         if (free.length) {

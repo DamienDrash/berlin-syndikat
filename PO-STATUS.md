@@ -1,0 +1,41 @@
+# PO-STATUS · Berlin Syndikat
+
+**Phase:** 3 (Release-Vorbereitung)
+**Fortschritt:** 82 % (belegt, siehe ROADMAP.md)
+**Roadmap-Status:** Entwurf (2026-12-10) — Übernahme durch Damien steht aus
+**Version:** 1.0.0 (Build siehe `git rev-parse --short HEAD`)
+**Vertrieb:** in Entwicklung
+**Plattformen:** Web (Chrome, Edge, Firefox, Safari mit WebGL 2)
+
+---
+
+## Freigaben und Entscheidungen von Damien
+
+- 2026-12-10: GTA/SimCity entfernen, ODbL nennen, Altersfreigabe 18 kennzeichnen, Bezeichnungen nah am Original aber verfremdet, Pflichtangaben, Fenstertest, U-Haft mit Schwächung und Beobachtung, Tutorial, Menüs, Migration, Git mit historischen Commits, Tests, Leistung, GitHub Pages, Fehlerberichte, Feinschliff.
+
+## Offene Fragen
+
+1. **Impressum-Angaben?** `src/config.js` enthält Platzhalter; ohne echte Angaben darf das Spiel in Deutschland nicht öffentlich angeboten werden. *Default:* Damien trägt Name, ladungsfähige Anschrift und E-Mail ein.
+2. **GitHub-Repository öffentlich anlegen und pushen (GO-1)?** Name in `src/config.js`: `DamienDrash/berlin-syndikat`. *Default:* Repository anlegen, Pages auf „GitHub Actions“ stellen, pushen.
+3. **Medienrechtliche Prüfung vor Release?** Altersfreigabe (Selbstkennzeichnung statt USK/IARC), Darstellung von Clans und Behörden. *Default:* kurze Prüfung durch Fachanwältin/Fachanwalt vor öffentlichem Link.
+4. **Grafiken: Stil an das Spiel angleichen?** Die ChatGPT-Entwürfe sind fotorealistisch und nutzen den Berliner Wappenbären. *Default:* Neuauflage im Pixel-/Low-Poly-Stil des Spiels mit eigenem Bären (Prompt siehe Gespräch vom 2026-12-10).
+5. **Lizenz des Quellcodes?** Ohne Lizenz sind alle Rechte vorbehalten, auch bei öffentlichem Repository. *Default:* vorerst keine Lizenz.
+
+## ESKALIERT-Flags
+
+- *(keine)*
+
+## Abweichungen zwischen Plan und Code
+
+- *(keine bekannt)*
+
+## Tageslog
+
+### 2026-12-10
+- Git eingerichtet, Historie aus Sicherungen und Zeitstempeln in 5 Commits nachgebildet.
+- Release-Paket umgesetzt: Hülle (Altersabfrage, Titel, Pause, Spielstände, Einstellungen, Rechtliches), Fehlerberichte, Ton, Leistung, Service Worker, Pages-Workflow, 26 Tests, README.
+- Fenstertest bis zum Sieg; Fix: Aufstieg konnte festfahren, wenn Rivalen alle freien Kieze besetzten.
+
+## WORKER-ENDE
+
+- *(kein Watchdog — App-Projekt)*

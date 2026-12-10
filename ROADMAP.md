@@ -1,0 +1,67 @@
+# ROADMAP · Berlin Syndikat
+
+**Stand:** 2026-12-10 · **Fortschritt: 82 %** (gewichtet, belegt)
+
+Browserspiel ab 18: selbst auf der echten Karte Berlins spielen und gleichzeitig ein Syndikat vom Einzelgänger zur Großfamilie führen. „Fertig“ heißt: öffentlich auf GitHub Pages spielbar, rechtlich sauber gekennzeichnet, ausbalanciert und getestet.
+
+Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
+
+## M1 · Kernfunktionen · Gewicht 30 · erfüllt: 27
+
+- [x] **M1.1 Echte Berlin-Karte** — Beleg: 4.151 OSM-Kacheln in `public/osm/tiles`, Commit `517c331`
+- [x] **M1.2 Fahrzeuge und Figuren im eigenen Stil** — Beleg: `src/engine/models.js`, Commit `c0a2b46`
+- [x] **M1.3 Spielsystem Einzelgänger bis Großfamilie** — Beleg: Commit `85fcf31`; Durchlauf bis Sieg im Browser (2026-12-10)
+- [x] **M1.4 Figur, Aufträge, Fahrzeugklau, Waffen, Crew-Aufgaben** — Beleg: Commit `bf5c4ef`, Fenstertest 2026-12-10
+- [x] **M1.5 Haft-Folgen (geschwächt, Beobachtung)** — Beleg: Test „U-Haft und Beobachtung“ grün, Commit `b823bae`
+- [x] **M1.6 Aufstieg ohne Festfahren** — Beleg: Tests „Kein Festfahren im Aufstieg“ grün, Commit `31af7ff`
+- [x] **M1.7 Zusätzliche Aufträge** — Beleg: 6 neue Aufträge, Katalog-Test grün, Commit `81c8293`
+- [~] **M1.8 Balance** — in Arbeit: Balance-Simulation `npm run sim:balance` vorhanden, Auswertung und Feinjustierung offen
+- [ ] **M1.9 Englische Sprachfassung** — Texte liegen fest im Code, i18n fehlt
+
+## M2 · Stabilität und Qualität · Gewicht 15 · erfüllt: 13
+
+- [x] **M2.1 Spielstände mit Plätzen, Rückfallkopie, Migration** — Beleg: 8 Tests in `tests/saveStore.test.js` grün
+- [x] **M2.2 Absturzschutz** — Beleg: Fehler pro Bild abgefangen, Absturzdialog, WebGL-Verlust erkannt (`src/game.js`)
+- [x] **M2.3 Fenstertest Start bis Sieg** — Beleg: Chrome, 2026-12-10, ohne Konsolenfehler, Siegbildschirm erreicht
+- [~] **M2.4 Browser-Matrix** — in Arbeit: nur Chrome geprüft; Firefox, Safari, Edge offen
+
+## M3 · Sicherheit und Datenschutz · Gewicht 15 · erfüllt: 12
+
+- [x] **M3.1 Strenge CSP im Build** — Beleg: `vite.config.js`, Build in Chrome ohne CSP-Verstöße
+- [x] **M3.2 Fehlerberichte ohne Personendaten, Senden nur auf Wunsch** — Beleg: 4 Tests in `tests/errorReport.test.js` grün
+- [x] **M3.3 Datenschutzerklärung im Spiel** — Beleg: Menü → Rechtliches → Datenschutz (`src/ui/shell.js`)
+- [ ] 👤 **M3.4 Impressum ausfüllen** — Entscheidung Damien: Name, Anschrift, E-Mail (Offene Frage 1)
+- [ ] 👤 **M3.5 Rechtliche Prüfung** — Medienrecht: Altersfreigabe, Darstellung, Marken (Offene Frage 3)
+
+## M4 · Tests und CI · Gewicht 10 · erfüllt: 9
+
+- [x] **M4.1 Automatische Tests** — Beleg: `npm test` 26/26 grün (2026-12-10)
+- [x] **M4.2 CI-Workflow** — Beleg: `.github/workflows/pages.yml` (Tests, Build, Größenprüfung, Deploy)
+- [ ] **M4.3 CI auf GitHub einmal grün** — wartet auf Push (GO-1)
+
+## M5 · Release und Vertrieb · Gewicht 15 · erfüllt: 9
+
+- [x] **M5.1 Marken entfernt (GTA, SimCity)** — Beleg: Commit `0628d57`
+- [x] **M5.2 ODbL-Hinweis sichtbar** — Beleg: Ladebildschirm, Titel, Fußleiste, Menü → Lizenzen
+- [x] **M5.3 Altersfreigabe gekennzeichnet** — Beleg: Altersabfrage 18+ beim ersten Start, Meta `rating=adult`
+- [x] **M5.4 Leistung** — Beleg: Bundle 1,97 MB → 316 kB, Service Worker cacht Kacheln (Messung 2026-12-10)
+- [ ] 👤 **M5.5 GitHub-Repository und Pages aktivieren** — Freigabe Damien (GO-1)
+- [ ] 👤 **M5.6 Logo, App-Icon, Favicon, Teaser** — Grafiken in Arbeit, Überarbeitung nötig (Offene Frage 4)
+
+## M6 · Barrierefreiheit und Gestaltung · Gewicht 10 · erfüllt: 7
+
+- [x] **M6.1 Textgröße, Farbsehschwäche, weniger Bewegung, Tastenbelegung** — Beleg: Menü → Einstellungen
+- [x] **M6.2 Ton mit Kanälen und Musik** — Beleg: `src/engine/sound.js`, Commit `cda51ae`
+- [x] **M6.3 Einführung** — Beleg: `src/ui/tutorial.js`, Fenstertest Schritte 1–4 abgehakt
+- [ ] **M6.4 Animationen** — Treffer, Sterben, Ein-/Aussteigen fehlen
+- [ ] **M6.5 Bedienung per Gamepad und Touch** — nicht unterstützt
+
+## M7 · Dokumentation · Gewicht 5 · erfüllt: 5
+
+- [x] **M7.1 README** — Beleg: `README.md` mit Screenshots, Steuerung, Architektur, Lizenzen
+- [x] **M7.2 Projektstand** — Beleg: `ROADMAP.md`, `PO-STATUS.md`
+
+## Bewusst nicht im Umfang
+
+- Mehrspieler, Konten, Server
+- Steam-/Desktop-Fassung (erst nach Web-Release)
