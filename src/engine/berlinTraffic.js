@@ -10,6 +10,7 @@ import { settings } from './settings.js';
 const KEEP_RADIUS = 750;
 const PED_KEEP_RADIUS = 180;
 const NET_RADIUS = 750;
+const JUMP = 60;                        // so weit bewegt sich die Figur nur bei einem Ortssprung zwischen zwei Bildern
 const GROUND_Y = 0.28;
 
 // Lebenspunkte im Verkehr (Straßenbahnen sind unzerstörbar)
@@ -274,8 +275,8 @@ export class BerlinTrafficSystem {
     // Passanten bleiben in der Nähe (knapp außerhalb des Bildes neu), damit Gehwege belebt sind
     const ped = a.type === 'ped';
     const spot = ped
-      ? net.randomSpot(px, pz, initial ? 6 : 75, initial ? 140 : 160)
-      : net.randomSpot(px, pz, initial ? 15 : 220, initial ? 450 : 600);
+      ? net.randomSpot(px, pz, initial ? 6 : 75, initial ? 140 : 160, initial ? 160 : 24)
+      : net.randomSpot(px, pz, initial ? 15 : 220, initial ? 450 : 600, initial ? 160 : 24);
     if (!spot) {
       a.line = null;
       a.mesh.visible = false;
@@ -593,6 +594,18 @@ export class BerlinTrafficSystem {
     if (active && playerPos) {
       const px = playerPos.x, pz = playerPos.z;
       this._netTimer -= dt;
+      // Nach einem Ortssprung wird die neue Umgebung wie beim Spielstart sofort belebt, sobald ihre Kachel da ist
+      if (this._last && Math.hypot(px - this._last.x, pz - this._last.z) > JUMP) this._jumped = true;
+      this._last = { x: px, z: pz };
+      if (this._jumped && this.nets.car.lines.length && this.tiles.isLoadedAt(px, pz)) {
+        this._jumped = false;
+        this._netTimer = 1.0;
+        this._rebuildNets(px, pz);
+        this.agents.forEach((a) => {
+          const d = a.line ? Math.hypot(a.mesh.position.x - px, a.mesh.position.z - pz) : Infinity;
+          if (d > (a.type === 'ped' ? 140 : 450)) this._respawn(a, px, pz, true);
+        });
+      }
       const moved = Math.hypot(px - this._netCenter.x, pz - this._netCenter.z);
       if (this._netTimer <= 0 && (this.tiles.version !== this._netVersion || moved > 200)) {
         this._netTimer = 1.0;
