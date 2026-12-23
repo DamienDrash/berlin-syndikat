@@ -37,7 +37,12 @@ function playDay(engine) {
   // Kieze sichern / angreifen
   s.kieze.filter((k) => !k.owner && k.inf >= 100).forEach((k) => { const r = engine.claimKiez(k.id); if (process.env.DIAG && !r.ok) console.log('claim', k.id, r.msg); });
   if (s.tier >= 2) {
-    const t = s.kieze.filter((k) => k.owner && k.owner !== 'player')
+    // Kein einziger Kiez: die acht Stärksten vom Dealen abziehen, statt mit dem Rest auf eine gute Gelegenheit zu warten
+    if (!engine.ownedKieze().length) {
+      s.crew.filter((m) => m.uid !== 'boss' && ['frei', 'aufgabe'].includes(m.status)).sort((a, c) => c.kampf - a.kampf).slice(0, 8)
+        .forEach((m) => { if (m.status === 'aufgabe') engine.clearTask(m.uid, true); });
+    }
+    const t = s.kieze.filter((k) => k.owner && k.owner !== 'player' && !(engine.rival(k.owner)?.relation >= 25 && !engine.rival(k.owner).war))
       .map((k) => ({ k, pv: engine.attackPreview(k.id) })).sort((a, b) => b.pv.chance - a.pv.chance)[0];
     if (process.env.DIAG && s.day % 50 === 0) console.log('DIAG Tag', s.day, 'best', t && t.k.id, t && t.pv.chance.toFixed(2), 'team', t && t.pv.team.length, 'inf', s.kieze.filter((k) => !k.owner || k.owner === 'player').map((k) => k.id + ':' + Math.round(k.inf) + (k.owner ? 'P' : '')).join(' '));
     if (t && t.pv.chance > 0.45 && t.pv.team.length >= engine.minAttackTeam()) { const r = engine.attackKiez(t.k.id); if (process.env.DIAG) console.log('attack', r.ok, r.msg.slice(0, 60)); }
@@ -85,7 +90,7 @@ describe.runIf(process.env.BALANCE)('Balance', () => {
   it('Zeit bis zu jeder Stufe', async () => {
     const RUNS = Number(process.env.RUNS || 6);
     const MAX_DAYS = Number(process.env.DAYS || 900);
-    const results = [];
+    const results = [], gaps = {};
     for (let r = 0; r < RUNS; r++) {
       await new Promise((done) => setImmediate(done));   // Vitest zwischendurch zu Wort kommen lassen
       const { engine } = makeEngine({ background: ['schlaeger', 'dealer', 'taxifahrer', 'ex_soldat'][r % 4] });
@@ -110,6 +115,7 @@ describe.runIf(process.env.BALANCE)('Balance', () => {
         playDay(engine);
         if (!reached[engine.state.tier]) reached[engine.state.tier] = engine.state.day;
         if (engine.state.dirtyCash < 0) broke += 1;
+        if (process.env.LUECKEN && !engine.state.victory) engine.tierChecklist().filter((c) => !c.ok).forEach((c) => { const k = `${engine.state.tier} ${c.label}`; gaps[k] = (gaps[k] || 0) + 1; });
         if (process.env.TRACE && d % 100 === 0) { const st = engine.state; const ch = engine.tierCheck ? engine.tierCheck() : null; console.log('T', st.day, 'tier', st.tier, 'resp', Math.round(st.respect), 'crew', st.crew.length, 'kieze', engine.ownedKieze().length, 'dirty', Math.round(st.dirtyCash), ch ? JSON.stringify(ch).slice(0, 200) : ''); }
       }
       const s = engine.state;
@@ -118,6 +124,7 @@ describe.runIf(process.env.BALANCE)('Balance', () => {
     const fmtH = (d) => (d ? `${d} (${(d * SEC_PER_DAY / 3600).toFixed(1)} h)` : '—');
     console.log(results.map((x) => `${x.bg.padEnd(10)} ` + [2, 3, 4, 5].map((t) => `S${t}: ${fmtH(x.reached[t])}`).join(' | ')
       + ` | Ende Tag ${x.day}: Stufe ${x.tier}, ${x.kieze} Kieze, ${x.crew} Leute, ${x.fronts} Firmen, ${x.officials} Beamte, ${x.cash.toLocaleString('de-DE')} €, Akte ${x.heat}, pleite ${x.broke}, Kapitel ${x.chapters}, Aufträge ${x.missions}, Festnahmen ${x.arrests}${x.victory ? ', SIEG' : `, offen: ${x.open}`}`).join('\n'));
+    if (process.env.LUECKEN) console.log('Tage je fehlender Bedingung', JSON.stringify(gaps, null, 1));
     void TIERS;
   }, 600000);
 });

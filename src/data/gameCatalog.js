@@ -34,13 +34,13 @@ export const TIERS = [
   {
     id: 4, name: 'Syndikat', subtitle: 'Organisiert über Bezirksgrenzen',
     maxCrew: 30,
-    req: { respect: 5000, crew: 20, kieze: 12, fronts: 5, officials: 4 },
+    req: { respect: 7000, crew: 20, kieze: 12, fronts: 5, officials: 4 },
     description: 'Arbeitsteilig und diskret: Container-Logistik, Türsteher-Monopole, Staatsanwälte und Richter auf der Gehaltsliste.'
   },
   {
     id: 5, name: 'Großfamilie', subtitle: 'Die Unterwelt Berlins',
     maxCrew: 60,
-    req: { respect: 14000, crew: 40, kieze: 22, fronts: 8, officials: 8, highOfficial: true },
+    req: { respect: 18000, crew: 40, kieze: 22, fronts: 8, officials: 8, highOfficial: true },
     description: 'Die Familie regiert die Berliner Unterwelt. Bürgermeister, Senatsverwaltung und Abgeordnete stehen auf deiner Gehaltsliste.'
   }
 ];
