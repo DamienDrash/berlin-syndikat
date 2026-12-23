@@ -1,6 +1,20 @@
 import { describe, it, expect } from 'vitest';
 import { makeEngine, autoEvents, advance } from './helpers.js';
 
+describe('Geldwäsche', () => {
+  it('lässt genug Schwarzgeld für Löhne und Beamte in der Kasse', () => {
+    const { engine } = makeEngine();
+    autoEvents(engine);
+    const s = engine.state;
+    s.tier = 4;
+    engine.getDailySummary = () => ({ racket: 0, clean: 0, launderCap: 50000, tasks: 0, crewWages: 1000, officialWages: 800, upkeep: 200, overhead: 0, heatDelta: 0, respectDaily: 0 });
+    s.dirtyCash = 10000; s.cleanCash = 0; s.hour = 1;
+    advance(engine, 12);
+    expect(s.dirtyCash).toBeCloseTo(6000);
+    expect(s.cleanCash).toBeCloseTo(3400);
+  });
+});
+
 describe('U-Haft und Beobachtung', () => {
   it('zieht die Schusswaffe ein und entlässt geschwächt unter Beobachtung', () => {
     const { engine } = makeEngine({ background: 'ex_soldat' });

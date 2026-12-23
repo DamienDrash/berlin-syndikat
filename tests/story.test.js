@@ -8,9 +8,8 @@ import { RIVALS, DISTRICTS } from '../src/data/gameCatalog.js';
 import { STEP_KINDS } from '../src/engine/storySteps.js';
 import { WEATHER } from '../src/engine/weather.js';
 import { geoToWorld } from '../src/data/berlinMapGeo.js';
-import { Talk } from '../src/engine/talk.js';
 import { migrate, SAVE_VERSION } from '../src/engine/saveStore.js';
-import { makeEngine } from './helpers.js';
+import { makeEngine, playChapter } from './helpers.js';
 
 const newGame = (opts) => makeEngine(opts).engine;
 const TYPES = [...Object.keys(STEP_KINDS), 'goto', 'drive', 'hold', 'fight'];
@@ -139,7 +138,7 @@ describe('Geschichten: Orte', () => {
     const pos = (id) => geoToWorld(PLACES[id].lat, PLACES[id].lon);
     const bad = steps.filter(({ s }) => ['tail', 'chase'].includes(s.type) && s.from).map(({ s, where }) => {
       const a = pos(s.from), b = pos(s.to), d = Math.round(Math.hypot(a.x - b.x, a.z - b.z));
-      const [min, max] = s.car ? [900, 5000] : s.type === 'chase' ? [400, 1600] : [180, 560];
+      const [min, max] = s.car ? [900, 5000] : s.type === 'chase' ? [400, 1600] : [180, 430];
       return d < min || d > max ? `${where}: ${d} m` : null;
     }).filter(Boolean);
     expect(bad).toEqual([]);
@@ -177,29 +176,7 @@ function playArc(engine, arc, pick) {
     }
     const run = book.begin(arc.id);
     expect(run).toBeTruthy();
-    let i = run.from, paused = false;
-    for (; i < run.job.steps.length; i++) {
-      const st = run.job.steps[i];
-      if (st.if && !book.test(st.if)) continue;
-      if (st.need && !book.needMet(st.need)) { book.checkpoint(i); book.interrupt(); paused = true; break; }
-      const lists = st.type === 'choice' ? [book.choiceLines(st)] : st.type === 'talk' ? [st.lines] : st.spots ? st.spots.map((x) => x.lines) : [];
-      lists.forEach((lines) => {
-        const talk = new Talk(lines, { test: (c) => book.test(c), apply: (f) => book.apply(f), canPay: (n) => book.canPay(n) });
-        let n = 0;
-        while (!talk.done) {
-          if (++n > 300) throw new Error(`${arc.id}: Gespräch endet nicht`);
-          if (talk.cur.ask) {
-            const can = talk.cur.ask.map((_, k) => k).filter((k) => talk.usable(k));
-            const k = can[pick(can.length)];
-            seen.add(talk.cur.ask[k]);
-            talk.choose(k);
-          } else talk.next();
-        }
-      });
-      if (st.duel) book.apply({ set: { [st.duel]: ['gewonnen', 'verloren', 'abgebrochen'][pick(3)] } });
-      if (st.type === 'race' && st.flag) book.apply({ set: { [st.flag]: ['gewonnen', 'verloren'][pick(2)] } });
-      if (st.score) book.apply({ set: { [st.score]: pick(2) ? 95 : 20 } });
-    }
+    const paused = !playChapter(engine, run, pick, seen);
     if (!paused) expect(engine.completeMission('story', null, [])).toBeTruthy();
     expect(engine.activeJob).toBe(null);
   }

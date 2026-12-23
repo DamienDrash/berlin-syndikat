@@ -1,5 +1,6 @@
 import { GameEngine } from '../src/engine/gameState.js';
 import { SaveStore } from '../src/engine/saveStore.js';
+import { Talk } from '../src/engine/talk.js';
 
 export class MemStorage {
   constructor() { this.m = new Map(); this.quota = Infinity; }
@@ -38,4 +39,34 @@ export function advance(engine, hours) {
     engine._advanceHour();
     if (engine.activeEvent && engine.cb.onEvent) engine.cb.onEvent(engine.activeEvent);
   }
+}
+
+// Ein begonnenes Kapitel (run von story.begin) mit zufälligen Antworten durchspielen; pick(n) wählt 0 bis n-1.
+// Gibt false zurück, wenn es unterwegs auf Uhrzeit oder Wetter warten muss.
+export function playChapter(engine, run, pick, seen = new Set()) {
+  const book = engine.story;
+  let i = run.from, paused = false;
+  for (; i < run.job.steps.length; i++) {
+    const st = run.job.steps[i];
+    if (st.if && !book.test(st.if)) continue;
+    if (st.need && !book.needMet(st.need)) { book.checkpoint(i); book.interrupt(); paused = true; break; }
+    const lists = st.type === 'choice' ? [book.choiceLines(st)] : st.type === 'talk' ? [st.lines] : st.spots ? st.spots.map((x) => x.lines) : [];
+    lists.forEach((lines) => {
+      const talk = new Talk(lines, { test: (c) => book.test(c), apply: (f) => book.apply(f), canPay: (n) => book.canPay(n) });
+      let n = 0;
+      while (!talk.done) {
+        if (++n > 300) throw new Error(`${engine.story.running?.arc}: Gespräch endet nicht`);
+        if (talk.cur.ask) {
+          const can = talk.cur.ask.map((_, k) => k).filter((k) => talk.usable(k));
+          const k = can[pick(can.length)];
+          seen.add(talk.cur.ask[k]);
+          talk.choose(k);
+        } else talk.next();
+      }
+    });
+    if (st.duel) book.apply({ set: { [st.duel]: ['gewonnen', 'verloren', 'abgebrochen'][pick(3)] } });
+    if (st.type === 'race' && st.flag) book.apply({ set: { [st.flag]: ['gewonnen', 'verloren'][pick(2)] } });
+    if (st.score) book.apply({ set: { [st.score]: pick(2) ? 95 : 20 } });
+  }
+  return !paused;
 }

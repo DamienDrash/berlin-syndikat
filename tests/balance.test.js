@@ -2,7 +2,8 @@
 // Läuft nur mit BALANCE=1 (npm run sim:balance), weil sie zufallsabhängig und langsam ist.
 import { describe, it } from 'vitest';
 import { FRONTS, OFFICIALS, TIERS } from '../src/data/gameCatalog.js';
-import { makeEngine, autoEvents } from './helpers.js';
+import { ARCS, PLACES } from '../src/data/story/index.js';
+import { makeEngine, autoEvents, playChapter } from './helpers.js';
 
 const SEC_PER_DAY = 1.6 * 24;
 const MISSIONS_PER_DAY = 0.4;     // ein Auftrag dauert real 1–3 Minuten
@@ -21,6 +22,16 @@ function playDay(engine) {
         if (Math.random() < SUCCESS) engine.completeMission(o.uid, o.kiezId, []);
         else engine.failMission(o.uid, Math.random() < 0.3 ? 'Festnahme' : 'gescheitert');
       }
+    }
+  }
+  // Geschichten (STORIES=1): etwa ein Kapitel auf vier Aufträge, Antworten zufällig
+  if (process.env.STORIES && !engine.isJailed() && !engine.activeJob && Math.random() < 0.1) {
+    const open = engine.story.open();
+    const arc = open[Math.floor(Math.random() * open.length)];
+    if (arc) {
+      if (engine.story.status(arc) === 'wartet') { const m = engine.story.waitFor(arc); if (m !== null && m < 1440) engine.skipMinutes(m + 1); }
+      const run = engine.story.begin(arc.id);
+      if (run && playChapter(engine, run, (n) => Math.floor(Math.random() * n))) engine.completeMission('story', null, []);
     }
   }
   // Kieze sichern / angreifen
@@ -75,6 +86,7 @@ describe.runIf(process.env.BALANCE)('Balance', () => {
     const results = [];
     for (let r = 0; r < RUNS; r++) {
       const { engine } = makeEngine({ background: ['schlaeger', 'dealer', 'taxifahrer', 'ex_soldat'][r % 4] });
+      if (process.env.STORIES) engine.story.attach({ ARCS, PLACES });
       autoEvents(engine);
       // Haftbefehl wie ein vernünftiger Spieler: Kanzlei, sonst stellen (nicht endlos untertauchen)
       const ae = engine.cb.onEvent;
@@ -98,11 +110,11 @@ describe.runIf(process.env.BALANCE)('Balance', () => {
         if (process.env.TRACE && d % 100 === 0) { const st = engine.state; const ch = engine.tierCheck ? engine.tierCheck() : null; console.log('T', st.day, 'tier', st.tier, 'resp', Math.round(st.respect), 'crew', st.crew.length, 'kieze', engine.ownedKieze().length, 'dirty', Math.round(st.dirtyCash), ch ? JSON.stringify(ch).slice(0, 200) : ''); }
       }
       const s = engine.state;
-      results.push({ bg: s.player.background, reached, tier: s.tier, day: s.day, kieze: engine.ownedKieze().length, crew: s.crew.length, fronts: s.fronts.length, officials: Object.keys(s.officials).length, cash: Math.round(s.dirtyCash + s.cleanCash), heat: Math.round(s.heat), broke, victory: s.victory, missions: s.stats.missions, arrests: s.stats.arrests });
+      results.push({ bg: s.player.background, reached, tier: s.tier, day: s.day, kieze: engine.ownedKieze().length, crew: s.crew.length, fronts: s.fronts.length, officials: Object.keys(s.officials).length, cash: Math.round(s.dirtyCash + s.cleanCash), heat: Math.round(s.heat), broke, victory: s.victory, open: s.victory ? '' : JSON.stringify({ resp: Math.round(s.respect), dirty: Math.round(s.dirtyCash), clean: Math.round(s.cleanCash), rivals: s.rivals.filter((r) => r.alive).length, check: engine.tierChecklist().filter((c) => !c.ok) }).slice(0, 700), chapters: Object.values(s.story.arcs).reduce((n, x) => n + x.ch, 0), missions: s.stats.missions, arrests: s.stats.arrests });
     }
     const fmtH = (d) => (d ? `${d} (${(d * SEC_PER_DAY / 3600).toFixed(1)} h)` : '—');
     console.log(results.map((x) => `${x.bg.padEnd(10)} ` + [2, 3, 4, 5].map((t) => `S${t}: ${fmtH(x.reached[t])}`).join(' | ')
-      + ` | Ende Tag ${x.day}: Stufe ${x.tier}, ${x.kieze} Kieze, ${x.crew} Leute, ${x.fronts} Firmen, ${x.officials} Beamte, ${x.cash.toLocaleString('de-DE')} €, Akte ${x.heat}, pleite ${x.broke}, Aufträge ${x.missions}, Festnahmen ${x.arrests}${x.victory ? ', SIEG' : ''}`).join('\n'));
+      + ` | Ende Tag ${x.day}: Stufe ${x.tier}, ${x.kieze} Kieze, ${x.crew} Leute, ${x.fronts} Firmen, ${x.officials} Beamte, ${x.cash.toLocaleString('de-DE')} €, Akte ${x.heat}, pleite ${x.broke}, Kapitel ${x.chapters}, Aufträge ${x.missions}, Festnahmen ${x.arrests}${x.victory ? ', SIEG' : `, offen: ${x.open}`}`).join('\n'));
     void TIERS;
   }, 600000);
 });

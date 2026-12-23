@@ -1992,7 +1992,9 @@ export class GameEngine {
 
     s.dirtyCash += daily.racket * f;
     s.cleanCash += daily.clean * f;
-    const launder = Math.min(s.dirtyCash, daily.launderCap * f);
+    // Löhne und Beamte werden schwarz bezahlt: Was drei Runden kosten, bleibt in der Kasse und wird nicht gewaschen
+    const reserve = (daily.crewWages + daily.officialWages + daily.upkeep + daily.overhead) * 3;
+    const launder = Math.min(Math.max(0, s.dirtyCash - reserve), daily.launderCap * f);
     if (launder > 0) {
       s.dirtyCash -= launder;
       s.cleanCash += launder * 0.85;
