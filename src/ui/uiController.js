@@ -843,7 +843,7 @@ export class UIController {
     const s = e.state;
     switch (act) {
       case 'mission': this.startMission(d.uid); return;
-      case 'story': case 'track': this.story.action(act, d.id); return;
+      case 'story': case 'track': case 'garage': this.story.action(act, d.id); return;
       case 'accept': this._result(e.acceptOffer(d.uid), 'click'); return;
       case 'decline': this._result(e.declineOffer(d.uid), 'click'); return;
       case 'filter': this.offerFilter = d.f; this.renderRightPanel(true); return;

@@ -1726,7 +1726,7 @@ export class GameEngine {
       // Angriff auf ein Revier des Spielers
       const hostile = !r.allied && (r.war || r.relation <= -25);
       const mine = this.ownedKieze();
-      if (!daily && hostile && mine.length && Math.random() < (r.war ? 0.4 : 0.18)) {
+      if (!daily && hostile && mine.length && Math.random() < (r.war ? 0.4 : 0.18) * (1 - this.mods().rivalCalm)) {
         const homeDistricts = new Set(owned.map((k) => KIEZ_DEF.get(k.id).districtId).concat([r.district]));
         const near = mine.filter((k) => homeDistricts.has(KIEZ_DEF.get(k.id).districtId));
         const target = near.length ? pick(near) : (r.war && Math.random() < 0.3 ? pick(mine) : null);

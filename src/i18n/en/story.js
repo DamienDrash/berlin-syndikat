@@ -72,6 +72,10 @@ export default {
   "Gerade will niemand etwas Persönliches von dir. Erledige Aufträge und halte die Augen offen.": "Nobody wants anything personal from you right now. Do some jobs and keep your eyes open.",
   "WAS BLEIBT": "WHAT REMAINS",
   "{v} je Runde": "{v} per round",
+  "DEINE WAGEN": "YOUR CARS",
+  "Deine Leute stellen ihn dir vor die Tür. Verkaufen kannst du ihn nicht.": "Your people bring it to your door. You can't sell it.",
+  "VORFAHREN LASSEN": "BRING IT ROUND",
+  "{car} steht neben dir.": "{car} is right next to you.",
   "ABGESCHLOSSEN": "COMPLETED",
   "abgebrochen": "cancelled"
 };

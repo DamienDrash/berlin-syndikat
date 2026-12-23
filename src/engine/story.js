@@ -95,6 +95,7 @@ export class StoryBook {
     if (f.set) Object.assign(story.flags, f.set);
     if (f.add) Object.entries(f.add).forEach(([k, v]) => { story.flags[k] = (story.flags[k] || 0) + v; });
     if (f.perk && !story.perks.includes(f.perk)) story.perks.push(f.perk);
+    if (f.garage && !st.garage.some((g) => g.id === f.garage.id)) st.garage.push({ ...f.garage });
     if (f.unperk) story.perks = story.perks.filter((p) => p !== f.unperk);
     if (f.decide) this.decide(...f.decide);
     if (f.ride) this.ride = f.ride;        // Taxi bestellt (ui/storyUi.js)

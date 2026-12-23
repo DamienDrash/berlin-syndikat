@@ -264,4 +264,27 @@ describe('Geschichten: Spielstand', () => {
     expect(e.getDailySummary().racket).toBe(before + PERKS.hassans_heft.daily.dirty);
     expect(e.mods().heatDaily).toBeCloseTo(heat + PERKS.hassans_heft.mods.heatDaily);
   });
+
+  it('ein Wagen aus einer Geschichte gehört einem genau einmal', () => {
+    const e = attach(newGame());
+    const cars = [];
+    ARCS.forEach((a) => walk(a, (n) => { if (n.garage) cars.push(n.garage); }));
+    expect(cars.map((c) => c.id).sort()).toEqual(['spree1100', 'wagen47']);
+    cars.forEach((g) => { e.story.apply({ garage: g }); e.story.apply({ garage: g }); });
+    expect(e.state.garage.length).toBe(2);
+    e.state.garage.forEach((g) => { expect(g.type && g.color).toBeTruthy(); expect(g.name.length).toBe(2); });
+  });
+
+  it('jeder Vorteil benutzt nur Werte, die das Spiel kennt', () => {
+    const known = Object.keys(newGame().mods());
+    Object.entries(PERKS).forEach(([id, p]) => Object.keys(p.mods || {}).forEach((k) => expect(known, `${id}: ${k}`).toContain(k)));
+  });
+
+  it('der erneuerte Friede macht Überfälle seltener, der Bruch häufiger', () => {
+    const e = attach(newGame());
+    e.story.apply({ perk: 'aziz_friede' });
+    expect(e.mods().rivalCalm).toBeCloseTo(0.35);
+    e.story.apply({ unperk: 'aziz_friede', perk: 'aziz_bruch' });
+    expect(e.mods().rivalCalm).toBeCloseTo(-0.25);
+  });
 });

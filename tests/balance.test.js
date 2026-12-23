@@ -48,7 +48,8 @@ function playDay(engine) {
   (s.recruits || []).slice().forEach((r) => {
     if (s.crew.length >= 8 + s.tier * 8) return;
     const cost = engine.recruitCost(r);
-    if (s.dirtyCash - cost > burn * 7 + 500 && s.respect >= (r.minRespect || 0)) engine.hireRecruit(r.uid);
+    // Löhne gehen notfalls auch vom sauberen Konto ab, nur das Handgeld muss schwarz da sein
+    if (s.dirtyCash >= cost && s.dirtyCash + s.cleanCash - cost > burn * 7 + 500 && s.respect >= (r.minRespect || 0)) engine.hireRecruit(r.uid);
   });
   // Aufgaben verteilen
   const ks = engine.ownedKieze();
@@ -70,7 +71,8 @@ function playDay(engine) {
   });
   OFFICIALS.forEach((o) => {
     if (s.officials[o.id]) return;
-    if (s.dirtyCash > engine.officialCost(o) + burn * 5) engine.approachOfficial(o.id);
+    const cost = engine.officialCost(o);
+    if (s.dirtyCash >= cost && s.dirtyCash + s.cleanCash > cost + burn * 5) engine.approachOfficial(o.id);
   });
   engine.upgradeTier();
   for (let h = 0; h < 24; h++) {
@@ -80,11 +82,12 @@ function playDay(engine) {
 }
 
 describe.runIf(process.env.BALANCE)('Balance', () => {
-  it('Zeit bis zu jeder Stufe', () => {
+  it('Zeit bis zu jeder Stufe', async () => {
     const RUNS = Number(process.env.RUNS || 6);
     const MAX_DAYS = Number(process.env.DAYS || 900);
     const results = [];
     for (let r = 0; r < RUNS; r++) {
+      await new Promise((done) => setImmediate(done));   // Vitest zwischendurch zu Wort kommen lassen
       const { engine } = makeEngine({ background: ['schlaeger', 'dealer', 'taxifahrer', 'ex_soldat'][r % 4] });
       if (process.env.STORIES) engine.story.attach({ ARCS, PLACES });
       autoEvents(engine);

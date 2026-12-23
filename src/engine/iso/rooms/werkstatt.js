@@ -32,10 +32,25 @@ export function werkstatt() {
   k.put(lift, 2.2, 0, 0.4);
   b.solid(0.45, 0.4, 0.9, 1.4).solid(3.95, 0.4, 0.9, 1.4);
   b.extras.push((scene) => {
-    const car = makeVehicleGroup('sedan', '#3a659a');
-    car.position.set(2.2, 1.55, 0.4);
-    car.rotation.y = 0;
-    scene.add(car);
+    const onLift = (type, color) => {
+      const car = makeVehicleGroup(type, color);
+      car.position.set(2.2, 1.55, 0.4);
+      scene.add(car);
+      return car;
+    };
+    const guest = onLift('sedan', '#3a659a'), coupe = onLift('sports', '#7a4b2a');
+    const lack = coupe.userData.paint.color, [, glass, trim, front, rear] = coupe.children;
+    // Dragans Coupé wächst mit der Geschichte: rostige Hülle, Räder und Motor, Grundierung und Scheiben, Lack und Licht
+    b.refresh = (flags) => {
+      const parts = flags.dragan_teile || 0, here = parts > 0 && flags.dragan_coupe !== 'verkauft';
+      guest.visible = !here;
+      coupe.visible = here;
+      lack.set(['#7a4b2a', '#7a4b2a', '#7a4b2a', '#8d8a86', '#4f8f86'][Math.min(4, parts)]);
+      trim.visible = parts >= 2;
+      glass.visible = parts >= 3;
+      front.visible = rear.visible = parts >= 4;
+    };
+    b.refresh({});
   });
 
   // Werkbank links an der Rückwand mit Lochwand, Schraubstock, Schubladen

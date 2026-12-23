@@ -45,6 +45,7 @@ export class StoryUi {
     world.streetLife.folk = this.folk;
     world.cb.onPadPaused = (pressed) => this.dialog.pad(pressed);
     world.hideout.onWait = () => this.waitMenu();
+    world.hideout.flags = () => this.book.s.flags;
     this._runnerCallbacks();
   }
 
@@ -184,6 +185,19 @@ export class StoryUi {
     });
   }
 
+  // Eigenen Wagen aus einer Geschichte neben die Figur stellen
+  fetchCar(id) {
+    const e = this.engine, w = this.world, car = e.state.garage.find((g) => g.id === id);
+    if (!car || w.missions.active || e.isJailed() || e.state.wanted > 0) return;
+    this.ui.closeJournal();
+    if (w.mode !== 'street') this.ui.setViewMode('street', true);
+    if (w.hideout.active) w.hideout.leave();
+    w.missions.giveRide(car);
+    e.skipMinutes(10);
+    sfx.door();
+    this.ui.toast(t('{car} steht neben dir.', { car: tx(car.name) }), 'info');
+  }
+
   // Zufällige Begegnungen zählen höchstens einmal je Spieltag
   _met(f, s) {
     if (!f.count) return;
@@ -273,6 +287,14 @@ export class StoryUi {
         return card({ title: tx(PERKS[id].name), tag: sum ? t('{v} je Runde', { v: `${sum > 0 ? '+' : ''}${eur(sum)}` }) : '', tagClass: sum > 0 ? 'green' : 'red', cls: 'compact', desc: tx(PERKS[id].desc) });
       }).join('');
     }
+    const cars = e.state.garage;
+    if (cars.length) {
+      html += `<div class="section-title">${t('DEINE WAGEN')}</div>`;
+      html += cars.map((g) => card({
+        title: tx(g.name), cls: 'compact', desc: t('Deine Leute stellen ihn dir vor die Tür. Verkaufen kannst du ihn nicht.'),
+        actions: `<button class="px-btn" data-act="garage" data-id="${g.id}" ${busy || e.state.wanted > 0 ? 'disabled' : ''}>${t('VORFAHREN LASSEN')}</button>`
+      })).join('');
+    }
     if (by.fertig.length) {
       html += `<div class="section-title">${t('ABGESCHLOSSEN')}</div>`;
       html += by.fertig.map((a) => card({ title: tx(a.title), tag: t('ABGESCHLOSSEN'), tagClass: 'green', cls: 'story-card', body: `<div class="story-top">${this._face(a, 48)}<div class="story-diary">${diary(a)}</div></div>` })).join('');
@@ -282,6 +304,7 @@ export class StoryUi {
 
   action(act, id) {
     if (act === 'story') this.start(id);
+    if (act === 'garage') this.fetchCar(id);
     if (act === 'track') { sfx.click(); this.book.s.tracked = this.book.s.tracked === id ? null : id; this.ui.renderRightPanel(true); }
   }
 }
