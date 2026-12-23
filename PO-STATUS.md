@@ -19,12 +19,12 @@
 ## Offene Fragen
 
 1. **Impressum um Anschrift und E-Mail ergänzen?** Steht nur Name plus GitHub-Issues, ist das Impressum nach § 5 DDG unvollständig, falls die Pflicht greift (für ein kostenloses Hobbyprojekt umstritten); Folge wäre ein Abmahnrisiko. *Default:* so lassen; bei Einnahmen (Spenden, Werbung) oder Abmahnung c/o-Anschrift und Projekt-E-Mail nachtragen.
-2. **GitHub-Repository öffentlich anlegen und pushen (GO-1)?** Name in `src/config.js`: `DamienDrash/berlin-syndikat`. *Default:* Repository anlegen, Pages auf „GitHub Actions“ stellen, pushen.
+2. ~~**GitHub-Repository öffentlich anlegen und pushen (GO-1)?**~~ **Erledigt** — Repository öffentlich, GitHub Pages live (2026-12-11).
 3. ~~**Medienrechtliche Prüfung vor Release?**~~ **Erledigt** — Damien: keine externe Prüfung (2026-12-10).
 4. ~~**Grafiken: Stil an das Spiel angleichen?**~~ **Erledigt** — zweite Fassung im Spielstil mit eigenem Bären eingebunden (2026-12-10).
 6. ~~Spieldauer verlängern~~ – entschieden (Damien, 10.12.2026): wesentlich länger. Umgesetzt: Stufenhürden und Sieg (33 Kieze) angehoben, Simulation 470–1170 Spieltage ≈ 5–12 h bei 1×-Tempo.
 5. ~~**Lizenz des Quellcodes?**~~ **Erledigt** — MIT für Code, Name/Logo vorbehalten, Karte ODbL (2026-12-10).
-7. **Iso-Pixel-Stil: Etappe 3 abnehmen und in `main` übernehmen?** Etappen 1 bis 3 liegen vollständig auf `feature/iso-pixel-stil`. *Default:* Halt bis zur Abnahme, kein Merge.
+7. ~~**Iso-Pixel-Stil: Etappe 3 abnehmen und in `main` übernehmen?**~~ **Erledigt** — Damien hat die Übernahme freigegeben; [PR 1](https://github.com/DamienDrash/berlin-syndikat/pull/1) gemergt und veröffentlicht (2026-12-23).
 
 ## ESKALIERT-Flags
 
@@ -52,9 +52,10 @@
 - 2026-12-11: Anonyme Zählung von Spielstarts über GoatCounter (Konto berlin-syndikat, öffentlicher Zähler an), Abzeichen in den READMEs, Datenschutzerklärung ergänzt. Zugang: Damiens eigenes GoatCounter-Konto (nicht im Tresor).
 
 ### 2026-12-23
-- Iso-Pixel-Stil, Etappe 1 (Branch `feature/iso-pixel-stil`, nicht gemergt): Straße als Iso-Schrägsicht 45° zum Straßenverlauf, begrenzte Palette, Materialmuster, Requisiten und Lichtinseln, begehbares Hinterzimmer an der Sonnenallee. Stilregeln in `docs/stil-iso-pixel.md`, Bilder in `docs/screenshots/iso/`. Bildzeit gegenüber vorher ohne messbaren Unterschied.
-- Iso-Pixel-Stil, Etappe 2 (gleicher Branch, nicht gemergt): Figuren und Fahrzeuge, Hausaufschnitt, fünf Wahrzeichen, Ufer, Parkausstattung, Werkstatt, Späti und Club. Bildzeit gegenüber Etappe 1 höchstens 0,3 ms Unterschied, Spielpaket gzip rund 158 statt 147 kB.
-- Iso-Pixel-Stil, Etappe 3 (gleicher Branch, nicht gemergt): Eingänge aller vier Räume sichtbar, Räume mit mehr Kleinteilen, Club heller, Torhäuser und Palais am Brandenburger Tor, Grundrisse statt Schraffur in Schnittflächen, keine Geländerringe an den Pfeilern der Oberbaumbrücke, Straße nach Ortssprüngen sofort belebt. Bildzeit gepaart gegen Etappe 2 (4 Paare, 640×360, Mac stark ausgelastet): Straße Tag 4,85 statt 4,8 ms, Nacht 5,25 statt 5,6 ms, Cockpit 6,6 statt 6,45 ms, Räume rund 1,4 statt 1,25 ms. Spielpaket gzip rund 167 statt 158 kB.
+- Iso-Pixel-Stil, Etappe 1 (Branch `feature/iso-pixel-stil`): Straße als Iso-Schrägsicht 45° zum Straßenverlauf, begrenzte Palette, Materialmuster, Requisiten und Lichtinseln, begehbares Hinterzimmer an der Sonnenallee. Stilregeln in `docs/stil-iso-pixel.md`, Bilder in `docs/screenshots/iso/`. Bildzeit gegenüber vorher ohne messbaren Unterschied.
+- Iso-Pixel-Stil, Etappe 2 (gleicher Branch): Figuren und Fahrzeuge, Hausaufschnitt, fünf Wahrzeichen, Ufer, Parkausstattung, Werkstatt, Späti und Club. Bildzeit gegenüber Etappe 1 höchstens 0,3 ms Unterschied, Spielpaket gzip rund 158 statt 147 kB.
+- Iso-Pixel-Stil, Etappe 3 (gleicher Branch): Eingänge aller vier Räume sichtbar, Räume mit mehr Kleinteilen, Club heller, Torhäuser und Palais am Brandenburger Tor, Grundrisse statt Schraffur in Schnittflächen, keine Geländerringe an den Pfeilern der Oberbaumbrücke, Straße nach Ortssprüngen sofort belebt. Bildzeit gepaart gegen Etappe 2 (4 Paare, 640×360, Mac stark ausgelastet): Straße Tag 4,85 statt 4,8 ms, Nacht 5,25 statt 5,6 ms, Cockpit 6,6 statt 6,45 ms, Räume rund 1,4 statt 1,25 ms. Spielpaket gzip rund 167 statt 158 kB.
+- Iso-Pixel-Stil in `main` übernommen ([PR 1](https://github.com/DamienDrash/berlin-syndikat/pull/1), Commit `41874d5`), GitHub Pages neu veröffentlicht. Noch nicht geprüft: echte Handys, Safari, Firefox.
 
 ## WORKER-ENDE
 
