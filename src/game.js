@@ -201,7 +201,7 @@ export function startGame() {
     window.__ui = ui;
   }
 
-  // Optionale Vorschau-Presets (?shot=street|city|mitte_car|night|innenraum|syndikat)
+  // Optionale Vorschau-Presets (?shot=street|city|mitte_car|night|innenraum|spaeti|club|werkstatt|syndikat)
   const shotPreset = DEV ? new URLSearchParams(window.location.search).get('shot') : null;
   if (shotPreset) {
     window.__world = world;
@@ -211,8 +211,9 @@ export function startGame() {
     engine.startNewGame({ orgName: 'Kiez-Kommando', bossName: 'Tarek', homeKiezId: 'sonnenallee', background: 'ex_soldat' });
     engine.state.tutorial.done = true;
     ui._afterLoad();
-    if (shotPreset === 'innenraum') world.hideout.enter();
-    if (shotPreset !== 'street' && shotPreset !== 'innenraum') {
+    const roomShot = ['innenraum', 'spaeti', 'club', 'werkstatt'].includes(shotPreset);
+    if (roomShot) world.hideout.enter(shotPreset);
+    if (shotPreset !== 'street' && !roomShot) {
       // Fortgeschrittener Spielstand zum Ansehen
       const s = engine.state;
       s.tier = 3;
