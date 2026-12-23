@@ -15,6 +15,7 @@ import { CharacterPreview } from '../engine/iso/characterPreview.js';
 import { settings } from '../engine/settings.js';
 import { sfx } from '../engine/sound.js';
 import { iconSvg, hydrateIcons } from './icons.js';
+import { Windshield } from './windshield.js';
 import { portraitFor, portraitImg } from './portrait.js';
 import { t, num, eur, LANG, LOCALE } from '../i18n/index.js';
 
@@ -27,6 +28,7 @@ const TYPE_TXT = { soeldner: t('Söldner'), erpresst: t('erpresst'), uebernommen
 const OFFER_TXT = { neu: t('NEU'), angenommen: t('ANGENOMMEN'), aktiv: t('LÄUFT'), erledigt: t('ERLEDIGT'), gescheitert: t('GESCHEITERT'), abgelehnt: t('ABGELEHNT'), abgelaufen: t('ABGELAUFEN') };
 const PLAYER_COLOR = '#f6c945';
 const NEUTRAL_COLOR = '#b8a888';
+const WEATHER_NAMES = { klar: t('Klar'), bewoelkt: t('Bewölkt'), regen: t('Regen'), gewitter: t('Gewitter'), nebel: t('Nebel'), schnee: t('Schnee') };
 const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'].map((d) => t(d));
 
 // Helle Signalfarben für Text auf Papier abdunkeln (Lesbarkeit)
@@ -264,6 +266,7 @@ export class UIController {
     this.elClock = $('clock-display');
     this.elClockDay = $('clock-day');
     this.elClockIcon = $('clock-icon');
+    this.elWeather = $('clock-weather');
     this.elPortrait = $('hud-portrait');
     this.elJournal = $('journal');
     this.elJournalBook = this.elJournal ? this.elJournal.querySelector('.journal-book') : null;
@@ -555,7 +558,7 @@ export class UIController {
   }
 
   // Jedes Bild: Fahranzeige, Cockpit-Instrumente, Spiegelrahmen, Navi
-  updateCockpit() {
+  updateCockpit(dt = 0) {
     const pl = this.world.player;
     const street = this.world.mode === 'street';
     const driving = street && !!pl.inVehicle;
@@ -613,6 +616,8 @@ export class UIController {
       m.style.cssText = `left:${r.x - pad}px;top:${r.y - pad}px;width:${r.w}px;height:${r.h}px`;
     });
 
+    if (!this.windshield) this.windshield = new Windshield(document.getElementById('windshield'));
+    this.windshield.update(this.world.paused ? 0 : dt, this.world.weather, pl.speed);
     this._drawTacho(el.tacho, pl.speed * 3.6, this._tachoMax || 160);
     this._dashT = (this._dashT || 0) - 1;
     if (this._dashT <= 0) {
@@ -959,13 +964,18 @@ export class UIController {
   _renderClock() {
     const e = this.engine;
     const txt = e.clockText();
-    if (this.elClock.textContent === txt) return;
+    const kind = e.weather.kind;
+    if (this.elClock.textContent === txt && this._wxKind === kind) return;
+    this._wxKind = kind;
     this.elClock.textContent = txt;
     const day = e.clockDay;
     if (this.elClockDay) this.elClockDay.textContent = `${WEEKDAYS[(day - 1) % 7]} · ${t('Tag {n}', { n: day })}`;
     if (this.elClockIcon) {
       const night = e.clockHour >= 20 || e.clockHour < 6;
-      const want = night ? 'moon' : 'sun';
+      // Klar: Sonne oder Mond, sonst das Zeichen des Wetters
+      const want = kind === 'klar' ? (night ? 'moon' : 'sun') : `w_${kind}`;
+      const name = WEATHER_NAMES[kind];
+      if (this.elWeather.textContent !== name) this.elWeather.textContent = name;
       if (this.elClockIcon.dataset.icon !== want) { this.elClockIcon.dataset.icon = want; hydrateIcons(this.elClockIcon.parentElement); }
     }
   }

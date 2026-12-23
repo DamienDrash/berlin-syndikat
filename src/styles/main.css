@@ -194,6 +194,7 @@ i[data-icon] { display: inline-flex; vertical-align: middle; }
 #hud-clock { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; }
 .clock-face { display: flex; align-items: center; gap: 10px; }
 .clock-day { font-size: var(--t-s); color: #ffe2a6; text-shadow: 1px 1px 0 var(--wood-0); }
+.clock-weather { margin-left: auto; align-self: flex-end; font-size: var(--t-s); text-align: right; text-shadow: 1px 1px 0 var(--wood-0); }
 .clock-text { font-family: var(--font-num); font-size: 34px; line-height: 0.85; text-shadow: 2px 2px 0 var(--wood-0); }
 .speed-controls { display: flex; gap: 4px; }
 .speed-controls .px-btn { flex: 1; padding: 2px 0; font-size: var(--t-s); }
@@ -810,6 +811,8 @@ body.driving #drive-hud { display: flex; }
 #cockpit { position: absolute; inset: 0; z-index: 9; pointer-events: none; --dash-h: clamp(150px, 24vh, 210px);
   --trim: #e0913a; --dash-a: #2b2622; --dash-b: #1c1916; --screen: #10202a; --screen-ink: #9ff0c8; }
 body.drive-cockpit #street-radar-wrap, body.drive-cockpit #hotbar-wrap { display: none; }
+#windshield { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - var(--dash-h)); image-rendering: pixelated; }
+#cockpit.no-cabin #windshield { display: none; }
 #cockpit .pillar { position: absolute; top: 0; bottom: var(--dash-h); width: 7vw; background: linear-gradient(90deg, #1c1916, #2b2622); }
 #cockpit .pillar.left { left: 0; clip-path: polygon(0 0, 55% 0, 100% 100%, 0 100%); }
 #cockpit .pillar.right { right: 0; clip-path: polygon(45% 0, 100% 0, 100% 100%, 0 100%); transform: scaleX(1); background: linear-gradient(270deg, #1c1916, #2b2622); }

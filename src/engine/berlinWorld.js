@@ -27,7 +27,9 @@ import { GamepadInput } from './gamepad.js';
 import { TouchControls, isTouchDevice } from '../ui/touchControls.js';
 import { t } from '../i18n/index.js';
 import { ISO_PITCH, ISO_ZOOM, yawForStreet, dominantStreet, snapToTexel } from './iso/isoCamera.js';
-import { daylight } from './iso/daylight.js';
+import { daylight, overcast } from './iso/daylight.js';
+import { WeatherView } from './iso/weatherView.js';
+import { Weather, gripOf, brakeOf, accelOf, trafficOf, crowdOf, sightOf } from './weather.js';
 import { input } from './inputGlyphs.js';
 import { PixelPost } from './iso/pixelPost.js';
 import { makeSurfaceMaterial, makeFacadeMaterial, surfaceUniforms } from './iso/surface.js';
@@ -197,6 +199,9 @@ export class BerlinWorld {
     this.camTarget.set(startPt.x, 0, startPt.z);
     this.camDesiredTarget.set(startPt.x, 0, startPt.z);
     this._streamTimer = 0;
+
+    this.weather = new Weather();          // wird je Bild vom Spielstand gesetzt (updateTimeOfDay)
+    this.weatherView = new WeatherView(this.scene);
 
     // Straßenjobs (Marker, Kämpfe, Fahndung)
     this.missions = new MissionRunner(this, {});
@@ -703,10 +708,9 @@ export class BerlinWorld {
   }
 
   // Uhrzeit in Stunden mit Nachkommateil; jedes Bild aufgerufen, gerechnet wird nur bei Änderung
-  updateTimeOfDay(hour) {
-    if (this._hour !== undefined && Math.abs(hour - this._hour) < 0.004) return;
-    this._hour = hour;
-    const d = daylight(hour);
+  updateTimeOfDay(hour, weather = this.weather) {
+    this.weather = weather;
+    const d = overcast(daylight(hour), weather);
     this.scene.background.copy(d.bg);
     this.scene.fog.color.copy(d.fog);
     this.sunLight.color.copy(d.sun);
@@ -718,6 +722,27 @@ export class BerlinWorld {
     this.fillLight.intensity = d.fillI;
     this.nightUniform.value = d.night;
     this._applyNight();
+  }
+
+  // Wetter wirkt auf Bild, Fahrzeuge, Passanten und Polizei
+  _updateWeather(dt) {
+    const w = this.weather, pl = this.player, calm = settings.values.reduceMotion;
+    const street = this.mode === 'street';
+    const day = 1 - this.nightUniform.value;
+    this.weatherView.update(dt, {
+      w, calm, street, day, x: this.camTarget.x, z: this.camTarget.z, extent: this.viewExtent, quality: this.quality ? this.quality.id : 'mittel',
+      pixels: this.renderW * this.renderH, cockpit: this.cockpitActive, eye: pl.pos, heading: pl.heading
+    });
+    pl.road = { grip: gripOf(w), brake: brakeOf(w), accel: accelOf(w) };
+    this.traffic.road = { speed: trafficOf(w), brake: brakeOf(w), crowd: crowdOf(w), umbrellas: w.rain > 0.15 };
+    this.missions.sight = sightOf(w);
+    const cloud = w.cloud;
+    this._wx = street ? {
+      shadow: 0.34 * day * Math.min(1, cloud * (1 - cloud) * 4),
+      fog: this.cockpitActive ? w.fog : w.fog * 0.68, flash: this.weatherView.flash, wet: w.wet > 0.02 ? 1 : 0,
+      winter: Math.min(1, Math.max(w.fog, w.cover) * 1.05),
+      time: this.weatherView.time * (0.5 + w.wind), pos: pl.pos, color: this.scene.background
+    } : null;
   }
 
   _applyNight() {
@@ -1051,6 +1076,7 @@ export class BerlinWorld {
     if (this.hideout.active) {
       // Innenraum: die Straße ruht, gezeichnet wird nur das Diorama
       this.hideout.update(dt, t, this.keys);
+      this.weatherView.storm(dt, { w: this.weather, street: false, calm: true });
       this._adaptResolution(rawDt);
       this.hideout.render(this.post, this._postOptions());
       return;
@@ -1163,6 +1189,7 @@ export class BerlinWorld {
       item.beacon.rotation.y = t * 2.4;
     });
 
+    this._updateWeather(dt);
     const cockpit = this.cockpitActive;
     this.camera.getWorldDirection(this._toCam).negate();
     this.cutaway.update(rawDt, this.tiles, this.player.pos, this._toCam, {
@@ -1181,7 +1208,7 @@ export class BerlinWorld {
       this.drive.update(pl, w, h, Math.max(0.001, dt));
       cam = this.drive.cam;
       // Sichtweite in der Ich-Perspektive: Nebel verdeckt das Ende der geladenen Kacheln
-      if (this.scene.fog) { this.scene.fog.near = 140; this.scene.fog.far = 620; }
+      if (this.scene.fog) { const f = 1 - 0.7 * this.weather.fog - 0.3 * this.weather.rain; this.scene.fog.near = 140 * f; this.scene.fog.far = 620 * f; }
       if (pl.vehicleMesh) pl.vehicleMesh.visible = false;
       pl.charModel.visible = false;
       pl.ring.visible = false;
@@ -1208,6 +1235,7 @@ export class BerlinWorld {
       night: this.nightUniform.value,
       palette: pixel ? 1 : 0,
       dither: this.mode === 'city' ? 0.025 : 0.04,
+      weather: this._wx || null,
       grid: this.cockpitActive ? null : this.grid
     };
   }

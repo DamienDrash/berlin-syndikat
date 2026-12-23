@@ -122,6 +122,66 @@ const ICONS = {
     '..........',
     '..........'
   ],
+  w_bewoelkt: [
+    '..........',
+    '..........',
+    '...kkkk...',
+    '..kwwwwk..',
+    '.kwwwwwkk.',
+    'kwwwwwwwlk',
+    'kllllllllk',
+    '.kkkkkkkk.',
+    '..........',
+    '..........'
+  ],
+  w_regen: [
+    '...kkkk...',
+    '..kwwwwk..',
+    '.kwwwwwkk.',
+    'kwwwwwwwlk',
+    'kllllllllk',
+    '.kkkkkkkk.',
+    '..........',
+    '.b..b..b..',
+    'b..b..b...',
+    '..........'
+  ],
+  w_gewitter: [
+    '...kkkk...',
+    '..kllllk..',
+    '.klllllkk.',
+    'kddddddddk',
+    'kddddddddk',
+    '.kkkkkkkk.',
+    '....yy....',
+    '...yyy....',
+    '....y.....',
+    '...y......'
+  ],
+  w_nebel: [
+    '..........',
+    '..lllll...',
+    '.kkkkkkk..',
+    '..........',
+    'llllllll..',
+    '.kkkkkkkk.',
+    '..........',
+    '.llllllll.',
+    '..kkkkkk..',
+    '..........'
+  ],
+  w_schnee: [
+    '...kkkk...',
+    '..kwwwwk..',
+    '.kwwwwwkk.',
+    'kwwwwwwwlk',
+    'kllllllllk',
+    '.kkkkkkkk.',
+    '..........',
+    '.w..w..w..',
+    '...w..w...',
+    '.w..w..w..'
+  ],
   book: [
     'kkkkkkkkk.',
     'krrrrrrrkk',

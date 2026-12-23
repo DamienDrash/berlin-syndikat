@@ -381,4 +381,10 @@ export default {
   "Einführung beenden": "End tutorial",
   "ÜBERSPRINGEN": "SKIP",
   "Berlin Syndikat braucht JavaScript und WebGL.": "Berlin Syndikat needs JavaScript and WebGL.",
+  "Klar": "Clear",
+  "Bewölkt": "Cloudy",
+  "Regen": "Rain",
+  "Gewitter": "Storm",
+  "Nebel": "Fog",
+  "Schnee": "Snow",
 };

@@ -4,7 +4,7 @@
 import { t } from '../i18n/index.js';
 import { clockMinutes, dayOf, minuteOfDay, offsetFor } from './gameClock.js';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const SLOTS = ['auto', '1', '2', '3'];
 const PREFIX = 'berlin_syndikat_slot_';
 const META_KEY = 'berlin_syndikat_slots';
@@ -56,6 +56,12 @@ const MIGRATIONS = {
     if (!Number.isFinite(s.hour)) s.hour = 0;
     s.clockOffset = offsetFor(s, s.day, s.hour * 60);
     s.version = 6;
+    return s;
+  },
+  // v6 → v7: Startwert des Wetters, aus dem Stand abgeleitet, damit jedes Laden dasselbe Wetter ergibt
+  6: (s) => {
+    s.weatherSeed = [...`${s.orgName}|${s.bossName}`].reduce((h, c) => (Math.imul(h, 31) + c.codePointAt(0)) >>> 0, 7);
+    s.version = 7;
     return s;
   }
 };

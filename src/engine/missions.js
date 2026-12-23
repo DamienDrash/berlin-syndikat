@@ -1047,7 +1047,7 @@ export class MissionRunner {
       if (d < nearest) nearest = d;
       c.life = Math.max(c.life, 6);
       // Ab einer gewissen Fahndungsstufe wird geschossen
-      if (street && stars >= pl.gunStars && d < 30) {
+      if (street && stars >= pl.gunStars && d < 30 * (this.sight || 1)) {
         c.cd = (c.cd || 1.5) - dt;
         if (c.cd <= 0) {
           c.cd = (c.sek ? 0.9 : 1.6) + Math.random() * 0.8;
@@ -1070,7 +1070,7 @@ export class MissionRunner {
         traffic.spawnPoliceNear(p.x, p.z, { sek: stars >= pl.sekStars, max: lvl >= 4 ? 6 : 5 });
       }
       // Ohne Sichtkontakt sinkt die Fahndung
-      if (nearest > SEEN_RADIUS && this.cb.decayWanted) this.cb.decayWanted(dt * 0.16);
+      if (nearest > SEEN_RADIUS * (this.sight || 1) && this.cb.decayWanted) this.cb.decayWanted(dt * 0.16);
       // Festnahme (bei Schusswechsel dauert es länger)
       const needT = stars >= pl.gunStars ? 3.2 : 2.2;
       if (nearest < ARREST_RADIUS && (!this.player.inVehicle || this._playerSpeed < 3)) {

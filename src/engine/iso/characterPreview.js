@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Crowd } from './figure.js';
 import { Kit, PARTS } from './propKit.js';
 import { S } from './surfaceCodes.js';
-import { makeSurfaceMaterial, surfaceUniforms } from './surface.js';
+import { makeSurfaceMaterial, surfaceUniforms, withoutWeather } from './surface.js';
 import { ISO_PITCH } from './isoCamera.js';
 import { PixelPost } from './pixelPost.js';
 
@@ -99,7 +99,7 @@ export class CharacterPreview {
     const night = surfaceUniforms.uNight.value;
     surfaceUniforms.uNight.value = 0.5;     // Laterne glimmt
     this.post.setLamps([LAMP], 0.5);
-    this.post.render(this.scene, cam, { ...opts, outline: opts.outline ? 1 : 0, dither: 0.03, mpp: e / h, night: 0, grid: null });
+    withoutWeather(() => this.post.render(this.scene, cam, { ...opts, weather: null, outline: opts.outline ? 1 : 0, dither: 0.03, mpp: e / h, night: 0, grid: null }));
     surfaceUniforms.uNight.value = night;
     r.setViewport(this._vp);
     canvas.getContext('2d').drawImage(buf, 0, buf.height - h, w, h, 0, 0, w, h);

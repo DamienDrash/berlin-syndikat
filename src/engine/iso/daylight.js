@@ -12,6 +12,23 @@ const STATIONS = [[0, NACHT], [4.5, NACHT], [6, DAEMMERUNG], [7.25, GOLDEN], [8.
 
 const out = Object.fromEntries(Object.entries(STATIONS[0].k).map(([n, v]) => [n, v.isColor ? v.clone() : v]));
 
+// Bewölkung: weniger Sonne, mehr gleichmäßiges graues Licht. Verändert das Ergebnis von daylight().
+const GRAU = new THREE.Color('#8d959c'), WEISS = new THREE.Color('#dfe3e4'), _tmp = new THREE.Color();
+export function overcast(d, w) {
+  const c = Math.max(0, (w.cloud - 0.12) / 0.88), day = 1 - d.night;
+  if (c <= 0 && w.cover <= 0) return d;
+  const dim = (1 - 0.18 * w.rain - 0.14 * w.storm);
+  const grey = (col, k, tone) => col.lerp(_tmp.copy(tone).multiplyScalar(0.12 + 0.88 * day), k * c);
+  grey(d.bg, 0.78, GRAU).multiplyScalar(dim);
+  grey(d.fog, 0.78, GRAU).multiplyScalar(dim);
+  d.sun.lerp(WEISS, 0.6 * c * day);
+  d.sunI *= 1 - (0.38 + 0.36 * day) * c;
+  grey(d.sky, 0.55 * day, WEISS);
+  d.hemi *= (1 - 0.1 * c * day) * dim * (1 + 0.12 * w.cover);
+  d.fillI *= 1 - 0.3 * c;
+  return d;
+}
+
 // Lichtwerte zur Uhrzeit (Stunden mit Nachkommateil). Das Ergebnis wird wiederverwendet, nicht festhalten.
 export function daylight(hour) {
   const h = ((hour % 24) + 24) % 24;

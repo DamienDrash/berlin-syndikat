@@ -115,6 +115,15 @@ function buildPersonGeometry() {
   add(slab(0.11, 0.2, 0.26, 0.215, 0.56, 0.02), P.ACCENT, 0, CARRY.TASCHE);
   add(slab(0.13, 0.19, 0.2, 0.25, 0.46, 0.02, 0.9, 0.9), P.SHIRT, 4, CARRY.TUETE);
 
+  // Regenschirm: Stock in der erhobenen Hand, flaches Dach mit hellem Rand
+  add(slab(0.03, 0.75, 0.03, 0.2, 1.4, 0.2), P.DARK, 0, CARRY.SCHIRM);
+  // achteckig: zwei gekreuzte Platten, darüber die Kuppe
+  add(slab(1.2, 0.08, 0.66, 0.1, 1.78, 0.1, 0.8, 0.8), P.ACCENT, 0, CARRY.SCHIRM);
+  add(slab(0.66, 0.08, 1.2, 0.1, 1.78, 0.1, 0.8, 0.8), P.ACCENT, 0, CARRY.SCHIRM);
+  add(slab(0.95, 0.081, 0.95, 0.1, 1.78, 0.1, 0.8, 0.8), P.ACCENT, 0, CARRY.SCHIRM);
+  add(slab(0.8, 0.15, 0.8, 0.1, 1.88, 0.1, 0.2, 0.2), P.ACCENT, 0, CARRY.SCHIRM);
+  add(slab(0.05, 0.12, 0.05, 0.1, 2.0, 0.1), P.DARK, 0, CARRY.SCHIRM);
+
   const g = mergeGeometries(parts, false);
   g.computeBoundingSphere();
   return g;
@@ -186,6 +195,7 @@ const VERTEX_NORMAL = `#include <beginnormal_vertex>
     else if (limb > 1.5 && limb < 2.5) limbAng = -sw * 0.8;
     else if (limb > 2.5 && limb < 4.5) limbAng = 2.6 + sw * 0.3;
   }
+  if (limb > 3.5 && limb < 4.5 && abs(iStyle.z - ${CARRY.SCHIRM}.0) < 0.5 && iAnim.z < 0.5) limbAng = -1.5;   // hält den Schirm
   if (limb > 2.5 && limb < 4.5) piv = vec3(0.0, ${SHOULDER_Y.toFixed(3)}, 0.0);
   objectNormal = rotX(objectNormal, limbAng, vec3(0.0));
   vPartColor = partColor(int(aTag.x + 0.5));
@@ -265,6 +275,14 @@ export class Crowd {
     this._set('iAccent', i, look.accent || look.top);
     this.attrs.iStyle.setXYZ(i, ...styleFor(look));
     this.attrs.iStyle.needsUpdate = true;
+  }
+
+  // Schirm auf oder zu; das übrige Gepäck kommt danach zurück
+  setUmbrella(i, on) {
+    const a = this.attrs.iStyle, had = a.getZ(i) === CARRY.SCHIRM;
+    if (on === had) return;
+    if (on) { (this._bag || (this._bag = {}))[i] = a.getZ(i); a.setZ(i, CARRY.SCHIRM); } else a.setZ(i, this._bag[i]);
+    a.needsUpdate = true;
   }
 
   randomLook(i) {

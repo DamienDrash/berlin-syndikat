@@ -68,6 +68,7 @@
           <div id="clock-day" class="clock-day">Tag 1</div>
           <div id="clock-display" class="clock-text">19:00</div>
         </div>
+        <span id="clock-weather" class="clock-weather"></span>
       </div>
       <div class="speed-controls" role="group" aria-label="Spieltempo">
         <button class="px-btn sm" data-speed="0" title="Anhalten">II</button>
@@ -130,6 +131,7 @@
 
     <!-- COCKPIT: Spiegelrahmen, Säulen und Armaturenbrett (nur in der Ich-Perspektive) -->
     <div id="cockpit" class="hidden" aria-hidden="true">
+      <canvas id="windshield" class="hidden"></canvas>
       <div class="pillar left"></div><div class="pillar right"></div><div class="roof"></div>
       <div class="mirror-frame" data-mirror="rear"></div>
       <div class="mirror-frame" data-mirror="left"></div>

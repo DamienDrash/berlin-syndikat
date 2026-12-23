@@ -8,6 +8,7 @@ import {
 } from '../data/streetCatalog.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
 import { SaveStore, SAVE_VERSION } from './saveStore.js';
+import { Weather } from './weather.js';
 import { STEP_SECONDS, STEPS_PER_ROUND, stepsOf, clockMinutes, dayOf, minuteOfDay, timeText, spanText, offsetFor } from './gameClock.js';
 import { t, eur } from '../i18n/index.js';
 
@@ -89,6 +90,7 @@ export class GameEngine {
       day: 1,
       hour: 14,
       clockOffset: 0,
+      weatherSeed: Math.floor(Math.random() * 4294967296),
       dirtyCash: bg.cash,
       cleanCash: 0,
       respect: 0,
@@ -193,6 +195,13 @@ export class GameEngine {
   get clock() { return clockMinutes(this.state, this.hourAccumulator / STEP_SECONDS); }
   get clockDay() { return dayOf(this.clock); }
   get clockHour() { return minuteOfDay(this.clock) / 60; }
+  // Wetter zur Uhrzeit (siehe weather.js)
+  get weather() {
+    const seed = this.state.weatherSeed || 1;
+    if (!this._weather) this._weather = new Weather(seed);
+    else if (this._weather.seed !== seed) this._weather.reset(seed);
+    return this._weather.update(this.clock);
+  }
   clockText() { return timeText(this.clock); }
   clockAt(step) { return timeText(clockMinutes(this.state, 0, step)); }
   nextPayday() { return this.clockAt((Math.floor(this.now / STEPS_PER_ROUND) + 1) * STEPS_PER_ROUND); }

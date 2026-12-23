@@ -4,7 +4,7 @@ import { geoToWorld } from '../../data/berlinMapGeo.js';
 import { t } from '../../i18n/index.js';
 import { settings } from '../settings.js';
 import { entranceKit, pickEntrance } from './entrance.js';
-import { makeSurfaceMaterial, surfaceUniforms } from './surface.js';
+import { makeSurfaceMaterial, surfaceUniforms, withoutWeather } from './surface.js';
 import { ISO_PITCH, snapToTexel } from './isoCamera.js';
 import { MARKISEN, PROP_STRIDE } from './propPlacement.js';
 import { W, D, DOOR_Z } from './rooms/shell.js';
@@ -235,7 +235,7 @@ export class Hideout {
     const night = surfaceUniforms.uNight.value;
     surfaceUniforms.uNight.value = 1;
     post.setLamps(this.room.plan.lamps, 1);
-    post.render(this.room.scene, cam, { ...opts, mpp, grid, night: this.room.plan.night });
+    withoutWeather(() => post.render(this.room.scene, cam, { ...opts, weather: null, mpp, grid, night: this.room.plan.night }));
     surfaceUniforms.uNight.value = night;
   }
 }

@@ -1,7 +1,7 @@
 // Outfit-Kennungen der Figuren. Ohne Three.js, damit Tests und Daten sie nutzen können.
 export const HEAD = { GLATZE: 0, KURZ: 1, LANG: 2, DUTT: 3, KAPPE: 4, MUETZE: 5 };
 export const WEAR = { SHIRT: 0, JACKE: 10, KAPUZE: 11, MANTEL: 12, ROCK: 13, STREIFEN: 14 };
-export const CARRY = { NICHTS: 0, RUCKSACK: 20, TASCHE: 21, TUETE: 22 };
+export const CARRY = { NICHTS: 0, RUCKSACK: 20, TASCHE: 21, TUETE: 22, SCHIRM: 23 };
 
 // Outfit zu festen Looks (Spielfigur, Gegner, Auftraggeber): style gewinnt, sonst aus den Farben
 export function styleFor(look) {

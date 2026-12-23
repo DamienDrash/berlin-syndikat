@@ -7,8 +7,21 @@ import { MAX_CUTS } from './cutaway.js';
 
 export const surfaceUniforms = {
   uNight: { value: 0 },
-  uWave: { value: 0 }
+  uWave: { value: 0 },
+  // Wetter, gesetzt von weatherView.js
+  uWet: { value: 0 },                          // Nässe 0–1
+  uSnow: { value: 0 },                         // Schneedecke 0–1
+  uWind: { value: new THREE.Vector2() }        // Zeit, Stärke
 };
+
+// Innenräume und Vorschau benutzen dieselben Materialien, dort ist es trocken und windstill
+export function withoutWeather(draw) {
+  const { uWet, uSnow, uWind } = surfaceUniforms;
+  const wet = uWet.value, snow = uSnow.value, wind = uWind.value.y;
+  uWet.value = 0; uSnow.value = 0; uWind.value.y = 0;
+  draw();
+  uWet.value = wet; uSnow.value = snow; uWind.value.y = wind;
+}
 
 const HASH = `
   float h21(vec2 p) {
@@ -158,6 +171,47 @@ const PATTERN = `
   }
 `;
 
+// Wetter am Boden und auf Dächern. shine sagt der Nachbearbeitung, wie stark die Stelle spiegelt.
+const GROUND_WEATHER = `
+  uniform float uWet; uniform float uSnow;
+  float blob(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + 1.0), f.x), f.y);
+  }
+  vec3 groundWeather(vec3 col, float code, vec3 p, vec3 n, vec2 uv, inout float shine) {
+    int c = int(code + 0.5);
+    float up = n.y;
+    bool road = c == 2 || c == 7;
+    bool paved = road || c == 1 || c == 6;
+    if (uWet > 0.01 && c != 4 && c != 13) {
+      float pud = 0.0;
+      if (paved && up > 0.9) {
+        // Pfützen in Senken: große weiche Flecken mit ausgefranstem Rand
+        float d = blob(p.xz * 0.26) * 0.68 + blob(p.xz * 0.8 + 9.0) * 0.32 + (h21(p.xz * 3.0) - 0.5) * 0.05;
+        pud = step(1.0 - 0.37 * uWet * (road ? 1.0 : 0.86), d);
+        shine = max(0.22 * uWet, pud);
+      }
+      col *= mix(1.0, pud > 0.5 ? 0.42 : 0.68, min(1.0, uWet * 1.4));
+    }
+    if (uSnow > 0.01 && c != 4 && c != 14) {
+      float h = h21(p.xz * 3.0 + floor(p.y * 2.0)), l = blob(p.xz * 0.35);
+      float amt = 0.0;
+      if (c == 13) amt = smoothstep(0.1, 0.75, up) * 1.1;
+      else if (road) {
+        // Fahrspuren bleiben frei, Matsch dazwischen
+        float rut = abs(fract(abs(uv.y) / 1.9) - 0.5);
+        amt = 0.5 + 0.62 * smoothstep(0.1, 0.4, rut) * (0.55 + l * 0.7) + 0.5 * step(0.62, l);
+      } else amt = up > 0.35 ? 1.15 + 0.3 * l : 0.0;
+      if (amt * uSnow > 0.18 + h * 0.62 + l * 0.2) {
+        float s = road ? 0.36 + 0.2 * l : 0.86;
+        col = mix(col, vec3(0.80, 0.86, 0.93) * (s + 0.1 * step(0.5, h) + 0.08 * step(0.5, l)), 0.94);
+        shine = 0.0;
+      }
+    }
+    return col;
+  }
+`;
+
 // Schnittfläche aufgeschnittener Häuser: Grundriss mit Flur, Zimmern, Türen und Möbeln, entlang der Hausachse.
 // Gedämpfte Töne, damit Figur und Straße im Vordergrund bleiben.
 const FLOOR_PLAN = `
@@ -255,14 +309,34 @@ export function cutawayShader(shader, cut, roof) {
 function surfaceShader(shader) {
   Object.assign(shader.uniforms, surfaceUniforms);
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute float aCell;\nvarying float vSurf;\nvarying vec3 vSurfP;\nvarying vec3 vSurfN;\nvarying vec2 vSurfUv;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = aCell; vSurfP = position; vSurfN = normal; vSurfUv = uv;');
+    .replace('#include <common>', '#include <common>\nattribute float aCell;\nuniform vec2 uWind;\nvarying float vSurf;\nvarying vec3 vSurfP;\nvarying vec3 vSurfN;\nvarying vec2 vSurfUv;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvSurf = aCell; vSurfP = position; vSurfN = normal; vSurfUv = uv;
+      if (uWind.y > 0.01) {
+        if (aCell > 12.5 && aCell < 13.5) {
+          // Laub: der ganze Ballen wiegt sich, je höher desto weiter
+          float a = uWind.y * min(0.55, position.y * 0.05);
+          transformed.x += a * (0.35 + sin(uWind.x * 2.1 + position.x * 0.13 + position.z * 0.09));
+          transformed.z += a * 0.6 * sin(uWind.x * 1.7 + position.z * 0.12);
+        } else if (aCell > 19.5 && aCell < 20.5) {
+          // Markise: die freie Kante flattert
+          #ifdef USE_INSTANCING
+            float ph = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.4;
+          #else
+            float ph = 0.0;
+          #endif
+          transformed.y += uWind.y * 0.2 * max(0.0, position.z) * sin(uWind.x * 5.0 + position.x * 1.6 + ph);
+        }
+      }`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nvarying float vSurf;\nvarying vec3 vSurfP;\nvarying vec3 vSurfN;\nvarying vec2 vSurfUv;\nuniform float uNight; uniform float uWave;\n${HASH}\n${PATTERN}\n${FLOOR_PLAN}`)
+    .replace('#include <common>', `#include <common>\nvarying float vSurf;\nvarying vec3 vSurfP;\nvarying vec3 vSurfN;\nvarying vec2 vSurfUv;\nuniform float uNight; uniform float uWave;\n${HASH}\n${PATTERN}\n${GROUND_WEATHER}\n${FLOOR_PLAN}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
       // Laub: ausgefranster Umriss statt glatter Kugelkante
       if (vSurf > 12.5 && vSurf < 13.5 && normalize(vNormal).z < 0.16 + 0.34 * h31(vSurfP * 3.4)) discard;
-      diffuseColor.rgb = surfPattern(diffuseColor.rgb, vSurf, vSurfP, vSurfN, vSurfUv);`)
+      diffuseColor.rgb = surfPattern(diffuseColor.rgb, vSurf, vSurfP, vSurfN, vSurfUv);
+      float shine = 0.0;
+      if (uWet + uSnow > 0.01) diffuseColor.rgb = groundWeather(diffuseColor.rgb, vSurf, vSurfP, vSurfN, vSurfUv, shine);`)
+    // Deckkraft ist bei deckenden Flächen ungenutzt: 1 = matt, 0 = spiegelt
+    .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.0 - shine;')
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (vSurf > 13.5 && vSurf < 14.5) totalEmissiveRadiance += diffuseColor.rgb * (0.15 + 1.9 * uNight);
       if (vSurf > 16.5 && vSurf < 17.5 && diffuseColor.b > diffuseColor.r * 1.6) totalEmissiveRadiance += diffuseColor.rgb * 1.6 * uNight;`);

@@ -265,6 +265,42 @@ class PixelSound {
     }
   }
 
+  // Wetter: Regen als helles Rauschen, Wind als schwankendes Heulen; drinnen und im Auto dumpf und leiser
+  setWeather(w, inside) {
+    const rain = w ? w.rain : 0, wind = w ? Math.max(0, w.wind - 0.3) / 0.7 : 0;
+    if (!this.weather) {
+      if (rain < 0.02 && wind < 0.02) return;
+      const ctx = this.ambient && this.ctx;
+      if (!ctx) return;
+      const src = ctx.createBufferSource();
+      src.buffer = this._noiseBuf(4);
+      src.loop = true;
+      const mute = ctx.createBiquadFilter(); mute.type = 'lowpass'; mute.frequency.value = 9000;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 340; bp.Q.value = 2.4;
+      const gr = ctx.createGain(), gw = ctx.createGain();
+      gr.gain.value = 0; gw.gain.value = 0;
+      src.connect(hp); hp.connect(gr); gr.connect(mute);
+      src.connect(bp); bp.connect(gw); gw.connect(mute);
+      mute.connect(this.bus.ambient);
+      src.start();
+      this.weather = { src, mute, bp, gr, gw };
+    }
+    const n = this.weather, t = this.ctx.currentTime;
+    const gust = 0.6 + 0.3 * Math.sin(t * 0.7) + 0.2 * Math.sin(t * 1.9);
+    n.mute.frequency.setTargetAtTime(inside ? 1000 : 9000, t, 0.15);
+    n.gr.gain.setTargetAtTime(rain * rain * (inside ? 0.2 : 0.13), t, 0.3);
+    n.gw.gain.setTargetAtTime(wind * gust * (inside ? 0.1 : 0.22), t, 0.4);
+    n.bp.frequency.setTargetAtTime(260 + 260 * gust, t, 0.5);
+  }
+
+  // Donner kommt je nach Entfernung später, leiser und dumpfer
+  thunder(dist, inside) {
+    const near = Math.max(0.15, 1 - dist / 1000) * (inside ? 0.5 : 1), delay = dist / 340;
+    if (dist < 350 && !inside) this._noise(0.25, 0.3 * near, 2600, delay, 'ambient');
+    for (let i = 0; i < 4; i++) this._noise(0.95, (0.5 - i * 0.08) * near, inside ? 110 : 190 - i * 25, delay + i * (0.22 + Math.random() * 0.25), 'ambient');
+  }
+
   // Musik: ruhiger, düsterer Beat mit Bass und Flächen; Intensität steigt mit der Fahndung
   startMusic() {
     const ctx = this._ensureCtx();
@@ -344,6 +380,7 @@ class PixelSound {
   }
 
   stopLoops() {
+    if (this.weather) { try { this.weather.src.stop(); } catch { /* schon gestoppt */ } this.weather = null; }
     if (this.music) { clearTimeout(this.music.timer); this.music = null; }
     if (this.ambient) { try { this.ambient.src.stop(); } catch { /* schon gestoppt */ } this.ambient = null; }
     if (this.engine) { try { this.engine.o1.stop(); this.engine.o2.stop(); } catch { /* */ } this.engine = null; }

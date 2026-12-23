@@ -75,6 +75,7 @@ export class BerlinTrafficSystem {
     this.scene = scene;
     this.tiles = tiles;
     this.effects = effects;
+    this.road = { speed: 1, brake: 1, crowd: 1, umbrellas: false };   // Straßenzustand nach Wetter
     this.cb = {};           // onVehicleDestroyed(a), onExplosion(x, z, big)
 
     this.nets = {
@@ -251,6 +252,7 @@ export class BerlinTrafficSystem {
         turnChance: 0.45
       });
       ped.hp = ped.maxHp = 30;
+      ped.shy = ((i * 61) % 100) / 100;         // wer bei schlechtem Wetter zuerst drinnen bleibt
       ped.walkAmp = 0.85 + (speed - 1.15) * 0.4;
       this.pedestrians.push(ped);
     }
@@ -614,9 +616,11 @@ export class BerlinTrafficSystem {
         if (first) this.agents.forEach((a) => this._respawn(a, px, pz, true));
       }
 
+      const road = this.road;
       this.agents.forEach((a) => {
         if (!a.line) {
           if (a.cooldown > 0) { a.cooldown -= dt; return; }
+          if (a.shy >= road.crowd) return;
           if (Math.random() < 0.05) this._respawn(a, px, pz, false);
           return;
         }
@@ -626,9 +630,22 @@ export class BerlinTrafficSystem {
           // Panik: rennen mit hochgerissenen Armen
           this.crowd.setAnim(a.ci, a.phase, a.panic > 0 ? 1.5 : (a.walkAmp || 1), a.panic > 0 ? 3 : 0);
           if (!a.frozen) this._advance(a, a.speed * (a.panic > 0 ? 3.2 : 1) * dt);
-        } else if (!a.frozen) this._advance(a, a.speed * dt);
+        } else if (a.type === 'ped') {
+          if (!a.frozen) this._advance(a, a.speed * (road.umbrellas ? 1.15 : 1) * dt);
+        } else {
+          // Fahrzeuge rollen nach einem Treffer aus, auf glatter Straße weiter; wer geknackt wird, steht schon
+          const want = a.frozen ? 0 : a.speed * (a.net === 'tram' || a.net === 'sbahn' || a.net === 'ubahn' ? 1 : road.speed);
+          if (a.v === undefined || (a.frozen && !(a.stun > 0))) a.v = want;
+          a.v += Math.max(-9 * road.brake * road.brake * dt, Math.min(4 * road.brake * dt, want - a.v));
+          if (a.v > 0.01) this._advance(a, a.v * dt);
+        }
         this._place(a);
         const d = Math.hypot(a.mesh.position.x - px, a.mesh.position.z - pz);
+        if (a.type === 'ped') {
+          this.crowd.setUmbrella(a.ci, road.umbrellas && (a.shy * 7) % 1 < 0.45 && !(a.panic > 0));
+          // Wer vor dem Wetter flüchtet, verschwindet außerhalb des Bilds
+          if (a.shy >= road.crowd && d > 55) { a.line = null; a.mesh.visible = false; return; }
+        }
         if (d > (a.type === 'ped' ? PED_KEEP_RADIUS : KEEP_RADIUS)) this._respawn(a, px, pz, false);
       });
     }
@@ -682,7 +699,7 @@ export class BerlinTrafficSystem {
         const dz = playerPos.z - pol.mesh.position.z;
         const dist = Math.hypot(dx, dz);
         if (dist > 2.5) {
-          const base = (5.5 + wantedStars * 1.4) * (this.policeSpeedMult || 1) * (pol.sek ? 1.1 : 1);
+          const base = (5.5 + wantedStars * 1.4) * (0.5 + 0.5 * this.road.speed) * (this.policeSpeedMult || 1) * (pol.sek ? 1.1 : 1);
           // Bei Verfolgungsjagden halten die Streifen fast mit (je nach Stufe)
           const spd = Math.max(base, (this.policeTargetSpeed || 0) * 0.82 * (this.policeSpeedMult || 1));
           pol.mesh.position.x += (dx / dist) * spd * dt;
