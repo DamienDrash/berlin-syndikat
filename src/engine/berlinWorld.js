@@ -9,7 +9,6 @@ import {
   OSM_OVERVIEW,
   BERLIN_DISTRICT_POLYGONS,
   BERLIN_BOUNDS,
-  BERLIN_LANDMARKS,
   getPolygonCentroid,
   polygonArea,
   pointInRings,
@@ -27,12 +26,14 @@ import { DriveCams, DRIVE_VIEWS, VIEW_NAMES } from './driveViews.js';
 import { GamepadInput } from './gamepad.js';
 import { TouchControls, isTouchDevice } from '../ui/touchControls.js';
 import { t } from '../i18n/index.js';
-import { ISO_PITCH, ISO_ZOOM, yawForStreet, snapToTexel } from './iso/isoCamera.js';
+import { ISO_PITCH, ISO_ZOOM, yawForStreet, dominantStreet, snapToTexel } from './iso/isoCamera.js';
 import { PixelPost } from './iso/pixelPost.js';
 import { makeSurfaceMaterial, makeFacadeMaterial, surfaceUniforms } from './iso/surface.js';
 import { S } from './iso/surfaceCodes.js';
 import { StreetProps } from './iso/streetProps.js';
 import { Hideout } from './iso/hideout.js';
+import { Cutaway } from './iso/cutaway.js';
+import { buildLandmarks } from './iso/landmarks.js';
 
 // Maßstab: 1 Einheit = 1 Meter. Karte: echte OpenStreetMap-Daten (Straßen, Gebäude, Gewässer, Bezirke).
 const FRUSTUM = 110;            // sichtbare Höhe in Metern bei zoom = 1
@@ -164,30 +165,24 @@ export class BerlinWorld {
     this._buildBrandenburgTerrain();
     this._buildRealBerlinDistricts();
     this._buildOverviewLayers();
-    this._buildRealLandmarks();
 
     // Detailkarte: echte Gebäude/Straßen als gestreamte 500-m-Kacheln
     this.nightUniform = surfaceUniforms.uNight;
-    // Durchblick: Gebäude/Bäume zwischen Kamera und Spielfigur werden ausgeblendet
-    this.cutUniforms = {
-      uCutPos: { value: new THREE.Vector3() },
-      uCutDir: { value: new THREE.Vector3(0, 1, 0) },
-      uCutOn: { value: 0 },
-      uCutR: { value: 0 }
-    };
-    this._cutTimer = 0;
-    this._cutWant = 0;
+    // Häuser zwischen Kamera und Spielfigur werden aufgeschnitten
+    this.cutaway = new Cutaway();
+    const cut = this.cutaway.uniforms;
+    this._toCam = new THREE.Vector3();
     this.tileMats = {
-      walls: makeFacadeMaterial(this.cutUniforms),
-      roofs: makeSurfaceMaterial(this.cutUniforms),
+      walls: makeFacadeMaterial(cut),
+      roofs: makeSurfaceMaterial(cut),
       flat: makeSurfaceMaterial()
     };
     this.tileMats.trees = this.tileMats.roofs;
+    this._buildRealLandmarks();
     this.tiles = new OsmTileManager(this.scene, this.tileMats);
     this.props = new StreetProps(this.scene, this.tiles, this.tileMats.roofs);
 
-    // Detaillierte Fahrzeug-/Figurenmodelle (Lack- und Glasreflexionen)
-    initModels(this.renderer);
+    initModels();
 
     // Verkehr & Passanten auf dem echten Straßennetz rund um den Spieler
     this.effects = new Effects(this.scene);
@@ -474,61 +469,12 @@ export class BerlinWorld {
     this.overviewLines.push(rl);
   }
 
+  // Wahrzeichen auf ihren echten Grundrissen; der Worker lässt dort die Standardhäuser weg
   _buildRealLandmarks() {
-    // Fernsehturm (368 m, Kugel auf ~207 m) – maßstabsgetreu
-    const tvPos = geoToWorld(BERLIN_LANDMARKS.fernsehturm.lat, BERLIN_LANDMARKS.fernsehturm.lon);
-    const tvGroup = new THREE.Group();
-    tvGroup.position.set(tvPos.x, 0, tvPos.z);
-    this.scene.add(tvGroup);
-
-    const shaftMat = new THREE.MeshStandardMaterial({ color: '#d4d8dd', roughness: 0.5 });
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 16, 250, 24), shaftMat);
-    shaft.position.y = 125;
-    shaft.castShadow = true;
-    tvGroup.add(shaft);
-
-    const sphere = new THREE.Mesh(
-      new THREE.SphereGeometry(16, 24, 16),
-      new THREE.MeshStandardMaterial({ color: '#c8ccd2', roughness: 0.25, metalness: 0.7 })
-    );
-    sphere.position.y = 207;
-    sphere.castShadow = true;
-    tvGroup.add(sphere);
-
-    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.6, 118, 10), new THREE.MeshStandardMaterial({ color: '#e5e7eb' }));
-    antenna.position.y = 250 + 59;
-    tvGroup.add(antenna);
-    const redBand = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.8, 20, 10), new THREE.MeshStandardMaterial({ color: '#dc2626' }));
-    redBand.position.y = 340;
-    tvGroup.add(redBand);
-
-    this.tvBeacon = new THREE.Mesh(
-      new THREE.SphereGeometry(2.5, 8, 6),
-      new THREE.MeshBasicMaterial({ color: '#ff2a54' })
-    );
+    const { fernsehturm } = buildLandmarks(this.scene, this.tileMats.roofs);
+    this.tvBeacon = new THREE.Mesh(new THREE.SphereGeometry(2.5, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff2a54' }));
     this.tvBeacon.position.y = 369;
-    tvGroup.add(this.tvBeacon);
-
-    // Siegessäule (67 m) mit goldener Viktoria
-    const sgPos = geoToWorld(BERLIN_LANDMARKS.siegessaeule.lat, BERLIN_LANDMARKS.siegessaeule.lon);
-    const sg = new THREE.Group();
-    sg.position.set(sgPos.x, 0, sgPos.z);
-    const stone = new THREE.MeshStandardMaterial({ color: '#b9a98f', roughness: 0.8 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(22, 8, 22), stone);
-    base.position.y = 4;
-    sg.add(base);
-    const hall = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 8, 16), stone);
-    hall.position.y = 12;
-    sg.add(hall);
-    const column = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.4, 42, 16), new THREE.MeshStandardMaterial({ color: '#d6cbb5' }));
-    column.position.y = 16 + 21;
-    column.castShadow = true;
-    sg.add(column);
-    const victoria = new THREE.Mesh(new THREE.ConeGeometry(2.4, 9, 8), new THREE.MeshStandardMaterial({ color: '#e8b923', metalness: 0.8, roughness: 0.3, emissive: '#7a5a00', emissiveIntensity: 0.3 }));
-    victoria.position.y = 58 + 4.5;
-    victoria.castShadow = true;
-    sg.add(victoria);
-    this.scene.add(sg);
+    fernsehturm.add(this.tvBeacon);
   }
 
   setMode(newMode) {
@@ -586,23 +532,16 @@ export class BerlinWorld {
     this.camDesiredYaw += deltaQuarterTurns * (Math.PI / 2);
   }
 
-  // Blickwinkel zu Fuß: die nächste Straße steht 45° zur Blickrichtung (Iso-Diagonale)
+  // Blickwinkel zu Fuß: die prägende Straßenrichtung der Umgebung steht 45° zur Blickrichtung (Iso-Diagonale)
   _updateFootYaw() {
     const { x, z } = this.player.pos;
-    let best = null;
-    let bd = Infinity;
-    this.tiles.roadsNear(x, z, 60, (r) => r.c <= 5).forEach((r) => {
+    const segs = [];
+    this.tiles.roadsNear(x, z, 60, (r) => r.c <= 7).forEach((r) => {
       const p = r.pts;
-      for (let i = 0; i < p.length - 2; i += 2) {
-        const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1];
-        const len = Math.hypot(dx, dz);
-        if (len < 6) continue; // kurze Stücke in Kreuzungen sagen nichts über den Verlauf
-        const k = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (len * len)));
-        const d = Math.hypot(p[i] + k * dx - x, p[i + 1] + k * dz - z);
-        if (d < bd) { bd = d; best = [dx, dz]; }
-      }
+      for (let i = 0; i < p.length - 2; i += 2) segs.push([p[i], p[i + 1], p[i + 2], p[i + 3]]);
     });
-    if (best) this._footYaw = yawForStreet(best[0], best[1]);
+    const dir = dominantStreet(segs, x, z);
+    if (dir) this._footYaw = yawForStreet(dir[0], dir[1]);
   }
 
   _orientToStreet() {
@@ -980,28 +919,6 @@ export class BerlinWorld {
     }
   }
 
-  // Liegt zwischen Figur und Kamera ein Gebäude (Kopf- oder Fußhöhe, etwas seitlich versetzt)?
-  _playerOccluded(dir) {
-    const p = this.player.pos;
-    const sideX = -dir.z, sideZ = dir.x;
-    const sl = Math.hypot(sideX, sideZ) || 1;
-    const reach = dir.y > 0.05 ? Math.min(140, 45 / dir.y) : 140;
-    const list = this.tiles.buildingsAlong(p.x, p.z, p.x + dir.x * reach, p.z + dir.z * reach, 3);
-    if (!list.length) return false;
-    for (const off of [0, 1.2, -1.2]) {
-      for (const y0 of [0.4, 2.2]) {
-        const bx = p.x + (sideX / sl) * off, bz = p.z + (sideZ / sl) * off;
-        for (let s = 1.5; s < 140; s += 1.5) {
-          const y = y0 + dir.y * s;
-          if (y > 45) break;
-          const h = this.tiles.buildingHeightAt(bx + dir.x * s, bz + dir.z * s, list);
-          if (h > y) return true;
-        }
-      }
-    }
-    return false;
-  }
-
   zoomBy(factor) {
     const minZ = this.mode === 'street' ? FRUSTUM / 900 : MIN_ZOOM;
     this.desiredZoom = Math.max(minZ, Math.min(MAX_ZOOM, this.desiredZoom * factor));
@@ -1252,20 +1169,13 @@ export class BerlinWorld {
       item.beacon.rotation.y = t * 2.4;
     });
 
-    const cu = this.cutUniforms;
     const cockpit = this.cockpitActive;
-    cu.uCutOn.value = this.mode === 'street' && E < 600 && !cockpit ? 1 : 0;
-    cu.uCutPos.value.set(this.player.pos.x, 1.0, this.player.pos.z);
-    this.camera.getWorldDirection(cu.uCutDir.value).negate();
-    // Durchblick nur öffnen, wenn ein Gebäude die Figur wirklich verdeckt; weich auf- und zugehen
-    this._cutTimer -= rawDt;
-    if (cu.uCutOn.value && this._cutTimer <= 0) {
-      this._cutTimer = 0.12;
-      this._cutWant = this._playerOccluded(cu.uCutDir.value) ? 10 : 0;
-    }
-    const want = cu.uCutOn.value ? this._cutWant : 0;
-    cu.uCutR.value += (want - cu.uCutR.value) * Math.min(1, rawDt * (want > cu.uCutR.value ? 10 : 6));
-    if (cu.uCutR.value < 0.05 && !want) cu.uCutR.value = 0;
+    this.camera.getWorldDirection(this._toCam).negate();
+    this.cutaway.update(rawDt, this.tiles, this.player.pos, this._toCam, {
+      on: this.mode === 'street' && E < 600 && !cockpit,
+      wide: Boolean(this.player.inVehicle),
+      instant: settings.values.reduceMotion
+    });
 
     this._adaptResolution(rawDt);
     let cam = this.camera;

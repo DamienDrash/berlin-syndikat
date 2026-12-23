@@ -25,3 +25,25 @@ export function snapToTexel(pos, right, up, sx, sy) {
   pos.z += right.z * dr + up.z * du;
   return { ix, iy };
 }
+
+// Prägende Straßenrichtung um (x, z). segs: [[ax, az, bx, bz]]. Nahe und lange Stücke zählen mehr, Quer-
+// straßen stützen sich gegenseitig (Winkel modulo 90°). Ergebnis ist die Richtung eines echten Stücks.
+export function dominantStreet(segs, x, z, radius = 60) {
+  let c = 0, s = 0;
+  const near = [];
+  segs.forEach(([ax, az, bx, bz]) => {
+    const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+    if (len < 6) return; // kurze Stücke in Kreuzungen sagen nichts über den Verlauf
+    const k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (len * len)));
+    const d = Math.hypot(ax + k * dx - x, az + k * dz - z);
+    if (d > radius) return;
+    const a = 4 * Math.atan2(dx, dz), w = Math.min(len, 80) / (d + 6) ** 1.5;
+    c += Math.cos(a) * w; s += Math.sin(a) * w;
+    near.push([dx, dz, a, w]);
+  });
+  if (!near.length) return null;
+  const mean = Math.atan2(s, c);
+  let best = null, bs = -Infinity;
+  near.forEach(([dx, dz, a, w]) => { const v = Math.cos(a - mean) + w * 0.02; if (v > bs) { bs = v; best = [dx, dz]; } });
+  return best;
+}

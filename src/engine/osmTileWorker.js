@@ -3,6 +3,7 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { S } from './iso/surfaceCodes.js';
 import { placeProps } from './iso/propPlacement.js';
+import { siteAt, SITES, LANDMARK_ID } from './iso/landmarkSites.js';
 
 const TILE = 500;
 
@@ -46,10 +47,15 @@ function hash(x, z) {
   return (h >>> 0) / 4294967295;
 }
 
+// Kennung eines Hauses, als Float32 exakt darstellbar
+const buildingId = (x, z) => 1 + Math.floor(hash(x * 1.31, z * 1.77) * 16000000);
+
 class Buf {
   constructor(withUv, withNormal = true, withCell = false) {
     this.cell = withCell ? [] : null;
+    this.bld = null;       // Hauskennung je Eckpunkt (nur Wände und Dächer), 0 = kein Haus
     this.curCell = 0;
+    this.curBld = 0;
     this.pos = [];
     this.nrm = withNormal ? [] : null;
     this.uv = withUv ? [] : null;
@@ -63,6 +69,7 @@ class Buf {
     this.col.push(c[0], c[1], c[2]);
     if (this.uv) this.uv.push(u || 0, w || 0);
     if (this.cell) this.cell.push(this.curCell);
+    if (this.bld) this.bld.push(this.curBld);
   }
   out() {
     return {
@@ -71,6 +78,7 @@ class Buf {
       uv: this.uv ? new Float32Array(this.uv) : null,
       col: new Float32Array(this.col),
       cell: this.cell ? new Float32Array(this.cell) : null,
+      bld: this.bld ? new Float32Array(this.bld) : null,
       idx: this.count > 65535 ? new Uint32Array(this.idx) : new Uint16Array(this.idx)
     };
   }
@@ -466,7 +474,7 @@ function addBuilding(walls, roofs, rings, h, minH, btype, ex, roadGrid, shops) {
         else if (cls <= 4 && er < 0.85) gfCell = F.SHOP;
         else if (cls === 5 && er < 0.3 && st.gf !== F.PLATTE_GF) gfCell = F.SHOP;
         else if (st.gf === F.SHOP) gfCell = F.ALTBAU_GF;
-        if (gfCell === F.SHOP && bays) shops.push({ x: (a.x + b.x) / 2, z: (a.y + b.y) / 2, nx, nz, len, bays });
+        if (gfCell === F.SHOP && bays) shops.push({ id: walls.curBld, x: (a.x + b.x) / 2, z: (a.y + b.y) / 2, nx, nz, len, bays });
       } else if (groundFloor && ri > 0) {
         gfCell = st.gf === F.SHOP || st.gf === F.OFFICE_GF ? st.up : st.gf;
       }
@@ -516,6 +524,78 @@ function addBuilding(walls, roofs, rings, h, minH, btype, ex, roadGrid, shops) {
       if (kind) addRoofBoxes(roofs, outer, h, area, kind, r);
     }
   }
+}
+
+// Sonderbauten auf ihrem echten Grundriss: Backsteinarkaden, Brückentürme, Betonwaben
+function addStyled(buf, rings, h, minH, style) {
+  const brick = hexToRgb('#a5503a'), dark = hexToRgb('#2b1b14'), stone = hexToRgb('#c9a871'), beton = hexToRgb('#6c6880');
+  const ring = signedArea(rings[0]) > 0 ? rings[0] : rings[0].slice().reverse();
+  const cx = ring.reduce((s, p) => s + p.x, 0) / ring.length, cz = ring.reduce((s, p) => s + p.y, 0) / ring.length;
+  const top = style === 'turm' ? h + 4 : h;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 0.05) return;
+    const ux = (b.x - a.x) / len, uz = (b.y - a.y) / len, nx = uz, nz = -ux;
+    const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2, ref = [mx - nx, (top + minH) / 2, mz - nz];
+    const face = (s0, s1, y0, y1, off, col, code) => {
+      buf.curCell = code;
+      const p = (s, y) => [a.x + ux * s + nx * off, y, a.y + uz * s + nz * off];
+      addFace(buf, [p(s0, y0), p(s1, y0), p(s1, y1), p(s0, y1)], col, ref);
+    };
+    face(0, len, minH, top, 0, style === 'waben' ? beton : brick, style === 'waben' ? S.WABEN : S.BRICK);
+    if (style !== 'arkaden') return;
+    const n = Math.floor(len / 5.2);
+    for (let k = 0; k < n; k++) {
+      const m = (k + 0.5) * (len / n);
+      face(m - 1.9, m + 1.9, 0.3, h * 0.6, 0.06, stone, S.PLAIN);
+      face(m - 1.5, m + 1.5, 0.3, h * 0.52, 0.1, dark, S.PLAIN);
+      face(m - 1.0, m + 1.0, h * 0.52, h * 0.57, 0.1, dark, S.PLAIN);
+      [-1.4, 0, 1.4].forEach((d) => face(m + d - 0.35, m + d + 0.35, h * 0.7, h * 0.86, 0.08, dark, S.PLAIN));
+    }
+    face(0, len, h * 0.63, h * 0.66, 0.1, stone, S.PLAIN);
+    face(0, len, h * 0.93, h, 0.12, stone, S.PLAIN);
+  });
+  buf.curCell = S.FELT_ROOF;
+  if (style === 'turm') {
+    // Zinnenkranz und spitzer Helm
+    const tile = hexToRgb('#6e3f30');
+    buf.curCell = S.BRICK;
+    ring.forEach((p) => addBox(buf, cx + (p.x - cx) * 1.15, top + 0.2, cz + (p.y - cz) * 1.15, 0.9, 1.8, 0.9, 0, brick));
+    buf.curCell = S.TILE_ROOF;
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      addFace(buf, [[cx + (a.x - cx) * 1.1, top, cz + (a.y - cz) * 1.1], [cx + (b.x - cx) * 1.1, top, cz + (b.y - cz) * 1.1], [cx, top + 7.5, cz]], tile, [cx, top, cz]);
+    });
+    return;
+  }
+  addFlatPolygon(buf, rings, h, hexToRgb(style === 'waben' ? '#524942' : '#6c6157'), true);
+}
+
+// Uferkanten eines Gewässers: nur echte Ufer, nicht die Schnittkanten von Kacheln und Teilflächen
+function shoreEdges(waters, greens, ox, oz) {
+  const inAny = (list, x, z) => list.some((r) => x > r.bb[0] && x < r.bb[2] && z > r.bb[1] && z < r.bb[3]
+    && pointInRing2(x, z, r.rings[0]) && !r.rings.slice(1).some((h) => pointInRing2(x, z, h)));
+  const box = (rings) => {
+    const xs = rings[0].map((p) => p.x), zs = rings[0].map((p) => p.y);
+    return { rings, bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] };
+  };
+  const W = waters.map(box), G = greens.map(box);
+  const out = [];
+  W.forEach(({ rings }) => rings.forEach((ring) => ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 0.4) return;
+    let nx = (b.y - a.y) / len, nz = -(b.x - a.x) / len;
+    const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2;
+    const edge = (p, q, o) => Math.abs(p - o) < 0.3 && Math.abs(q - o) < 0.3;
+    if (edge(a.x, b.x, ox) || edge(a.x, b.x, ox + TILE) || edge(a.y, b.y, oz) || edge(a.y, b.y, oz + TILE)) return;
+    const wa = inAny(W, mx + nx * 0.5, mz + nz * 0.5), wb = inAny(W, mx - nx * 0.5, mz - nz * 0.5);
+    if (wa === wb) return;
+    if (wa) { nx = -nx; nz = -nz; }              // Normale zeigt an Land
+    out.push({ a, b, nx, nz, len, green: inAny(G, mx + nx * 3, mz + nz * 3) });
+  })));
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -668,6 +748,8 @@ function buildTile(key, data) {
   const walls = new Buf(true, true, true);
   const roofs = new Buf(true, true, true);
   const flat = new Buf(true, true, true);
+  walls.bld = [];
+  roofs.bld = [];
   const shops = [];
 
   const collision = []; // [minX, minZ, maxX, maxZ, ringsFlatWorld[]]
@@ -683,6 +765,30 @@ function buildTile(key, data) {
   const waterCol = hexToRgb('#3f7478');
   (data.w || []).forEach((rings) => {
     addFlatPolygon(flat, rings.map((r) => ringPts(r, ox, oz)), Y.water, waterCol);
+  });
+
+  // Ufer: Mauerkrone aus Stein oder Böschung, davor Schattenkante und heller Wassersaum
+  const waters = (data.w || []).map((rings) => rings.map((r) => ringPts(r, ox, oz))).filter((r) => r[0].length >= 3);
+  const greens = (data.g || []).filter(([kind]) => kind <= 3).map(([, rings]) => rings.map((r) => ringPts(r, ox, oz))).filter((r) => r[0].length >= 3);
+  // kleine Aussparungen im Wasser sind Brückenpfeiler: Steinsockel statt Ufer
+  flat.curCell = S.BRICK;
+  waters.forEach((rings) => {
+    for (let i = rings.length - 1; i > 0; i--) {
+      if (Math.abs(signedArea(rings[i])) > 400) continue;
+      addFlatPolygon(flat, [rings[i]], Y.water + 0.03, hexToRgb('#887b6d'));
+      rings.splice(i, 1);
+    }
+  });
+  const shores = shoreEdges(waters, greens, ox, oz);
+  const strip = (e, off, width, y, hex, code) => {
+    const sh = (p) => ({ x: p.x + e.nx * off, y: p.y + e.nz * off });
+    flat.curCell = code;
+    addRibbon(flat, [sh(e.a), sh(e.b)], width, y, hexToRgb(hex), false);
+  };
+  shores.forEach((e) => {
+    strip(e, -1.35, 0.35, Y.water + 0.008, '#94bda8', S.PLAIN);
+    strip(e, -0.55, 1.2, Y.water + 0.012, e.green ? '#4a4a2c' : '#4b3a30', e.green ? S.PLAIN : S.BRICK);
+    strip(e, 0.35, 0.8, Y.water + 0.02, e.green ? '#8b7f4d' : '#b9aa94', e.green ? S.GRASS : S.SIDEWALK);
   });
 
   // Gleise
@@ -762,26 +868,44 @@ function buildTile(key, data) {
 
   // Gebäude
   const roadGrid = new RoadGrid(parsedRoads);
-  (data.b || []).forEach(([h, minH, btype, ringsFlat, ex]) => {
+  const houses = (data.b || []).map(([h, minH, btype, ringsFlat, ex]) => {
     const rings = ringsFlat.map((r) => ringPts(r, ox, oz)).filter((r) => r.length >= 3);
-    if (!rings.length) return;
-    addBuilding(walls, roofs, rings, h, minH, btype, ex || {}, roadGrid, shops);
+    if (!rings.length) return null;
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    rings[0].forEach((p) => {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minZ) minZ = p.y;
+      if (p.y > maxZ) maxZ = p.y;
+    });
+    const n = rings[0].length;
+    const site = siteAt(rings[0].reduce((s, p) => s + p.x, 0) / n, rings[0].reduce((s, p) => s + p.y, 0) / n, h);
+    return {
+      h, minH, btype, ex: ex || {}, rings, bb: [minX, minZ, maxX, maxZ], site: SITES[site],
+      id: site >= 0 ? LANDMARK_ID + site : buildingId(rings[0][0].x, rings[0][0].y)
+    };
+  }).filter(Boolean);
+  // Schwebende Gebäudeteile (Erker, Aufbauten) gehören zum Haus darunter und werden mit ihm aufgeschnitten
+  houses.forEach((p) => {
+    if (p.minH < 2.2) return;
+    const x = (p.bb[0] + p.bb[2]) / 2, z = (p.bb[1] + p.bb[3]) / 2;
+    const below = houses.find((o) => o.minH < 2.2 && x > o.bb[0] && x < o.bb[2] && z > o.bb[1] && z < o.bb[3] && pointInRing2(x, z, o.rings[0]));
+    if (below) p.id = below.id;
+  });
+  houses.forEach(({ h, minH, btype, ex, rings, bb, id, site }) => {
+    walls.curBld = roofs.curBld = id;
+    if (!site) addBuilding(walls, roofs, rings, h, minH, btype, ex, roadGrid, shops);
+    else if (site.style) addStyled(roofs, rings, h, minH, site.style);
     if (minH < 2.2) {
-      let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
-      rings[0].forEach((p) => {
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y < minZ) minZ = p.y;
-        if (p.y > maxZ) maxZ = p.y;
-      });
       const rf = rings.map((r) => {
         const a = new Float32Array(r.length * 2);
         r.forEach((p, i) => { a[i * 2] = p.x; a[i * 2 + 1] = p.y; });
         return a;
       });
-      collision.push({ bb: [minX, minZ, maxX, maxZ], rings: rf, h });
+      collision.push({ bb, rings: rf, h, id });
     }
   });
+  walls.curBld = roofs.curBld = 0;
 
   // Bäume: echte Einzelbäume + zufällige Bäume in Parks/Wäldern
   const trees = new Buf(false, true, true);
@@ -818,7 +942,7 @@ function buildTile(key, data) {
   // Straßenrequisiten: nur freie Stellen neben Fahrbahnen und außerhalb von Gebäuden
   const free = (x, z, rand) => roadGrid.classNear(x, z, rand) === 99
     && !collision.some((c) => x > c.bb[0] && x < c.bb[2] && z > c.bb[1] && z < c.bb[3] && pointInFlat(x, z, c.rings[0]));
-  const props = placeProps({ roads: parsedRoads, shops, free, bounds: [ox, oz, ox + TILE, oz + TILE] });
+  const props = placeProps({ roads: parsedRoads, shops, shores, parks: greens, free, bounds: [ox, oz, ox + TILE, oz + TILE] });
 
   return {
     key,
@@ -845,7 +969,7 @@ function transferables(res) {
   const list = [res.props.buffer];
   ['walls', 'roofs', 'flat', 'trees'].forEach((k) => {
     const b = res[k];
-    [b.pos, b.nrm, b.uv, b.col, b.cell, b.idx].forEach((a) => { if (a) list.push(a.buffer); });
+    [b.pos, b.nrm, b.uv, b.col, b.cell, b.bld, b.idx].forEach((a) => { if (a) list.push(a.buffer); });
   });
   res.collision.forEach((c) => c.rings.forEach((r) => list.push(r.buffer)));
   res.roads.forEach((r) => list.push(r.pts.buffer));

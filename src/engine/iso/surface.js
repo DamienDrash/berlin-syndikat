@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getFacadeAtlasTexture } from './facadeAtlas.js';
+import { MAX_CUTS } from './cutaway.js';
 
 // Materialien des Iso-Pixel-Stils. Strukturen entstehen im Shader aus Weltkoordinaten
 // (keine Bilddateien); ein Eckpunkt-Attribut sagt, welches Material gemeint ist.
@@ -131,35 +132,63 @@ const PATTERN = `
       float drip = h21(vec2(q.x * 2.2, 4.0));
       if (drip > 0.86 && fract(q.y * 0.17 + drip * 7.0) > 0.45) m *= 0.86;
     }
+    else if (c == 17) {
+      // Betonwaben mit blauem Glas (Gedächtniskirche)
+      vec2 g = faceUv(p, n) / 1.25;
+      vec2 f = fract(g);
+      vec3 pane = h21(floor(g)) > 0.82 ? vec3(0.42, 0.10, 0.08) : vec3(0.05, 0.13, 0.42) * (0.7 + 0.8 * h21(floor(g) + 3.0));
+      return n.y > 0.6 || f.x < 0.28 || f.y < 0.28 ? col : pane;
+    }
     return mix(col, col * m + add, k);
   }
 `;
 
-// Durchblick: Fragmente im Zylinder zwischen Figur und Kamera verwerfen
-export function cutawayShader(shader, cut) {
-  Object.assign(shader.uniforms, cut);
+// Aufschnitt: Häuser vor der Spielfigur werden bis auf einen Sockel abgetragen (siehe cutaway.js).
+// Wände enden an der Schnitthöhe, Dächer sinken auf sie herab und bilden die Schnittfläche.
+// Bäume und Laternen bekommen nur ein kleines Guckloch.
+export function cutawayShader(shader, cut, roof) {
+  Object.assign(shader.uniforms, cut, { uNight: surfaceUniforms.uNight });
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;')
-    .replace('#include <project_vertex>', `#include <project_vertex>
+    .replace('#include <common>', `#include <common>
+      attribute float aBld;
+      uniform float uCutId[${MAX_CUTS}]; uniform float uCutY[${MAX_CUTS}];
+      varying vec3 vCutW; varying float vCutY; varying float vCap;`)
+    .replace('#include <project_vertex>', `
+      vCutY = 1e4; vCap = 0.0;
+      if (aBld > 0.5) for (int i = 0; i < ${MAX_CUTS}; i++) if (abs(aBld - uCutId[i]) < 0.5) vCutY = uCutY[i];
+      #ifdef USE_INSTANCING
+        if (vCutY < 9e3) transformed *= 0.0;            // Markise am aufgeschnittenen Haus
+      #else
+        ${roof ? 'if (transformed.y > vCutY) { transformed.y = vCutY; vCap = 1.0; }' : ''}
+      #endif
+      #include <project_vertex>
       vec4 cutP = vec4(transformed, 1.0);
       #ifdef USE_INSTANCING
         cutP = instanceMatrix * cutP;
       #endif
       vCutW = (modelMatrix * cutP).xyz;`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;\nuniform vec3 uCutPos; uniform vec3 uCutDir; uniform float uCutOn; uniform float uCutR;')
+    .replace('#include <common>', `#include <common>
+      varying vec3 vCutW; varying float vCutY; varying float vCap;
+      uniform vec3 uCutPos; uniform vec3 uCutDir; uniform float uCutOn;`)
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      float cutRim = 0.0;
-      if (uCutOn > 0.5 && uCutR > 0.05) {
+      if (vCutY < 9e3) {
+        if (vCutW.y > vCutY ${roof ? '+ 0.01' : '- 0.05'}) discard;
+      } else if (uCutOn > 0.5) {
         vec3 d = vCutW - uCutPos;
         float t = dot(d, uCutDir);
-        float perp = length(d - t * uCutDir);
-        if (t > 1.5 && vCutW.y > 2.2) {
-          if (perp < uCutR) discard;
-          cutRim = step(perp, uCutR + 0.45);
-        }
+        if (t > 1.5 && vCutW.y > 2.2 && length(d - t * uCutDir) < 1.9) discard;
       }`)
-    .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 - 0.7 * cutRim;');
+    .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      if (vCutY < 9e3) {
+        float cutLit = mix(1.0, 0.3, uNight);
+        ${roof
+    ? `if (vCap > 0.99) {
+          float hatch = step(fract((vCutW.x + vCutW.z) / 1.5), 0.24);
+          gl_FragColor.rgb = mix(vec3(0.052, 0.030, 0.020), vec3(0.078, 0.045, 0.029), hatch) * cutLit;
+        }`
+    : 'if (vCutW.y > vCutY - 0.3) gl_FragColor.rgb = vec3(0.56, 0.40, 0.23) * cutLit;'}
+      }`);
 }
 
 function surfaceShader(shader) {
@@ -174,13 +203,14 @@ function surfaceShader(shader) {
       if (vSurf > 12.5 && vSurf < 13.5 && normalize(vNormal).z < 0.16 + 0.34 * h31(vSurfP * 3.4)) discard;
       diffuseColor.rgb = surfPattern(diffuseColor.rgb, vSurf, vSurfP, vSurfN, vSurfUv);`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      if (vSurf > 13.5 && vSurf < 14.5) totalEmissiveRadiance += diffuseColor.rgb * (0.15 + 1.9 * uNight);`);
+      if (vSurf > 13.5 && vSurf < 14.5) totalEmissiveRadiance += diffuseColor.rgb * (0.15 + 1.9 * uNight);
+      if (vSurf > 16.5 && diffuseColor.b > diffuseColor.r * 1.6) totalEmissiveRadiance += diffuseColor.rgb * 1.6 * uNight;`);
 }
 
 // cut: Uniforms des Durchblicks oder null (Boden, Innenraum)
 export function makeSurfaceMaterial(cut = null, opts = {}) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, ...opts });
-  mat.onBeforeCompile = (shader) => { if (cut) cutawayShader(shader, cut); surfaceShader(shader); };
+  mat.onBeforeCompile = (shader) => { if (cut) cutawayShader(shader, cut, true); surfaceShader(shader); };
   mat.customProgramCacheKey = () => `iso-surface-${cut ? 'cut' : 'plain'}`;
   return mat;
 }
@@ -189,8 +219,7 @@ export function makeSurfaceMaterial(cut = null, opts = {}) {
 export function makeFacadeMaterial(cut) {
   const mat = new THREE.MeshStandardMaterial({ map: getFacadeAtlasTexture(), vertexColors: true, roughness: 0.9 });
   mat.onBeforeCompile = (shader) => {
-    cutawayShader(shader, cut);
-    shader.uniforms.uNight = surfaceUniforms.uNight;
+    cutawayShader(shader, cut, false);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aCell;\nvarying float vCell;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvCell = aCell;');

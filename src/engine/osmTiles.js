@@ -101,6 +101,7 @@ export class OsmTileManager {
     if (withUv && b.uv) g.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2));
     g.setAttribute('color', new THREE.BufferAttribute(b.col, 3));
     if (b.cell) g.setAttribute('aCell', new THREE.BufferAttribute(b.cell, 1));
+    if (b.bld) g.setAttribute('aBld', new THREE.BufferAttribute(b.bld, 1));
     g.setIndex(new THREE.BufferAttribute(b.idx, 1));
     g.computeBoundingSphere();
     return g;
@@ -216,25 +217,16 @@ export class OsmTileManager {
     return out;
   }
 
-  // Höhe des Gebäudes an einer Stelle (0 = kein Gebäude); list = Vorauswahl aus buildingsAlong
-  buildingHeightAt(x, z, list = null) {
-    const near = list ? [{ collision: list }] : this._nearTiles(x, z);
-    let best = 0;
-    for (let t = 0; t < near.length; t++) {
-      const col = near[t].collision;
-      for (let i = 0; i < col.length; i++) {
-        const c = col[i];
-        const bb = c.bb;
-        if (x < bb[0] || x > bb[2] || z < bb[1] || z > bb[3] || (c.h || 0) <= best) continue;
-        if (!pointInFlatRing(x, z, c.rings[0])) continue;
-        let inHole = false;
-        for (let h = 1; h < c.rings.length; h++) {
-          if (pointInFlatRing(x, z, c.rings[h])) { inHole = true; break; }
-        }
-        if (!inHole) best = c.h || 0;
-      }
+  // Häuser aus list sammeln, die an (x, z) höher als y sind: Kennung -> Höhe
+  collectHigher(x, z, y, list, out) {
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i], bb = c.bb;
+      if (c.h <= y || x < bb[0] || x > bb[2] || z < bb[1] || z > bb[3]) continue;
+      if (!pointInFlatRing(x, z, c.rings[0])) continue;
+      let inHole = false;
+      for (let h = 1; h < c.rings.length && !inHole; h++) inHole = pointInFlatRing(x, z, c.rings[h]);
+      if (!inHole) out.set(c.id, Math.max(c.h, out.get(c.id) || 0));
     }
-    return best;
   }
 
   // Nächste benannte Straße (Name, Abstand)

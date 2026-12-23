@@ -4,7 +4,7 @@ import { PROP, PROP_STRIDE, MARKISEN } from './propPlacement.js';
 import { MAX_LAMPS } from './pixelPost.js';
 
 const RADIUS = 170;                       // Meter um die Figur, in denen Requisiten stehen
-const CAPACITY = [420, 500, 260, 220, 160, 160, 120, 40, 220, 120, 220, 220];
+const CAPACITY = [420, 500, 260, 220, 160, 160, 120, 40, 220, 120, 220, 220, 160, 420, 420, 420, 120];
 const LAMP_COLOR = [8.5, 4.3, 0.9];
 const SHOP_COLOR = [5.0, 2.4, 0.6];
 
@@ -15,9 +15,11 @@ export class StreetProps {
     this.root = new THREE.Group();
     scene.add(this.root);
     this.meshes = streetPropKits().map((kit, i) => {
-      const m = new THREE.InstancedMesh(kit.geometry(), material, CAPACITY[i]);
+      const geo = kit.geometry();
+      geo.setAttribute('aBld', new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY[i]), 1));
+      const m = new THREE.InstancedMesh(geo, material, CAPACITY[i]);
       m.count = 0;
-      m.castShadow = i !== PROP.POLLER;
+      m.castShadow = ![PROP.POLLER, PROP.SCHILF, PROP.GELAENDER].includes(i);
       m.receiveShadow = true;
       m.frustumCulled = false;
       this.root.add(m);
@@ -63,6 +65,7 @@ export class StreetProps {
         o.rotation.set(0, yaw, 0);
         o.scale.set(p[i + 4], 1, 1);
         o.updateMatrix();
+        m.geometry.attributes.aBld.setX(n[type], p[i + 5]);
         m.setMatrixAt(n[type]++, o.matrix);
         if (type === PROP.LATERNE) {
           this.lamps.push({ x: px + Math.sin(yaw) * 1.05, y: 1.6, z: pz + Math.cos(yaw) * 1.05, r: 11, color: LAMP_COLOR, d: 0 });
@@ -72,6 +75,6 @@ export class StreetProps {
         }
       }
     });
-    this.meshes.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = true; });
+    this.meshes.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aBld.needsUpdate = true; });
   }
 }

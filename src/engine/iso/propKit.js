@@ -184,5 +184,31 @@ export function streetPropKits() {
   [-0.22, 0.02, 0.26].forEach((z) => bank.box(2.3, 0.1, 0.2, 0, 0.62, z, WOOD, S.PLAIN));
   [0.9, 1.18].forEach((y) => bank.box(2.3, 0.2, 0.09, 0, y, -0.3, WOOD, S.PLAIN));
 
-  return [lamp, poller, PARTS.planter(), kisten, PARTS.fruit(), tonnen, kasten, saeule, markise(RED), bank, markise('#4c6531'), markise('#b8752a')];
+  const beet = new Kit();
+  beet.box(3.4, 0.28, 1.7, 0, 0, 0, '#a59684', S.PLAIN).box(3.1, 0.1, 1.4, 0, 0.24, 0, '#44291b');
+  for (let i = 0; i < 18; i++) {
+    const x = -1.35 + (i % 6) * 0.54, z = -0.45 + Math.floor(i / 6) * 0.45, h = 0.3 + ((i * 7) % 5) * 0.07;
+    beet.box(0.12, h, 0.12, x, 0.3, z, '#567033').box(0.3, 0.2, 0.3, x, 0.3 + h, z, ['#e0523a', '#f2bd48', '#c98a9c', '#fbf1d6'][(i * 5) % 4], S.PLAIN, i);
+  }
+
+  const busch = new Kit();
+  busch.leaf(0.95, 0, 0.6, 0, '#4c6531').leaf(0.7, 0.85, 0.45, 0.3, '#5d7535').leaf(0.62, -0.75, 0.42, 0.35, '#6f883d').leaf(0.5, 0.2, 1.15, -0.2, '#6f883d');
+
+  const schilf = new Kit();
+  for (let i = 0; i < 13; i++) {
+    const x = -1.2 + (i % 7) * 0.4 + (i > 6 ? 0.2 : 0), z = i > 6 ? -0.35 : 0.1, h = 1.1 + ((i * 5) % 4) * 0.28;
+    schilf.box(0.13, h, 0.13, x, 0, z, i % 3 ? '#6f883d' : '#8d9f4b', S.PLAIN, i, ((i % 3) - 1) * 0.1);
+    if (i % 2) schilf.box(0.19, 0.42, 0.19, x, h, z, '#7a4b2a');
+  }
+
+  const gelaender = new Kit();
+  [-1.5, 0].forEach((x) => gelaender.box(0.16, 1.15, 0.16, x, 0, 0, '#42592a'));
+  [0.55, 1.05].forEach((y) => gelaender.box(3, 0.1, 0.1, 0, y, 0, '#3f4a35'));
+  for (let i = 0; i < 6; i++) gelaender.box(0.06, 0.5, 0.06, -1.25 + i * 0.5, 0.58, 0, '#3f4a35');
+
+  const korb = new Kit();
+  korb.cyl(0.32, 0.26, 0.85, 0, 0.15, 0, '#b8661f', S.METAL, 8).cyl(0.25, 0.25, 0.04, 0, 1.0, 0, '#1f1410', S.PLAIN, 8).box(0.12, 1.2, 0.12, 0, 0, -0.34, IRON);
+
+  return [lamp, poller, PARTS.planter(), kisten, PARTS.fruit(), tonnen, kasten, saeule, markise(RED), bank, markise('#4c6531'), markise('#b8752a'),
+    beet, busch, schilf, gelaender, korb];
 }
