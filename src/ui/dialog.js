@@ -141,7 +141,8 @@ export class Dialog {
       this.sel = Math.max(0, cur.ask.findIndex((_, i) => talk.usable(i)));
     }
     q.next.classList.toggle('hidden', Boolean(cur.ask));
-    q.next.textContent = `${t('WEITER')} (${glyph('interact')})`;
+    // Am Handy tippt man das Fenster an, dort braucht es keine Taste
+    q.next.textContent = document.body.classList.contains('touch') ? t('WEITER') : `${t('WEITER')} (${glyph('interact')})`;
     q.skip.classList.toggle('hidden', Boolean(cur.ask) || !this.read.has(cur));
     q.skip.textContent = t('Gelesenes überspringen');
     this._mark(false);

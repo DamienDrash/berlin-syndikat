@@ -925,7 +925,7 @@ body.drive-cockpit #street-radar-wrap, body.drive-cockpit #hotbar-wrap { display
 }
 #touch-controls { display: none; }
 body.touch #touch-controls { display: block; position: fixed; inset: 0; z-index: 14; pointer-events: none; }
-body.touch #touch-controls:not(.street) { display: none; }
+body.touch #touch-controls:not(.street), body.touch:has(#dialog:not(.hidden)) #touch-controls { display: none; }
 body.touch kbd:not(.keycap), body.touch .dh-keys, body.touch .icon-btn kbd { display: none; }
 body.touch canvas { touch-action: none; }
 
@@ -999,4 +999,10 @@ body.touch #hotbar-wrap { bottom: calc(10px + env(safe-area-inset-bottom)); left
 }
 @media (max-height: 520px) {
   body.touch #quest-tracker:has(#mission-hud.hidden) { display: none; }
+  /* Rechts liegen die Knöpfe: der laufende Auftrag steht oben zwischen Figur und Minikarte */
+  body.touch #quest-tracker {
+    position: fixed; top: 8px; transform: none; padding: 8px 12px;
+    left: calc(325px + env(safe-area-inset-left)); right: calc(470px + env(safe-area-inset-right));
+  }
+  body.touch #quest-tracker::before, body.touch .mh-keys { display: none; }
 }
