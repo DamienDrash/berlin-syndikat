@@ -24,7 +24,7 @@
 4. ~~**Grafiken: Stil an das Spiel angleichen?**~~ **Erledigt** — zweite Fassung im Spielstil mit eigenem Bären eingebunden (2026-12-10).
 6. ~~Spieldauer verlängern~~ – entschieden (Damien, 10.12.2026): wesentlich länger. Umgesetzt: Stufenhürden und Sieg (33 Kieze) angehoben, Simulation 470–1170 Spieltage ≈ 5–12 h bei 1×-Tempo.
 5. ~~**Lizenz des Quellcodes?**~~ **Erledigt** — MIT für Code, Name/Logo vorbehalten, Karte ODbL (2026-12-10).
-7. **Iso-Pixel-Stil: Etappe 1 abnehmen und Etappe 2 freigeben?** Stand liegt auf `feature/iso-pixel-stil`, nicht in `main`. *Default:* Halt bis zur Abnahme; Etappe 2 beginnt mit Figuren und Fahrzeugen.
+7. **Iso-Pixel-Stil: Etappe 2 abnehmen und in `main` übernehmen?** Etappe 2 wurde am 2026-12-23 freigegeben und liegt vollständig auf `feature/iso-pixel-stil`. *Default:* Halt bis zur Abnahme, kein Merge.
 
 ## ESKALIERT-Flags
 
@@ -53,6 +53,7 @@
 
 ### 2026-12-23
 - Iso-Pixel-Stil, Etappe 1 (Branch `feature/iso-pixel-stil`, nicht gemergt): Straße als Iso-Schrägsicht 45° zum Straßenverlauf, begrenzte Palette, Materialmuster, Requisiten und Lichtinseln, begehbares Hinterzimmer an der Sonnenallee. Stilregeln in `docs/stil-iso-pixel.md`, Bilder in `docs/screenshots/iso/`. Bildzeit gegenüber vorher ohne messbaren Unterschied.
+- Iso-Pixel-Stil, Etappe 2 (gleicher Branch, nicht gemergt): Figuren und Fahrzeuge, Hausaufschnitt, fünf Wahrzeichen, Ufer, Parkausstattung, Werkstatt, Späti und Club. Bildzeit gegenüber Etappe 1 höchstens 0,3 ms Unterschied, Spielpaket gzip rund 158 statt 147 kB.
 
 ## WORKER-ENDE
 
