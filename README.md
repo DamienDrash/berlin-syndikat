@@ -6,7 +6,7 @@
 
 # BERLIN SYNDIKAT
 
-**Vom Einzelgänger zur Großfamilie – ein Unterwelt-Spiel auf der echten Karte Berlins.**
+**Vom Einzelgänger zur Großfamilie – ein Unterwelt-Spiel in isometrischer Pixel-Art auf der echten Karte Berlins.**
 
 Selbst auf der Straße spielen, Autos knacken, Aufträge erledigen – und gleichzeitig ein Syndikat führen:
 Crew, Reviere, Tarnfirmen, Beamte auf der Gehaltsliste. Läuft im Browser, ohne Installation –
@@ -25,7 +25,7 @@ mit Tastatur und Maus, Gamepad oder Touch, auf Deutsch und Englisch.
 
 ### [▶ Jetzt im Browser spielen](https://damiendrash.github.io/berlin-syndikat/) · [Mitmachen](#mitmachen--ein-community-projekt)
 
-<img src="docs/screenshots/strasse.jpg" alt="Straßenmodus an der Sonnenallee: Holzschild mit Kasse, Uhr, Auftragszettel, Minikarte und Waffenleiste" width="100%">
+<img src="docs/screenshots/strasse.jpg" alt="Isometrische Pixel-Art-Straße an der Sonnenallee: Eckhaus mit Markisen, Passanten, Bus und Eingang zum Hinterzimmer" width="100%">
 
 </div>
 
@@ -83,12 +83,18 @@ Du beginnst **allein** an einer Straßenecke deiner Wahl. Zwei Ebenen greifen in
 
 | Straße – du spielst selbst | Stadt – du führst |
 |---|---|
-| Frei laufen und fahren auf **echten Berliner Straßen** (OpenStreetMap) – mit Verfolgerkamera oder im **Cockpit** mit Spiegeln, Tacho, Navi und Radio | **36 Kieze** in 12 Bezirken sichern, verteidigen, erobern |
+| Frei laufen und fahren auf **echten Berliner Straßen** (OpenStreetMap) – zu Fuß in **isometrischer Schrägsicht**, im Fahrzeug mit Verfolgerkamera, Draufsicht oder im **Cockpit** mit Spiegeln, Tacho, Navi und Radio | **36 Kieze** in 12 Bezirken sichern, verteidigen, erobern |
 | **Jedes Fahrzeug knacken** – Autos, Taxis, Transporter, Busse, Streifenwagen | **Crew ohne Obergrenze**: anwerben, Söldner, Erpressung, Übernahme |
 | **Aufträge** von Kontakten und Leuten auf der Straße (gelbes **!**) | **Aufgaben** zuweisen: Dealen, Schutzgeld, Rotlicht, Überfälle, Wache … |
 | **Nah- und Schusswaffen**, Westen, Verbandszeug | **Kasse**: Löhne, Unterhalt, Beamte – wer nicht zahlt, trägt die Folgen |
 | **Polizei** mit Fahndungssternen, Verfolgung, ab Stufe 4 SEK | **Tarnfirmen** waschen Geld, **Beamte** öffnen Türen |
 | **U-Haft** mit Folgen: geschwächt und unter Beobachtung | **Rivalen** führen Kriege, schließen Bündnisse – auch mit dir |
+
+**Die Welt** ist durchgehend Pixel-Art, zu Fuß und in Innenräumen isometrisch: begrenzte Farbpalette, harte Pixel, warme Lichtinseln
+bei Nacht. Häuser, die deine Figur verdecken, klappen auf und zeigen einen Grundriss (erfunden, keine echten Wohnungen).
+Fernsehturm, Brandenburger Tor, Siegessäule, Gedächtniskirche und Oberbaumbrücke haben eigene Modelle. **Vier Innenräume**
+sind begehbar: Hinterzimmer und Späti an der Sonnenallee, Club am Kottbusser Tor, Werkstatt an der Hermannstraße.
+Sie sind Schauplätze ohne eigene Aufträge oder Belohnungen und bleiben zu, solange du gesucht wirst oder ein Auftrag läuft.
 
 **Aufstieg in fünf Stufen:** Einzelgänger → Clique → Straßenbande → Syndikat → **Großfamilie**.
 Mit jeder Stufe wird auch die Gegenseite härter: vom Polizeiabschnitt bis zu LKA, BKA und Bundesanwaltschaft.
@@ -101,9 +107,17 @@ Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Eigenschaften wachsen du
 
 ## Bilder
 
-| Stadtansicht: alle Bezirke | Nacht in Kreuzberg |
+| Stadtplan: alle Bezirke | Nacht in Neukölln |
 |---|---|
-| <img src="docs/screenshots/stadt.jpg" alt="Stadtansicht mit allen zwölf Bezirken und Kontrollanteilen"> | <img src="docs/screenshots/nacht.jpg" alt="Nacht an der Sonnenallee mit beleuchteten Fenstern"> |
+| <img src="docs/screenshots/stadt.jpg" alt="Stadtplan mit allen zwölf Bezirken und Kontrollanteilen"> | <img src="docs/screenshots/nacht.jpg" alt="Nächtliche Straße in Isometrie mit Laternenlicht und beleuchtetem Späti"> |
+
+| Am Brandenburger Tor | Im Cockpit |
+|---|---|
+| <img src="docs/screenshots/iso/etappe3-brandenburger-tor.jpg" alt="Brandenburger Tor mit Torhaus und Pariser Platz in isometrischer Pixel-Art"> | <img src="docs/screenshots/iso/etappe2-fahrt-cockpit.jpg" alt="Cockpit mit Spiegeln, Tacho, Radio und Navi"> |
+
+| Hinterzimmer | Werkstatt |
+|---|---|
+| <img src="docs/screenshots/iso/etappe3-raum-hinterzimmer.jpg" alt="Hinterzimmer als isometrischer Innenraum"> | <img src="docs/screenshots/iso/etappe3-raum-werkstatt.jpg" alt="Autowerkstatt als isometrischer Innenraum"> |
 
 ## Spielen
 
@@ -127,12 +141,13 @@ Alle Tasten sind unter **Menü → Einstellungen → Steuerung** frei belegbar.
 | `Shift` | sprinten | Boost |
 | Linksklick / `Leertaste` | Angriff auf Mausziel / nächstes Ziel | `Leertaste`: Handbremse (driften) |
 | `F` | Fahrzeug knacken | aussteigen |
-| `E` | ansprechen, beim Hehler verkaufen | |
+| `E` | ansprechen, beim Hehler verkaufen, Räume betreten und verlassen | |
 | `V` | | Ansicht: Verfolger, Cockpit, Draufsicht |
 | `G` | | Radiosender wechseln |
 | `R` · `1`–`9` | nachladen · Waffe wählen | |
 | `X` | Auftrag abbrechen | |
 | `Q` / `E` | Kamera drehen | |
+| Mausrad | zoomen | |
 | `Tab` · `J` · `Esc` | Straße ↔ Stadt · Akte · Menü und Pause | |
 
 **Gamepad:** linker Stick laufen und lenken, rechter Stick Kamera, `RT` Gas bzw. Angriff, `LT` Bremse bzw. rennen,
@@ -144,7 +159,7 @@ Menüs und Panels bedient man weiter mit Maus oder Touch.
 bzw. verschiebt die Stadtkarte, zwei Finger zoomen, Tippen wählt Bezirke und greift auf der Straße an.
 
 **Barrierefreiheit:** Textgröße bis 150 %, Farbpaletten für Protanopie, Deuteranopie und Tritanopie,
-„Weniger Bewegung“ (keine Blink-, Wackel- und Röhreneffekte), Einführung abschaltbar, vollständig per Tastatur bedienbare Menüs.
+„Weniger Bewegung“ (keine Blink-, Wackel- und Röhreneffekte), Pixelgröße und Konturen einstellbar, Einführung abschaltbar, vollständig per Tastatur bedienbare Menüs.
 
 ## Wie OpenStreetMap-Daten genutzt werden
 
@@ -169,7 +184,7 @@ Nur im Entwicklungsserver verfügbar:
 | Adresse | Zweck |
 |---|---|
 | `/?debug` | `window.__engine`, `__world`, `__ui` in der Konsole |
-| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` | feste Szenen für Screenshots |
+| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` · `innenraum` · `spaeti` · `club` · `werkstatt` | feste Szenen für Screenshots; `innenraum` ist das Hinterzimmer |
 | `/?touch` | Touch-Steuerung auch im Desktop-Browser zeigen |
 
 **Karte neu erzeugen** (Python 3 mit `osmium`, `shapely`, `numpy`):
@@ -194,7 +209,10 @@ src/engine/
   settings.js           Einstellungen, Grafikstufen, Tastenbelegung
   berlinWorld.js        three.js-Szene, Kamera, Eingabe, Tag/Nacht, dynamische Auflösung
   gamepad.js            Gamepad-Eingabe (Standardbelegung)
-  driveViews.js         Cockpit-Kamera und Spiegel
+  driveViews.js         Verfolger, Cockpit mit Spiegeln, Draufsicht
+  streetPlayer.js       Spielfigur zu Fuß und im Fahrzeug, Fahrphysik
+  iso/                  Iso-Pixel-Stil: Kamera, Palette, Materialien, Requisiten, Figuren, Hausaufschnitt, Wahrzeichen
+  iso/rooms/            begehbare Innenräume
   osmTiles.js           Kachel-Streaming (500 m × 500 m) mit Web Workern
   berlinTraffic.js      Verkehr, Passanten, Bahnen, Polizei
   missions.js           Aufträge auf der Straße, Kampf, Fahrzeugklau, Fahndung
@@ -202,6 +220,7 @@ src/engine/
   models.js             prozedurale Fahrzeug- und Figurenmodelle (instanziert)
   sound.js              synthetischer Ton: Effekte, Musik, Stadt, Motor, Sirene
   errorReport.js        lokale Fehlerberichte ohne personenbezogene Daten
+  playCounter.js        anonyme Zählung von Spielstarts (abschaltbar)
 src/ui/
   uiController.js       Panels, HUD, Minimap, Charakter-Editor
   shell.js              Titel, Altersabfrage, Pause, Spielstände, Einstellungen, Rechtliches, U-Haft
@@ -219,6 +238,7 @@ tools/build_osm.py      Erzeugt die Kartendaten aus OpenStreetMap
 
 - Spiellogik (`gameState.js`) kennt weder DOM noch three.js und ist vollständig in Node testbar.
 - Maßstab 1 Welteinheit = 1 Meter; dieselbe Projektion in `tools/build_osm.py` und `src/data/berlinMapGeo.js`.
+- Der Grafikstil ist in [`docs/stil-iso-pixel.md`](docs/stil-iso-pixel.md) festgelegt: Kamera, Pixelgröße, Palette, Licht, Räume.
 - Alle Modelle, Texturen und Klänge entstehen im Programm – keine fremden Assets.
 - Spielstände sind versioniert (`SAVE_VERSION`); jede Änderung am Format bekommt eine Migrationsstufe in `saveStore.js` und einen Test.
 
@@ -226,9 +246,9 @@ tools/build_osm.py      Erzeugt die Kartendaten aus OpenStreetMap
 
 | Bereich | Umsetzung |
 |---|---|
-| Tests | Vitest: Spielstände und Migration, Haft-Folgen, Crew-Aufgaben, 30-Tage-Wirtschaft, Rivalen-Kriege/Bündnisse, Aufstieg ohne Festfahren, Katalog-Verweise, Fehlerbericht-Bereinigung, Tastenbelegung |
-| Leistung | Kartenübersicht zur Laufzeit statt im Bundle (1,97 MB → 316 kB), three.js als eigener Chunk, Kachel-Streaming in Web Workern, instanzierte Modelle, Grafikstufen nach Gerät, dynamische Auflösung zum Halten der Bildrate, Service-Worker-Cache |
-| Sicherheit | strenge Content-Security-Policy im Build, keine externen Skripte, Schriften oder Tracker, `no-referrer` |
+| Tests | Vitest: Spielstände und Migration, Haft-Folgen, Crew-Aufgaben, 30-Tage-Wirtschaft, Rivalen-Kriege/Bündnisse, Aufstieg ohne Festfahren, Katalog-Verweise, Fehlerbericht-Bereinigung, Tastenbelegung, Iso-Darstellung (Kamera, Palette, Requisiten, Hausaufschnitt, Eingänge, Ufer) |
+| Leistung | Kartenübersicht zur Laufzeit statt im Bundle, Spielcode rund 167 kB und three.js rund 132 kB (gzip) in getrennten Paketen, Kachel-Streaming in Web Workern, instanzierte Modelle, Grafikstufen nach Gerät, dynamische Auflösung zum Halten der Bildrate, Service-Worker-Cache |
+| Sicherheit | strenge Content-Security-Policy im Build, keine externen Skripte oder Schriften, einzige erlaubte Fremdadresse ist der Spielstart-Zähler, `no-referrer` |
 | Robustheit | Fehler pro Bild werden abgefangen; bei Wiederholung Absturzdialog mit gesichertem Spielstand; WebGL-Verlust wird erkannt; Rückfallkopie bei beschädigtem Spielstand |
 | Barrierefreiheit | Textgröße, Farbsehschwäche-Paletten, reduzierte Bewegung, sichtbarer Tastaturfokus, frei belegbare Tasten |
 
@@ -245,7 +265,11 @@ Der Build verwendet relative Pfade (`base: './'`) und funktioniert deshalb unter
 
 ## Datenschutz und Fehlerberichte
 
-- Keine Konten, keine Cookies, kein Tracking, keine Werbung, keine externen Ressourcen.
+- Keine Konten, keine Cookies, keine Werbung, keine externen Skripte oder Schriften.
+- **Spielstarts werden anonym gezählt:** Beim Start eines Spiels geht höchstens einmal pro Seitenaufruf eine Anfrage an
+  [GoatCounter](https://www.goatcounter.com) – mit Ereignisname, Bildschirmgröße und Domain der verweisenden Seite, ohne Cookies,
+  Spielstand oder Namen. Technisch bedingt werden auch IP-Adresse und Browserkennung übertragen; die IP-Adresse speichert
+  GoatCounter nicht (Einzelheiten in der Datenschutzerklärung im Spiel). Abschaltbar unter Menü → Einstellungen → Datenschutz; bei „Do Not Track“ wird nie gezählt.
 - Spielstände, Einstellungen und Fehlerberichte bleiben im Browser (`localStorage`); im Menü vollständig löschbar.
 - **Fehlerberichte** werden lokal gesammelt (Version, Browser, Grafikkarte, Fehlerstelle, letzte Aktionen).
   Namen aus dem Spielstand, E-Mail-Adressen und Benutzerpfade werden vorher entfernt.
