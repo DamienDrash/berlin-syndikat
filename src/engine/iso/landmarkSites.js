@@ -1,6 +1,7 @@
 // Wahrzeichen an ihren echten Grundrissen (OSM). Ohne Three.js: Worker und Hauptthread nutzen die Liste.
 // Der Worker lässt an diesen Stellen das Standardhaus weg (model) oder baut es in eigenem Stil (style).
 // Kollision und Karte bleiben unverändert. Höhe h dient nur dem Wiedererkennen.
+export const STONE_CAP = 0.45;          // Nachkommateil der Materialkennung: Schnittfläche aus Stein statt Wohnungsgrundriss
 export const LANDMARK_ID = 16500000;   // liegt über allen gewöhnlichen Hauskennungen
 
 export const SITES = [
@@ -15,7 +16,13 @@ export const SITES = [
   { style: 'turm', x: 3156, z: 1427, h: 18 },
   { style: 'turm', x: 3148, z: 1438, h: 18 },
   { style: 'turm', x: 3122, z: 1475, h: 18 },
-  { style: 'turm', x: 3073, z: 1534, h: 18 }
+  { style: 'turm', x: 3073, z: 1534, h: 18 },
+  { style: 'torhaus', x: -1516.3, z: -166.6, h: 14 },
+  { style: 'torhaus', x: -1504.8, z: -169.4, h: 14 },
+  { style: 'torhaus', x: -1510.8, z: -117.1, h: 14 },
+  { style: 'torhaus', x: -1498.8, z: -116.2, h: 14 },
+  { style: 'palais', x: -1508.5, z: -189.1, h: 13.8 },
+  { style: 'palais', x: -1494, z: -96.4, h: 13.8 }
 ];
 
 // Index des Wahrzeichens zu einem Haus (Mittel der Eckpunkte, Höhe) oder -1

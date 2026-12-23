@@ -3,7 +3,8 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { S } from './iso/surfaceCodes.js';
 import { placeProps } from './iso/propPlacement.js';
-import { siteAt, SITES, LANDMARK_ID } from './iso/landmarkSites.js';
+import { pierNotches } from './iso/piers.js';
+import { siteAt, SITES, LANDMARK_ID, STONE_CAP } from './iso/landmarkSites.js';
 
 const TILE = 500;
 
@@ -55,6 +56,7 @@ class Buf {
     this.cell = withCell ? [] : null;
     this.bld = null;       // Hauskennung je Eckpunkt (nur Wände und Dächer), 0 = kein Haus
     this.curCell = 0;
+    this.curAxis = 0;      // Hausachse als Nachkommateil der Materialkennung (0 bis 0,4), für den Grundriss im Aufschnitt
     this.curBld = 0;
     this.pos = [];
     this.nrm = withNormal ? [] : null;
@@ -68,7 +70,7 @@ class Buf {
     if (this.nrm) this.nrm.push(nx, ny, nz);
     this.col.push(c[0], c[1], c[2]);
     if (this.uv) this.uv.push(u || 0, w || 0);
-    if (this.cell) this.cell.push(this.curCell);
+    if (this.cell) this.cell.push(this.curCell + this.curAxis);
     if (this.bld) this.bld.push(this.curBld);
   }
   out() {
@@ -127,6 +129,16 @@ function addFlatPolygon(buf, rings, y, color, align = false) {
     if (cross < 0) buf.idx.push(base + a, base + b, base + c);
     else buf.idx.push(base + a, base + c, base + b);
   });
+}
+
+// Richtung der längsten Kante modulo 90°, auf 0 bis 0,4 gestaucht
+function houseAxis(ring) {
+  let best = 0, axis = 0;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length], l = Math.hypot(b.x - a.x, b.y - a.y), q = Math.PI / 2;
+    if (l > best) { best = l; const w = Math.atan2(b.y - a.y, b.x - a.x); axis = ((w % q) + q) % q / q; }
+  });
+  return axis * 0.4;
 }
 
 // ---------------------------------------------------------------------------
@@ -526,8 +538,91 @@ function addBuilding(walls, roofs, rings, h, minH, btype, ex, roadGrid, shops) {
   }
 }
 
+// Säulenhallen (Torhäuser) und Sandsteinpalais (Haus Liebermann, Haus Sommer) am Brandenburger Tor
+function addClassical(buf, rings, h, style) {
+  const sand = hexToRgb('#cdb98c'), sandD = hexToRgb('#a59067'), light = hexToRgb('#dfc594'), dark = hexToRgb('#2f3a40'), roof = hexToRgb('#7d8a78');
+  const ring = signedArea(rings[0]) > 0 ? rings[0] : rings[0].slice().reverse();
+  const temple = style === 'torhaus';
+  const eave = temple ? h - 1.6 : h;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 0.05) return;
+    const ux = (b.x - a.x) / len, uz = (b.y - a.y) / len, nx = uz, nz = -ux, yaw = Math.atan2(-uz, ux);
+    const mid = [(a.x + b.x) / 2 - nx, h / 2, (a.y + b.y) / 2 - nz];
+    const face = (s0, s1, y0, y1, off, col, code = S.PLAIN) => {
+      buf.curCell = code;
+      const p = (s, y) => [a.x + ux * s + nx * off, y, a.y + uz * s + nz * off];
+      addFace(buf, [p(s0, y0), p(s1, y0), p(s1, y1), p(s0, y1)], col, mid);
+    };
+    // Kasten auf der Fassade: Stelle s, Unterkante y, Breite, Höhe, Tiefe
+    const block = (s, y, w, bh, d, col, code = S.PLAIN) => {
+      buf.curCell = code;
+      addBox(buf, a.x + ux * s + nx * d / 2, y + bh / 2, a.y + uz * s + nz * d / 2, w, bh, d, yaw, col);
+    };
+    face(0, len, 0, eave, 0, sand, S.BRICK);
+    if (len < 3.4) return;
+    if (temple) {
+      // Stufensockel, dorische Säulen vor dunklen Türen, Gebälk mit Triglyphen
+      const n = Math.max(2, Math.round(len / 3)), g = len / n;
+      block(len / 2, 0, len + 1.6, 0.5, 1.6, sandD, S.BRICK);
+      for (let k = 0; k <= n; k++) {
+        const c = Math.min(len - 0.3, Math.max(0.3, k * g));
+        block(c, 0.5, 0.95, eave - 4.3, 1.2, light);
+        block(c, 0.5, 1.25, 0.5, 1.35, sandD);
+        block(c, eave - 4.2, 1.4, 0.5, 1.4, sandD);
+        if (k === n) break;
+        const m = (k + 0.5) * g;
+        face(m - 0.9, m + 0.9, 0.5, 5.2, 0.05, dark);
+        face(m - 1.1, m + 1.1, 5.2, 5.6, 0.08, light);
+        face(m - 0.6, m + 0.6, 6.5, 8.1, 0.05, dark);
+      }
+      block(len / 2, eave - 3.7, len + 1.4, 2.5, 1.4, sand, S.PLASTER);
+      for (let s = 0.5; s < len; s += 1.5) block(s, eave - 2.7, 0.6, 1.4, 1.52, sandD);
+      block(len / 2, eave - 1.2, len + 2, 0.6, 1.8, light);
+    } else {
+      // Quadersockel mit Bögen, darüber hohe Fenster mit Gewänden, Gurt- und Kranzgesims
+      const n = Math.max(1, Math.round(len / 3.1)), g = len / n;
+      for (let k = 0; k < n; k++) {
+        const m = (k + 0.5) * g;
+        face(m - 0.95, m + 0.95, 0.4, 3.0, 0.05, dark);
+        face(m - 0.6, m + 0.6, 3.0, 3.4, 0.05, dark);
+        [[4.5, 2.4], [8.0, 2.0], [11.0, 1.4]].forEach(([y, wh], row) => {
+          face(m - 0.95, m + 0.95, y - 0.25, y + wh + 0.3, 0.06, light);
+          face(m - 0.6, m + 0.6, y, y + wh, 0.12, (k * 7 + row * 5 + i) % 5 === 0 ? hexToRgb('#8a7040') : dark, (k * 7 + row * 5 + i) % 5 === 0 ? S.GLOW : S.PLAIN);
+          face(m - 0.06, m + 0.06, y, y + wh, 0.16, light);
+          if (!row) block(m, y + wh + 0.35, 2.2, 0.25, 0.4, sandD);
+        });
+      }
+      block(len / 2, 3.7, len + 0.4, 0.35, 0.35, light);
+      block(len / 2, h - 0.7, len + 0.9, 0.7, 0.8, light);
+    }
+  });
+  if (!temple) {
+    buf.curCell = S.FELT_ROOF;
+    addFlatPolygon(buf, [ring], h, hexToRgb('#8f8a72'), true);
+    return;
+  }
+  // sehr flaches Dach über dem Gebälk (steiler läge die abgewandte Schräge fast im Blickwinkel und würde zur Konturfläche); Mauervorsprünge fallen dafür weg, bis vier Ecken bleiben
+  const quad = ring.slice();
+  while (quad.length > 4) {
+    let k = 0, small = Infinity;
+    quad.forEach((p, i) => {
+      const o = quad[(i + quad.length - 1) % quad.length], q = quad[(i + 1) % quad.length];
+      const area = Math.abs((p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x));
+      if (area < small) { small = area; k = i; }
+    });
+    quad.splice(k, 1);
+  }
+  const mx = quad.reduce((s, p) => s + p.x, 0) / 4, mz = quad.reduce((s, p) => s + p.y, 0) / 4;
+  const out = (p) => [mx + (p.x - mx) * 1.14, eave, mz + (p.y - mz) * 1.14];
+  buf.curCell = S.TILE_ROOF;
+  quad.forEach((p, i) => addFace(buf, [out(p), out(quad[(i + 1) % 4]), [mx, eave + 1.3, mz]], roof, [mx, eave - 4, mz]));
+}
+
 // Sonderbauten auf ihrem echten Grundriss: Backsteinarkaden, Brückentürme, Betonwaben
 function addStyled(buf, rings, h, minH, style) {
+  if (style === 'torhaus' || style === 'palais') { addClassical(buf, rings, h, style); return; }
   const brick = hexToRgb('#a5503a'), dark = hexToRgb('#2b1b14'), stone = hexToRgb('#c9a871'), beton = hexToRgb('#6c6880');
   const ring = signedArea(rings[0]) > 0 ? rings[0] : rings[0].slice().reverse();
   const cx = ring.reduce((s, p) => s + p.x, 0) / ring.length, cz = ring.reduce((s, p) => s + p.y, 0) / ring.length;
@@ -779,7 +874,11 @@ function buildTile(key, data) {
       rings.splice(i, 1);
     }
   });
-  const shores = shoreEdges(waters, greens, ox, oz);
+  // Pfeiler auf einer Kachelgrenze schneiden nur eine Kerbe in den Außenring
+  const notches = waters.flatMap((rings) => pierNotches(rings[0], ox, oz, TILE));
+  notches.forEach((n) => addFlatPolygon(flat, [n], Y.water + 0.03, hexToRgb('#887b6d')));
+  const inNotch = (e) => notches.some((n) => n.includes(e.a) && n.includes(e.b));
+  const shores = shoreEdges(waters, greens, ox, oz).filter((e) => !inNotch(e));
   const strip = (e, off, width, y, hex, code) => {
     const sh = (p) => ({ x: p.x + e.nx * off, y: p.y + e.nz * off });
     flat.curCell = code;
@@ -894,6 +993,7 @@ function buildTile(key, data) {
   });
   houses.forEach(({ h, minH, btype, ex, rings, bb, id, site }) => {
     walls.curBld = roofs.curBld = id;
+    roofs.curAxis = site ? STONE_CAP : houseAxis(rings[0]);
     if (!site) addBuilding(walls, roofs, rings, h, minH, btype, ex, roadGrid, shops);
     else if (site.style) addStyled(roofs, rings, h, minH, site.style);
     if (minH < 2.2) {
@@ -905,7 +1005,7 @@ function buildTile(key, data) {
       collision.push({ bb, rings: rf, h, id });
     }
   });
-  walls.curBld = roofs.curBld = 0;
+  walls.curBld = roofs.curBld = roofs.curAxis = 0;
 
   // Bäume: echte Einzelbäume + zufällige Bäume in Parks/Wäldern
   const trees = new Buf(false, true, true);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Kit } from './propKit.js';
 import { S } from './surfaceCodes.js';
-import { SITES, LANDMARK_ID } from './landmarkSites.js';
+import { SITES, LANDMARK_ID, STONE_CAP } from './landmarkSites.js';
 
 // Modelle der Wahrzeichen aus dem Requisiten-Baukasten, maßstäblich auf die echten Grundrisse gesetzt.
 const SAND = '#cdb98c', SAND_D = '#a59067', COPPER = '#5e958c', GOLD = '#e8b040', DARK = '#2b1b14';
@@ -130,6 +130,8 @@ export function buildLandmarks(scene, material) {
     const [make, deg] = MODELS[s.model];
     const geo = make().geometry();
     geo.setAttribute('aBld', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(LANDMARK_ID + i), 1));
+    const cell = geo.attributes.aCell.array;
+    for (let j = 0; j < cell.length; j++) cell[j] += STONE_CAP;
     const m = new THREE.Mesh(geo, material);
     m.position.set(s.x, 0, s.z);
     m.rotation.y = deg * Math.PI / 180;

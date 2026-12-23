@@ -9,7 +9,7 @@ export const MARKISEN = [PROP.MARKISE, PROP.MARKISE_GRUEN, PROP.MARKISE_OCKER];
 export const PROP_STRIDE = 6;
 const LAMP_GAP = 26;
 
-function inRing(x, z, ring) {
+export function inRing(x, z, ring) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[i], b = ring[j];

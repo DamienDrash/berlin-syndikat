@@ -158,6 +158,52 @@ const PATTERN = `
   }
 `;
 
+// Schnittfläche aufgeschnittener Häuser: Grundriss mit Flur, Zimmern, Türen und Möbeln, entlang der Hausachse.
+// Gedämpfte Töne, damit Figur und Straße im Vordergrund bleiben.
+const FLOOR_PLAN = `
+  float rectIn(vec2 p, vec2 a, vec2 b) { return step(a.x, p.x) * step(a.y, p.y) * step(p.x, b.x) * step(p.y, b.y); }
+  vec3 floorPlan(vec2 w, float axis) {
+    if (axis > 0.42) {
+      // Wahrzeichen: massives Quadermauerwerk
+      vec2 g = w / vec2(1.8, 0.9); g.x += mod(floor(g.y), 2.0) * 0.5;
+      vec2 f = fract(g);
+      return vec3(0.20, 0.155, 0.10) * (f.x < 0.1 || f.y < 0.2 ? 0.55 : 0.85 + 0.3 * h21(floor(g)));
+    }
+    float a = clamp(axis, 0.0, 0.4) * 3.92699;                       // 0 bis 0,4 = 0 bis 90 Grad
+    vec2 q = vec2(w.x * cos(a) + w.y * sin(a), -w.x * sin(a) + w.y * cos(a));
+    float band = floor(q.y / 13.0), y = q.y - band * 13.0;
+    float row = y < 5.6 ? 0.0 : (y < 7.4 ? 1.0 : 2.0);
+    vec3 wallTop = vec3(0.36, 0.23, 0.13), shade = vec3(0.030, 0.017, 0.012);
+    if (row == 1.0) {
+      // Flur mit Dielen und Läufer
+      if (y < 5.86 || y > 7.14) {
+        float dx = abs(fract((q.x + (y > 7.0 ? h21(vec2(band, 2.0)) : h21(vec2(band, 0.0))) * 4.6) / 4.6) - 0.72);
+        if (dx > 0.12) return wallTop;
+      }
+      return y > 6.2 && y < 6.8 ? vec3(0.13, 0.034, 0.024) : vec3(0.105, 0.062, 0.036) * (0.86 + 0.14 * step(0.2, fract(y / 0.32)));
+    }
+    float ox = h21(vec2(band, row)) * 4.6;
+    float id = floor((q.x + ox) / 4.6);
+    vec2 r = vec2(q.x + ox - id * 4.6, row < 1.0 ? 5.6 - y : y - 7.4);   // y = 0 am Flur, 5,6 an der Trennwand
+    if (r.x < 0.28 || r.y > 5.46) return wallTop;
+    if (r.x < 0.6 || r.y > 5.2) return shade;
+    float h = h21(vec2(id, band * 3.0 + row)), k = h21(vec2(id + 40.0, band * 5.0 + row));
+    vec3 c; float g;
+    if (h < 0.45) { g = step(0.16, fract(r.y / 0.42)); c = vec3(0.135, 0.076, 0.040) * (0.78 + 0.22 * g); }                       // Dielen
+    else if (h < 0.7) { g = mod(floor(r.x / 0.6) + floor(r.y / 0.6), 2.0); c = mix(vec3(0.075, 0.082, 0.070), vec3(0.115, 0.115, 0.092), g); }  // Kacheln
+    else { c = h < 0.85 ? vec3(0.052, 0.066, 0.040) : vec3(0.105, 0.040, 0.030); if (rectIn(r, vec2(1.2, 1.1), vec2(3.9, 4.4)) > 0.5) c *= 1.35; }
+    // Möbel: Umriss dunkel, Fläche hell
+    vec2 f0, f1; vec3 fc;
+    if (k < 0.34) { f0 = vec2(0.8, 2.9); f1 = vec2(2.4, 5.1); fc = r.y > 4.5 ? vec3(0.34, 0.29, 0.20) : (k < 0.17 ? vec3(0.06, 0.10, 0.17) : vec3(0.20, 0.055, 0.04)); }   // Bett
+    else if (k < 0.7) { f0 = vec2(1.9, 2.0); f1 = vec2(3.4, 3.4); fc = vec3(0.24, 0.135, 0.062); }                                    // Tisch
+    else { f0 = vec2(0.8, 4.3); f1 = vec2(3.8, 5.1); fc = fract(r.x / 0.75) < 0.14 ? shade : vec3(0.17, 0.093, 0.048); }                // Schrankwand
+    if (rectIn(r, f0 - 0.14, f1 + 0.14) > 0.5) c = rectIn(r, f0, f1) > 0.5 ? fc : shade;
+    if (k >= 0.34 && k < 0.7 && (rectIn(r, vec2(1.2, 2.4), vec2(1.65, 3.0)) > 0.5 || rectIn(r, vec2(3.65, 2.4), vec2(4.1, 3.0)) > 0.5)) c = vec3(0.17, 0.05, 0.035);  // Stühle
+    if (k >= 0.7 && rectIn(r, vec2(1.7, 1.0), vec2(3.6, 2.0)) > 0.5) c = r.y < 1.35 ? vec3(0.05, 0.085, 0.045) : vec3(0.085, 0.125, 0.06);   // Sofa
+    return c;
+  }
+`;
+
 // Aufschnitt: Häuser vor der Spielfigur werden bis auf einen Sockel abgetragen (siehe cutaway.js).
 // Wände enden an der Schnitthöhe, Dächer sinken auf sie herab und bilden die Schnittfläche.
 // Bäume und Laternen bekommen nur ein kleines Guckloch.
@@ -201,10 +247,7 @@ export function cutawayShader(shader, cut, roof) {
       if (vCutY < 9e3) {
         float cutLit = mix(1.0, 0.3, uNight);
         ${roof
-    ? `if (vCap > 0.99) {
-          float hatch = step(fract((vCutW.x + vCutW.z) / 1.5), 0.24);
-          gl_FragColor.rgb = mix(vec3(0.052, 0.030, 0.020), vec3(0.078, 0.045, 0.029), hatch) * cutLit;
-        }`
+    ? 'if (vCap > 0.99) gl_FragColor.rgb = floorPlan(vCutW.xz, vSurf - floor(vSurf + 0.001)) * cutLit;'
     : 'if (vCutW.y > vCutY - 0.3) gl_FragColor.rgb = vec3(0.56, 0.40, 0.23) * cutLit;'}
       }`);
 }
@@ -215,7 +258,7 @@ function surfaceShader(shader) {
     .replace('#include <common>', '#include <common>\nattribute float aCell;\nvarying float vSurf;\nvarying vec3 vSurfP;\nvarying vec3 vSurfN;\nvarying vec2 vSurfUv;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = aCell; vSurfP = position; vSurfN = normal; vSurfUv = uv;');
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nvarying float vSurf;\nvarying vec3 vSurfP;\nvarying vec3 vSurfN;\nvarying vec2 vSurfUv;\nuniform float uNight; uniform float uWave;\n${HASH}\n${PATTERN}`)
+    .replace('#include <common>', `#include <common>\nvarying float vSurf;\nvarying vec3 vSurfP;\nvarying vec3 vSurfN;\nvarying vec2 vSurfUv;\nuniform float uNight; uniform float uWave;\n${HASH}\n${PATTERN}\n${FLOOR_PLAN}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
       // Laub: ausgefranster Umriss statt glatter Kugelkante
       if (vSurf > 12.5 && vSurf < 13.5 && normalize(vNormal).z < 0.16 + 0.34 * h31(vSurfP * 3.4)) discard;

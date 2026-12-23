@@ -1,11 +1,14 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { yawForStreet, dominantStreet, snapToTexel, ISO_PITCH } from '../src/engine/iso/isoCamera.js';
 import { PALETTE, LUT_SIZE, buildLut, hexRgb } from '../src/engine/iso/palette.js';
 import { placeProps, PROP, PROP_STRIDE } from '../src/engine/iso/propPlacement.js';
 import { styleFor, randomStyle, HEAD, WEAR, CARRY } from '../src/engine/iso/figureStyle.js';
+import * as THREE from 'three';
 import { Cutaway, MAX_CUTS } from '../src/engine/iso/cutaway.js';
 import { pickEntrance, inEntrance, toCamera, entranceKit, RING } from '../src/engine/iso/entrance.js';
 import { OsmTileManager } from '../src/engine/osmTiles.js';
+import { BerlinTrafficSystem } from '../src/engine/berlinTraffic.js';
+import { pierNotches } from '../src/engine/iso/piers.js';
 import { SITES, siteAt } from '../src/engine/iso/landmarkSites.js';
 import { W, D, DOOR_Z } from '../src/engine/iso/rooms/shell.js';
 import { hinterzimmer } from '../src/engine/iso/rooms/hinterzimmer.js';
@@ -138,6 +141,23 @@ describe('Hausaufschnitt', () => {
   });
 });
 
+describe('Brückenpfeiler auf Kachelgrenzen', () => {
+  const P = (...xy) => xy.map(([x, y]) => ({ x, y }));
+
+  it('erkennt die Kerbe eines angeschnittenen Pfeilers im Wasserring', () => {
+    const water = P([0, 100], [500, 100], [500, 500], [260, 500], [255, 488], [245, 488], [240, 500], [0, 500]);
+    const n = pierNotches(water, 0, 0, 500);
+    expect(n.length).toBe(1);
+    expect(n[0].map((p) => p.x)).toEqual([260, 255, 245, 240]);
+  });
+
+  it('lässt echte Ufer und kleine Wasserzipfel in Ruhe', () => {
+    expect(pierNotches(P([0, 100], [500, 100], [500, 500], [0, 500]), 0, 0, 500)).toEqual([]);
+    expect(pierNotches(P([240, 500], [245, 488], [255, 488], [260, 500]), 0, 0, 500)).toEqual([]);
+    expect(pierNotches(P([0, 100], [500, 100], [500, 500], [400, 500], [250, 300], [100, 500], [0, 500]), 0, 0, 500)).toEqual([]);
+  });
+});
+
 // Regression: An der Tür galt das eigene Haus als verdeckend, der Eingang verschwand
 describe('Raumeingänge', () => {
   // Haus als Rechteck, Fassade zeigt nach +z; Abfrage mit dem echten Kachelcode
@@ -188,6 +208,51 @@ describe('Raumeingänge', () => {
     geometry.computeBoundingBox();
     expect(geometry.boundingBox.max.y).toBeGreaterThan(4);
     expect(geometry.boundingBox.max.z).toBeLessThan(ring - 0.4);
+  });
+});
+
+describe('Verkehr nach Ortssprung', () => {
+  beforeAll(() => vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, matchMedia: () => ({ matches: false }) }));
+  afterAll(() => vi.unstubAllGlobals());
+  // Straßenraster alle 40 m um beide Orte
+  const grid = (cx) => Array.from({ length: 21 }, (_, i) => {
+    const pts = new Float32Array(42);
+    for (let k = 0; k < 21; k++) { pts[k * 2] = cx + (k - 10) * 40; pts[k * 2 + 1] = (i - 10) * 40; }
+    return { c: 4, n: null, w: 9, pts };
+  });
+  const roads = [...grid(0), ...grid(5000)];
+  const setup = () => {
+    let loaded = true;
+    const tiles = {
+      version: 1, railsNear: () => [], isLoadedAt: () => loaded, insideBuilding: () => false,
+      roadsNear: (x) => roads.filter((r) => Math.abs(r.pts[20] - x) < 1500)
+    };
+    const t = new BerlinTrafficSystem(new THREE.Scene(), tiles);
+    const near = (x, r) => t.pedestrians.filter((a) => a.line && Math.hypot(a.mesh.position.x - x, a.mesh.position.z) < r).length;
+    return { t, near, load: (v) => { loaded = v; } };
+  };
+
+  it('belebt den neuen Ort sofort, aber erst wenn seine Kachel geladen ist', () => {
+    const { t, near, load } = setup();
+    for (let i = 0; i < 3; i++) t.update(0.016, i, { x: 0, z: 0 }, 0);
+    expect(near(0, 145)).toBeGreaterThan(40);
+    load(false);
+    t.update(0.016, 4, { x: 5000, z: 0 }, 0);
+    expect(near(5000, 60)).toBe(0);
+    load(true);
+    for (let i = 0; i < 2; i++) t.update(0.016, 5 + i, { x: 5000, z: 0 }, 0);
+    expect(near(5000, 70)).toBeGreaterThan(8);
+  });
+
+  it('setzt beim normalen Gehen niemanden ins Bild', () => {
+    const { t } = setup();
+    for (let i = 0; i < 3; i++) t.update(0.016, i, { x: 0, z: 0 }, 0);
+    const before = t.agents.map((a) => [a.mesh.position.x, a.mesh.position.z]);
+    t.update(0.016, 3, { x: 3, z: 0 }, 0);
+    t.agents.forEach((a, i) => {
+      const jumped = Math.hypot(a.mesh.position.x - before[i][0], a.mesh.position.z - before[i][1]) > 5;
+      if (jumped && a.line) expect(Math.hypot(a.mesh.position.x - 3, a.mesh.position.z)).toBeGreaterThan(70);
+    });
   });
 });
 
