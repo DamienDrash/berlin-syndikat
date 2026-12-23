@@ -24,6 +24,7 @@
 4. ~~**Grafiken: Stil an das Spiel angleichen?**~~ **Erledigt** — zweite Fassung im Spielstil mit eigenem Bären eingebunden (2026-12-10).
 6. ~~Spieldauer verlängern~~ – entschieden (Damien, 10.12.2026): wesentlich länger. Umgesetzt: Stufenhürden und Sieg (33 Kieze) angehoben, Simulation 470–1170 Spieltage ≈ 5–12 h bei 1×-Tempo.
 5. ~~**Lizenz des Quellcodes?**~~ **Erledigt** — MIT für Code, Name/Logo vorbehalten, Karte ODbL (2026-12-10).
+7. **Iso-Pixel-Stil: Etappe 1 abnehmen und Etappe 2 freigeben?** Stand liegt auf `feature/iso-pixel-stil`, nicht in `main`. *Default:* Halt bis zur Abnahme; Etappe 2 beginnt mit Figuren und Fahrzeugen.
 
 ## ESKALIERT-Flags
 
@@ -49,6 +50,9 @@
 - Englische Sprachfassung (automatisch nach Browsersprache, Umschalter in den Einstellungen), README.en.md; Gamepad- und Touch-Steuerung mit Handy-Layout; Recherche Verbreitungskanäle (Ergebnis in der Antwort an Damien).
 - 2026-12-11: Öffentliches Repo + GitHub Pages live; Commit-Adressen vorher auf GitHub-noreply umgestellt. Community-Teil (README, CONTRIBUTING, Issue-Vorlagen, Labels, Discussions). PRs: bobeff/open-source-games#173, osmlab/awesome-openstreetmap#248, Trilarion/opensourcegames#528. itch.io live (damiendrash.itch.io/berlin-syndikat, bettet die Pages-Version ein). three.js-Forum Showcase eingereicht (wartet auf Moderator). weeklyOSM: OSMBC-Artikel 49730 für WN856. OSM-Wiki: Vorschlag auf Talk:Games. Gamedev.js-Mail gesendet. Offen: Antworten abwarten, dann README-Abzeichen ergänzen.
 - 2026-12-11: Anonyme Zählung von Spielstarts über GoatCounter (Konto berlin-syndikat, öffentlicher Zähler an), Abzeichen in den READMEs, Datenschutzerklärung ergänzt. Zugang: Damiens eigenes GoatCounter-Konto (nicht im Tresor).
+
+### 2026-12-23
+- Iso-Pixel-Stil, Etappe 1 (Branch `feature/iso-pixel-stil`, nicht gemergt): Straße als Iso-Schrägsicht 45° zum Straßenverlauf, begrenzte Palette, Materialmuster, Requisiten und Lichtinseln, begehbares Hinterzimmer an der Sonnenallee. Stilregeln in `docs/stil-iso-pixel.md`, Bilder in `docs/screenshots/iso/`. Bildzeit gegenüber vorher ohne messbaren Unterschied.
 
 ## WORKER-ENDE
 
