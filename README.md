@@ -101,7 +101,13 @@ Mit jeder Stufe wird auch die Gegenseite härter: vom Polizeiabschnitt bis zu LK
 
 **Deine Figur** stellst du zu Beginn selbst zusammen: Aussehen, sechs Eigenschaften (Nahkampf, Schießen, Fahren,
 Knacken, Charisma, Ausdauer) mit 8 freien Punkten, Startkiez und Vorleben – Taxifahrer, Kleindealer, Schläger,
-Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Eigenschaften wachsen durch Tun und Training-Aufträge.
+Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Die drehbare Vorschau zeigt sie so, wie sie im Spiel aussieht. Eigenschaften wachsen durch Tun und Training-Aufträge.
+
+**Zeit:** Ein Spieltag dauert bei 1× rund 20 Minuten, das Licht wandert fließend mit. Abgerechnet wird je **Runde** (48 Spielminuten, rund 40 Sekunden).
+
+**Wetter:** klar, bewölkt, Regen, Gewitter, Nebel und Schnee wechseln fließend mit der Spieluhr. Nasse und verschneite Straßen
+verlängern den Bremsweg, für dich und den Verkehr. Bei Regen sind weniger Leute unterwegs, manche mit Schirm; Nebel und Starkregen
+verkürzen die Sicht der Polizei. „Weniger Bewegung“ schaltet Blitze ab und beruhigt den Niederschlag.
 
 **Ziel:** 33 Kieze, die Senatsverwaltung auf der Gehaltsliste und Stufe 5 – ein Durchgang dauert viele Stunden. Danach geht es weiter.
 
@@ -119,6 +125,14 @@ Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Eigenschaften wachsen du
 |---|---|
 | <img src="docs/screenshots/iso/etappe3-raum-hinterzimmer.jpg" alt="Hinterzimmer als isometrischer Innenraum"> | <img src="docs/screenshots/iso/etappe3-raum-werkstatt.jpg" alt="Autowerkstatt als isometrischer Innenraum"> |
 
+| Regennacht | Schnee |
+|---|---|
+| <img src="docs/screenshots/wetter/regen-nacht.jpg" alt="Nächtliche Kreuzung bei Regen mit Schirmen und spiegelnden Lichtern"> | <img src="docs/screenshots/wetter/schnee.jpg" alt="Verschneite Kreuzung in Mitte mit Reifenspuren"> |
+
+| Gewitter | Regen im Cockpit |
+|---|---|
+| <img src="docs/screenshots/wetter/gewitter-blitz.jpg" alt="Blitz schlägt neben einer Kreuzung ein"> | <img src="docs/screenshots/wetter/cockpit-regen.jpg" alt="Cockpit bei Regen mit Tropfen und Scheibenwischer"> |
+
 ## Spielen
 
 **Im Browser:** [https://damiendrash.github.io/berlin-syndikat/](https://damiendrash.github.io/berlin-syndikat/) – ohne Installation, ohne Konto. Voraussetzungen:
@@ -128,7 +142,7 @@ Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Eigenschaften wachsen du
 - Sprache: Deutsch bei deutschem Browser, sonst Englisch; umstellbar unter Menü → Einstellungen
 - beim ersten Start ca. 3 MB Code und Stadtplan, danach Kartenkacheln nach Bedarf (insgesamt bis 90 MB, werden im Browser zwischengespeichert)
 
-**Spielstände** liegen im Browser: Autosave alle 90 Sekunden und zu jedem Spieltag, drei weitere Plätze,
+**Spielstände** liegen im Browser: Autosave alle 90 Sekunden und nach jeder Runde, drei weitere Plätze,
 je eine Rückfallkopie, Export/Import als Datei. Ältere Spielstände werden automatisch übernommen.
 
 ## Steuerung
@@ -158,7 +172,9 @@ Menüs und Panels bedient man weiter mit Maus oder Touch.
 **Touch:** Stick links unten (im Fahrzeug hoch = Gas, runter = Bremse), Knöpfe rechts; Wischen dreht die Kamera
 bzw. verschiebt die Stadtkarte, zwei Finger zoomen, Tippen wählt Bezirke und greift auf der Straße an.
 
-**Barrierefreiheit:** Textgröße bis 150 %, Farbpaletten für Protanopie, Deuteranopie und Tritanopie,
+Hinweise wie „Hinterzimmer betreten“ stehen an Tür oder Figur und nennen die Taste, die gerade gilt: belegte Taste, Gamepad- oder Touch-Knopf.
+
+**Barrierefreiheit:** gut lesbare Schrift (Atkinson Hyperlegible), Textgröße bis 150 %, Farbpaletten für Protanopie, Deuteranopie und Tritanopie,
 „Weniger Bewegung“ (keine Blink-, Wackel- und Röhreneffekte), Pixelgröße und Konturen einstellbar, Einführung abschaltbar, vollständig per Tastatur bedienbare Menüs.
 
 ## Wie OpenStreetMap-Daten genutzt werden
@@ -184,7 +200,7 @@ Nur im Entwicklungsserver verfügbar:
 | Adresse | Zweck |
 |---|---|
 | `/?debug` | `window.__engine`, `__world`, `__ui` in der Konsole |
-| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` · `innenraum` · `spaeti` · `club` · `werkstatt` | feste Szenen für Screenshots; `innenraum` ist das Hinterzimmer |
+| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` · `innenraum` · `spaeti` · `club` · `werkstatt` | feste Szenen für Screenshots; `innenraum` ist das Hinterzimmer. Zusätzlich `&wetter=klar\|bewoelkt\|regen\|gewitter\|nebel\|schnee` und `&stunde=0…23` |
 | `/?touch` | Touch-Steuerung auch im Desktop-Browser zeigen |
 
 **Karte neu erzeugen** (Python 3 mit `osmium`, `shapely`, `numpy`):
@@ -208,7 +224,10 @@ src/engine/
   saveStore.js          Speicherplätze, Rückfallkopien, Migration alter Spielstände
   settings.js           Einstellungen, Grafikstufen, Tastenbelegung
   berlinWorld.js        three.js-Szene, Kamera, Eingabe, Tag/Nacht, dynamische Auflösung
+  gameClock.js          Spieluhr: Schritte, Runden, Uhrzeit und Dauern
+  weather.js            Wetter: Ablauf aus Startwert und Uhr, Nässe, Schneedecke, Auswirkungen
   gamepad.js            Gamepad-Eingabe (Standardbelegung)
+  inputGlyphs.js        Beschriftung der Tasten, Gamepad- und Touch-Knöpfe in Hinweisen
   driveViews.js         Verfolger, Cockpit mit Spiegeln, Draufsicht
   streetPlayer.js       Spielfigur zu Fuß und im Fahrzeug, Fahrphysik
   iso/                  Iso-Pixel-Stil: Kamera, Palette, Materialien, Requisiten, Figuren, Hausaufschnitt, Wahrzeichen
@@ -246,8 +265,8 @@ tools/build_osm.py      Erzeugt die Kartendaten aus OpenStreetMap
 
 | Bereich | Umsetzung |
 |---|---|
-| Tests | Vitest: Spielstände und Migration, Haft-Folgen, Crew-Aufgaben, 30-Tage-Wirtschaft, Rivalen-Kriege/Bündnisse, Aufstieg ohne Festfahren, Katalog-Verweise, Fehlerbericht-Bereinigung, Tastenbelegung, Iso-Darstellung (Kamera, Palette, Requisiten, Hausaufschnitt, Eingänge, Ufer) |
-| Leistung | Kartenübersicht zur Laufzeit statt im Bundle, Spielcode rund 167 kB und three.js rund 132 kB (gzip) in getrennten Paketen, Kachel-Streaming in Web Workern, instanzierte Modelle, Grafikstufen nach Gerät, dynamische Auflösung zum Halten der Bildrate, Service-Worker-Cache |
+| Tests | Vitest: Spielstände und Migration, Haft-Folgen, Crew-Aufgaben, 30-Tage-Wirtschaft, Rivalen-Kriege/Bündnisse, Aufstieg ohne Festfahren, Katalog-Verweise, Fehlerbericht-Bereinigung, Tastenbelegung und Tastenhinweise, Spieluhr und Tageslicht, Wetter und Bremswege, Übersetzungen, Iso-Darstellung (Kamera, Palette, Requisiten, Hausaufschnitt, Eingänge, Ufer) |
+| Leistung | Kartenübersicht zur Laufzeit statt im Bundle, Spielcode rund 180 kB und three.js rund 132 kB (gzip) in getrennten Paketen, Kachel-Streaming in Web Workern, instanzierte Modelle, Grafikstufen nach Gerät, dynamische Auflösung zum Halten der Bildrate, Service-Worker-Cache |
 | Sicherheit | strenge Content-Security-Policy im Build, keine externen Skripte oder Schriften, einzige erlaubte Fremdadresse ist der Spielstart-Zähler, `no-referrer` |
 | Robustheit | Fehler pro Bild werden abgefangen; bei Wiederholung Absturzdialog mit gesichertem Spielstand; WebGL-Verlust wird erkannt; Rückfallkopie bei beschädigtem Spielstand |
 | Barrierefreiheit | Textgröße, Farbsehschwäche-Paletten, reduzierte Bewegung, sichtbarer Tastaturfokus, frei belegbare Tasten |
@@ -282,6 +301,7 @@ Der Build verwendet relative Pfade (`base: './'`) und funktioniert deshalb unter
   Die aufbereiteten Kacheln in `public/osm/` sind eine abgeleitete Datenbank und stehen ebenfalls unter der ODbL;
   das Erzeugungsskript liegt unter `tools/build_osm.py`.
 - **three.js** – MIT-Lizenz · **Vite**, **Vitest** – MIT-Lizenz (nur Entwicklung)
+- **Schriften:** Atkinson Hyperlegible (Braille Institute) und Jersey 10 (Soft Type Project) – SIL Open Font License 1.1, Texte in `public/licenses/`.
 - **Grafik, Ton, Musik im Spiel:** im Programm erzeugt, keine fremden Assets.
 - **Logo, App-Icon, Teaser, Banner** (`public/brand/`, `docs/brand/`): KI-gestützt erstellt (ChatGPT) für dieses Projekt, eigenes Bärenmotiv ohne Bezug zum Berliner Landeswappen.
 - **Quellcode:** [MIT-Lizenz](LICENSE) © 2026 Damien Frigewski.

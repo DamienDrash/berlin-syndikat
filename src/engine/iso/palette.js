@@ -20,6 +20,8 @@ export const RAMPS = {
 };
 
 export const PALETTE = [...new Set(Object.values(RAMPS).flat())];
+// Zusätzliche kühle Rampe, die nur bei Schnee und Nebel dazukommt. Bei klarem Wetter bleibt Weiß damit warm.
+export const WINTER_PALETTE = [...PALETTE, '#6f7a86', '#8b97a3', '#a7b3bd', '#c3cdd4', '#dce4e8', '#f1f5f6'];
 export const LUT_SIZE = 32;
 
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);

@@ -57,6 +57,8 @@ Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 - [x] **M6.6 Einheitliche Retro-Gestaltung (Holz/Papier-Oberfläche, Pixelwelt mit Konturen, warme Tageszeiten, Akte statt Seitenleisten)** — Beleg: Commits `d0b123c`, `e85e756`, `docs/screenshots/*`
 - [x] **M6.4 Animationen und Schaden** — Treffer-Aufblitzen, Umfallen, Ein-/Aussteigen, Panik; Fahrzeuge mit Rauch, Feuer, Explosion — Beleg: `src/engine/effects.js`, Browsertest 2026-12-10
 - [x] **M6.5 Bedienung per Gamepad und Touch** — Gamepad (Standardbelegung) und Touch (Stick, Knöpfe, Gesten), Handy-Querformat; Menüs per Maus/Touch
+- [x] **M6.7 Lesbarkeit, Charakter-Editor, Tageslänge** — lesbare Schrift ab 14 px, Hinweise mit gültiger Taste an Tür und Figur, Editor mit echter Spielfigur, Spieltag rund 20 Minuten — Beleg: `docs/screenshots/lesbarkeit/`, `tests/gameClock.test.js`, `tests/inputGlyphs.test.js`, `tests/i18n.test.js` (2026-12-23, Branch `feature/lesbarkeit-tageslaenge`, vom Leitstand abgenommen, Veröffentlichung offen)
+- [x] **M6.8 Wetter** — klar, bewölkt, Regen, Gewitter, Nebel, Schnee an der Spieluhr; Haftung, Verkehr, Passanten, Polizeisicht, Ton, Anzeige — Beleg: `docs/screenshots/wetter/`, `tests/weather.test.js` (2026-12-23, Branch `feature/wetter`, Abnahme offen)
 
 ## M7 · Dokumentation · Gewicht 5 · erfüllt: 5
 

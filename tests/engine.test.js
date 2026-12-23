@@ -62,6 +62,20 @@ describe('Crew-Aufgaben', () => {
   });
 });
 
+describe('Aufstieg', () => {
+  it('nennt fehlende Bedingungen und steigt auf, sobald alle erfüllt sind', () => {
+    const { engine } = makeEngine();
+    const r = engine.nextTier().req;
+    expect(engine.tierChecklist().length).toBeGreaterThan(0);
+    expect(engine.upgradeTier().ok).toBe(false);
+    Object.assign(engine.state, { respect: r.respect || 0, dirtyCash: r.dirty || 0 });
+    while (engine.state.crew.length < (r.crew || 0)) engine._addMember('schlaeger', {});
+    expect(engine.tierChecklist().filter((c) => !c.ok)).toEqual([]);
+    expect(engine.upgradeTier().ok).toBe(true);
+    expect(engine.state.tier).toBe(2);
+  });
+});
+
 describe('Wirtschaft über 30 Tage', () => {
   it('bleibt endlich und konsistent', () => {
     const { engine } = makeEngine();

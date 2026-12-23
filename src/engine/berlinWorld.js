@@ -27,6 +27,10 @@ import { GamepadInput } from './gamepad.js';
 import { TouchControls, isTouchDevice } from '../ui/touchControls.js';
 import { t } from '../i18n/index.js';
 import { ISO_PITCH, ISO_ZOOM, yawForStreet, dominantStreet, snapToTexel } from './iso/isoCamera.js';
+import { daylight, overcast } from './iso/daylight.js';
+import { WeatherView } from './iso/weatherView.js';
+import { Weather, gripOf, brakeOf, accelOf, trafficOf, crowdOf, sightOf } from './weather.js';
+import { input } from './inputGlyphs.js';
 import { PixelPost } from './iso/pixelPost.js';
 import { makeSurfaceMaterial, makeFacadeMaterial, surfaceUniforms } from './iso/surface.js';
 import { S } from './iso/surfaceCodes.js';
@@ -195,6 +199,9 @@ export class BerlinWorld {
     this.camTarget.set(startPt.x, 0, startPt.z);
     this.camDesiredTarget.set(startPt.x, 0, startPt.z);
     this._streamTimer = 0;
+
+    this.weather = new Weather();          // wird je Bild vom Spielstand gesetzt (updateTimeOfDay)
+    this.weatherView = new WeatherView(this.scene);
 
     // Straßenjobs (Marker, Kämpfe, Fahndung)
     this.missions = new MissionRunner(this, {});
@@ -700,46 +707,42 @@ export class BerlinWorld {
     this.shakeT = 0.4;
   }
 
-  updateTimeOfDay(hour) {
-    const isDay = hour >= 7 && hour <= 17;
-    const isDusk = (hour >= 18 && hour <= 20) || (hour >= 5 && hour < 7);
-
-    // Warmes Licht über den Tag: goldene Sonne, rosa-oranger Abend, tiefblaue (nicht schwarze) Nacht
-    if (isDay) {
-      this.scene.background.set('#a9c8d6');
-      this.scene.fog.color.set('#c0b29d');
-      this.sunLight.color.set('#ffe2b0');
-      this.sunLight.intensity = 2.2;
-      this.hemiLight.color.set('#f4e8d4');
-      this.hemiLight.groundColor.set('#8f7a64');
-      this.hemiLight.intensity = 1.55;
-      this.fillLight.color.set('#c4cbd0');
-      this.fillLight.intensity = 0.8;
-      this.nightUniform.value = 0;
-    } else if (isDusk) {
-      this.scene.background.set('#c98a9c');
-      this.scene.fog.color.set('#875180');
-      this.sunLight.color.set('#ffb27a');
-      this.sunLight.intensity = 1.7;
-      this.hemiLight.color.set('#d8b7b4');
-      this.hemiLight.groundColor.set('#54405a');
-      this.hemiLight.intensity = 0.85;
-      this.fillLight.color.set('#8a86c0');
-      this.fillLight.intensity = 0.55;
-      this.nightUniform.value = 0.55;
-    } else {
-      this.scene.background.set('#1f2033');
-      this.scene.fog.color.set('#1f2033');
-      this.sunLight.color.set('#93a4e0');
-      this.sunLight.intensity = 0.95;
-      this.hemiLight.color.set('#7c86c4');
-      this.hemiLight.groundColor.set('#4a3f66');
-      this.hemiLight.intensity = 1.15;
-      this.fillLight.color.set('#5f6cb0');
-      this.fillLight.intensity = 0.4;
-      this.nightUniform.value = 1;
-    }
+  // Uhrzeit in Stunden mit Nachkommateil; jedes Bild aufgerufen, gerechnet wird nur bei Änderung
+  updateTimeOfDay(hour, weather = this.weather) {
+    this.weather = weather;
+    const d = overcast(daylight(hour), weather);
+    this.scene.background.copy(d.bg);
+    this.scene.fog.color.copy(d.fog);
+    this.sunLight.color.copy(d.sun);
+    this.sunLight.intensity = d.sunI;
+    this.hemiLight.color.copy(d.sky);
+    this.hemiLight.groundColor.copy(d.ground);
+    this.hemiLight.intensity = d.hemi;
+    this.fillLight.color.copy(d.fill);
+    this.fillLight.intensity = d.fillI;
+    this.nightUniform.value = d.night;
     this._applyNight();
+  }
+
+  // Wetter wirkt auf Bild, Fahrzeuge, Passanten und Polizei
+  _updateWeather(dt) {
+    const w = this.weather, pl = this.player, calm = settings.values.reduceMotion;
+    const street = this.mode === 'street';
+    const day = 1 - this.nightUniform.value;
+    this.weatherView.update(dt, {
+      w, calm, street, day, x: this.camTarget.x, z: this.camTarget.z, extent: this.viewExtent, quality: this.quality ? this.quality.id : 'mittel',
+      pixels: this.renderW * this.renderH, cockpit: this.cockpitActive, eye: pl.pos, heading: pl.heading
+    });
+    pl.road = { grip: gripOf(w), brake: brakeOf(w), accel: accelOf(w) };
+    this.traffic.road = { speed: trafficOf(w), brake: brakeOf(w), crowd: crowdOf(w), umbrellas: w.rain > 0.15 };
+    this.missions.sight = sightOf(w);
+    const cloud = w.cloud;
+    this._wx = street ? {
+      shadow: 0.34 * day * Math.min(1, cloud * (1 - cloud) * 4),
+      fog: this.cockpitActive ? w.fog : w.fog * 0.68, flash: this.weatherView.flash, wet: w.wet > 0.02 ? 1 : 0,
+      winter: Math.min(1, Math.max(w.fog, w.cover) * 1.05),
+      time: this.weatherView.time * (0.5 + w.wind), pos: pl.pos, color: this.scene.background
+    } : null;
   }
 
   _applyNight() {
@@ -849,6 +852,7 @@ export class BerlinWorld {
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       const k = e.key.toLowerCase();
+      input.use('keys');
       if (settings.actionsFor(k).includes('pause')) {
         e.preventDefault();
         if (this.cb.onPause) this.cb.onPause();
@@ -939,6 +943,7 @@ export class BerlinWorld {
   _pollPad(dt) {
     const pad = this.pad;
     const pressed = pad.poll();
+    if (pressed.length || Math.abs(pad.axes.lx) + Math.abs(pad.axes.ly) + pad.axes.rt + pad.axes.lt > 0.5) input.use('pad', pad.id);
     if (this.touch) this.touch.update();
     if (this.paused) {
       // Pausiert: nur Start (Pause beenden) zählt
@@ -1039,6 +1044,16 @@ export class BerlinWorld {
     return { x: (_projV.x * 0.5 + 0.5) * w, y: (-_projV.y * 0.5 + 0.5) * h };
   }
 
+  // Wie projectPoint, aber mit der Kamera, die gerade zeichnet (Innenraum); im Cockpit null
+  projectHint(a) {
+    if (this.cockpitActive) return null;
+    const cam = this.camera;
+    if (this.hideout.active) this.camera = this.hideout.cam;
+    const p = this.projectPoint(a.x, a.y, a.z);
+    this.camera = cam;
+    return p;
+  }
+
   _canStandAt(x, z) {
     return !this.tiles.insideBuilding(x, z);
   }
@@ -1061,6 +1076,7 @@ export class BerlinWorld {
     if (this.hideout.active) {
       // Innenraum: die Straße ruht, gezeichnet wird nur das Diorama
       this.hideout.update(dt, t, this.keys);
+      this.weatherView.storm(dt, { w: this.weather, street: false, calm: true });
       this._adaptResolution(rawDt);
       this.hideout.render(this.post, this._postOptions());
       return;
@@ -1173,6 +1189,7 @@ export class BerlinWorld {
       item.beacon.rotation.y = t * 2.4;
     });
 
+    this._updateWeather(dt);
     const cockpit = this.cockpitActive;
     this.camera.getWorldDirection(this._toCam).negate();
     this.cutaway.update(rawDt, this.tiles, this.player.pos, this._toCam, {
@@ -1191,7 +1208,7 @@ export class BerlinWorld {
       this.drive.update(pl, w, h, Math.max(0.001, dt));
       cam = this.drive.cam;
       // Sichtweite in der Ich-Perspektive: Nebel verdeckt das Ende der geladenen Kacheln
-      if (this.scene.fog) { this.scene.fog.near = 140; this.scene.fog.far = 620; }
+      if (this.scene.fog) { const f = 1 - 0.7 * this.weather.fog - 0.3 * this.weather.rain; this.scene.fog.near = 140 * f; this.scene.fog.far = 620 * f; }
       if (pl.vehicleMesh) pl.vehicleMesh.visible = false;
       pl.charModel.visible = false;
       pl.ring.visible = false;
@@ -1218,6 +1235,7 @@ export class BerlinWorld {
       night: this.nightUniform.value,
       palette: pixel ? 1 : 0,
       dither: this.mode === 'city' ? 0.025 : 0.04,
+      weather: this._wx || null,
       grid: this.cockpitActive ? null : this.grid
     };
   }

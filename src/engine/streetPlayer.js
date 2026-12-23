@@ -47,6 +47,7 @@ export class StreetPlayer {
     this.vel = { x: 0, z: 0 };  // tatsächliche Bewegung (kann beim Driften seitlich abweichen)
     this.steer = 0;
     this.drift = 0;
+    this.road = { grip: 1, brake: 1, accel: 1 };   // Straßenzustand nach Wetter
     this.anim = null;           // laufende Ein-/Aussteige-Animation
 
     this.group = new THREE.Group();
@@ -356,8 +357,9 @@ export class StreetPlayer {
     const max = this.vehicleSpeed() * boost;
     const hb = keys.has('handbrake');
     let f = this.fwdSpeed;
-    const accel = max * 0.5 * H.accel * boost;
-    const brake = max * 1.6;
+    const road = this.road;
+    const accel = max * 0.5 * H.accel * boost * road.accel;
+    const brake = max * 1.6 * road.brake;
     const an = keys.analog || {};
     const gas = keys.has('up') ? 1 : an.gas || 0;
     const brk = keys.has('down') ? 1 : an.brake || 0;
@@ -388,7 +390,7 @@ export class StreetPlayer {
 
     // Geschwindigkeit folgt der Fahrtrichtung, mit der Handbremse nur langsam (Driften)
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
-    const g = Math.min(1, (hb ? 1.6 : H.grip) * dt);
+    const g = Math.min(1, (hb ? 1.6 : H.grip) * road.grip * dt);
     this.vel.x += (fx * f - this.vel.x) * g;
     this.vel.z += (fz * f - this.vel.z) * g;
     this.drift = Math.abs(this.vel.x * fz - this.vel.z * fx); // Querrutschen in m/s

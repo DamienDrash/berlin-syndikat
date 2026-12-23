@@ -174,7 +174,7 @@ export function streetPropKits() {
     for (let i = 0; i < 6; i++) {
       const c = i % 2 ? '#e6d6b2' : color;
       const x = -1.7 + (i + 0.5) * (3.4 / 6);
-      m.box(3.4 / 6, 0.08, 1.7, x, 3.12, 0.76, c, S.PLAIN, 0, 0.42).box(3.4 / 6, 0.34, 0.07, x, 2.48, 1.53, c);
+      m.box(3.4 / 6, 0.08, 1.7, x, 3.12, 0.76, c, S.STOFF, 0, 0.42).box(3.4 / 6, 0.34, 0.07, x, 2.48, 1.53, c, S.STOFF);
     }
     return m;
   };

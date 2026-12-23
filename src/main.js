@@ -1,10 +1,12 @@
 // Start: Ladebildschirm, Kartenübersicht laden, dann das Spiel nachladen.
 import { translateDom, LANG, t } from './i18n/index.js';
 import { loadOverview } from './data/berlinMapGeo.js';
-// Pixelschriften (SIL Open Font License), werden mit dem Spiel ausgeliefert
-import '@fontsource/pixelify-sans/latin-400.css';
-import '@fontsource/pixelify-sans/latin-600.css';
-import '@fontsource/pixelify-sans/latin-700.css';
+// Schriften (SIL Open Font License), werden mit dem Spiel ausgeliefert: Atkinson Hyperlegible für
+// alles, was man lesen muss, Jersey 10 (Pixelschrift) für Zahlen und Überschriften
+import '@fontsource/atkinson-hyperlegible/latin-400.css';
+import '@fontsource/atkinson-hyperlegible/latin-700.css';
+import '@fontsource/atkinson-hyperlegible/latin-ext-400.css';
+import '@fontsource/atkinson-hyperlegible/latin-ext-700.css';
 import '@fontsource/jersey-10/latin-400.css';
 
 document.documentElement.lang = LANG;

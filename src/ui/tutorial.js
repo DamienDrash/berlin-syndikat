@@ -1,11 +1,10 @@
 // Einführung für die ersten Minuten: kurze Schritte, die sich selbst abhaken,
 // sobald die Spielerin/der Spieler das Gezeigte getan hat. Jederzeit abschaltbar.
-import { settings, keyLabel } from '../engine/settings.js';
+import { settings } from '../engine/settings.js';
+import { glyph as k } from '../engine/inputGlyphs.js';
 import { sfx } from '../engine/sound.js';
 import { portraitFor } from './portrait.js';
 import { t } from '../i18n/index.js';
-
-const k = (action) => keyLabel((settings.values.keys[action] || [])[0]);
 
 export const STEPS = [
   {
@@ -40,7 +39,7 @@ export const STEPS = [
   },
   {
     id: 'task',
-    text: () => t('Gib deinen Leuten eine <strong>Aufgabe</strong> (Dealen, Schutzgeld …). Das Geld fließt stündlich in die Kasse – Löhne werden um Mitternacht fällig.'),
+    text: () => t('Gib deinen Leuten eine <strong>Aufgabe</strong> (Dealen, Schutzgeld …). Das Geld fließt laufend in die Kasse – Löhne werden am Ende jeder Runde fällig (alle 48 Spielminuten).'),
     done: (c) => c.s.crew.some((m) => m.status === 'aufgabe' || m.status === 'wache')
   },
   {

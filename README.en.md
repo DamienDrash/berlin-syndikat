@@ -101,7 +101,13 @@ Each tier brings a tougher opponent: from the local precinct up to state and fed
 
 **Your character** is yours to build: looks, six attributes (melee, shooting, driving, lockpicking, charisma,
 stamina) with 8 free points, home turf and background – taxi driver, small-time dealer, thug, car thief,
-ex-soldier, con artist or bouncer. Attributes grow by doing and through training jobs.
+ex-soldier, con artist or bouncer. The rotatable preview shows them exactly as they look in the game. Attributes grow by doing and through training jobs.
+
+**Time:** an in-game day takes about 20 minutes at 1×, and the light changes gradually with it. Accounts are settled every **round** (48 in-game minutes, about 40 seconds).
+
+**Weather:** clear, cloudy, rain, storm, fog and snow change gradually with the game clock. Wet and snowy roads mean longer
+braking distances, for you and for traffic. Fewer people are out in the rain, some with umbrellas; fog and heavy rain
+shorten how far the police can see. "Reduce motion" turns lightning off and calms rain and snow.
 
 **Goal:** 33 turfs, the Senate administration on the payroll and tier 5 – a run takes many hours. The game continues afterwards.
 
@@ -119,6 +125,14 @@ ex-soldier, con artist or bouncer. Attributes grow by doing and through training
 |---|---|
 | <img src="docs/screenshots/iso/etappe3-raum-hinterzimmer.jpg" alt="Back room as an isometric interior"> | <img src="docs/screenshots/iso/etappe3-raum-werkstatt.jpg" alt="Car repair shop as an isometric interior"> |
 
+| Rainy night | Snow |
+|---|---|
+| <img src="docs/screenshots/wetter/regen-nacht.jpg" alt="Junction on a rainy night with umbrellas and reflected lights"> | <img src="docs/screenshots/wetter/schnee.jpg" alt="Snow-covered junction in Mitte with tyre tracks"> |
+
+| Storm | Rain in the cockpit |
+|---|---|
+| <img src="docs/screenshots/wetter/gewitter-blitz.jpg" alt="Lightning strikes next to a junction"> | <img src="docs/screenshots/wetter/cockpit-regen.jpg" alt="Cockpit in the rain with drops and a windscreen wiper"> |
+
 Screenshots show the German interface; the game switches to English automatically in non-German browsers.
 
 ## Playing
@@ -130,7 +144,7 @@ Screenshots show the German interface; the game switches to English automaticall
 - language: German for German browsers, English for everything else; switchable under Menu → Settings
 - first start loads about 3 MB of code and city map, then map tiles as needed (up to 90 MB in total, cached in the browser)
 
-**Saves** live in the browser: autosave every 90 seconds and every in-game day, three more slots,
+**Saves** live in the browser: autosave every 90 seconds and after every round, three more slots,
 a fallback copy for each, export/import as a file. Older saves are migrated automatically.
 
 ## Controls
@@ -160,7 +174,9 @@ Menus and panels are still used with mouse or touch.
 **Touch:** stick at the bottom left (in a vehicle up = gas, down = brake), buttons on the right; swipe to turn
 the camera or pan the city map, pinch to zoom, tap to select districts and to attack on the street.
 
-**Accessibility:** text size up to 150 %, colour palettes for protanopia, deuteranopia and tritanopia,
+Prompts such as "Enter back room" appear at the door or character and name the control that applies right now: the bound key, gamepad button or touch button.
+
+**Accessibility:** a highly legible typeface (Atkinson Hyperlegible), text size up to 150 %, colour palettes for protanopia, deuteranopia and tritanopia,
 "reduced motion" (no blinking, shaking or CRT effects), adjustable pixel size and outlines, optional tutorial, menus fully usable by keyboard.
 
 ## How OpenStreetMap data is used
@@ -186,7 +202,7 @@ Only available in the dev server:
 | Address | Purpose |
 |---|---|
 | `/?debug` | `window.__engine`, `__world`, `__ui` in the console |
-| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` · `innenraum` · `spaeti` · `club` · `werkstatt` | fixed scenes for screenshots; `innenraum` is the back room, `werkstatt` the garage |
+| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` · `innenraum` · `spaeti` · `club` · `werkstatt` | fixed scenes for screenshots; `innenraum` is the back room, `werkstatt` the garage. Add `&wetter=klar\|bewoelkt\|regen\|gewitter\|nebel\|schnee` for the weather and `&stunde=0…23` for the hour |
 | `/?touch` | show the touch controls on a desktop browser |
 
 **Rebuild the map** (Python 3 with `osmium`, `shapely`, `numpy`):
@@ -210,7 +226,10 @@ src/engine/
   saveStore.js          Save slots, fallback copies, migration of old saves
   settings.js           Settings, quality levels, key bindings
   berlinWorld.js        three.js scene, camera, input, day/night, dynamic resolution
+  gameClock.js          Game clock: steps, rounds, time of day and durations
+  weather.js            Weather: sequence from seed and clock, wetness, snow cover, effects
   gamepad.js            Gamepad input (standard mapping)
+  inputGlyphs.js        Key, gamepad and touch labels used in prompts
   driveViews.js         Chase view, cockpit with mirrors, top-down view
   streetPlayer.js       Player character on foot and in vehicles, driving physics
   iso/                  Isometric pixel style: camera, palette, materials, props, characters, cutaway, landmarks
@@ -248,8 +267,8 @@ tools/build_osm.py      Generates the map data from OpenStreetMap
 
 | Area | Implementation |
 |---|---|
-| Tests | Vitest: saves and migration, custody consequences, crew tasks, 30-day economy, rival wars/alliances, promotion without dead ends, catalogue references, error-report sanitising, key bindings, isometric rendering (camera, palette, props, cutaway, entrances, waterfronts) |
-| Performance | City overview loaded at runtime instead of bundled, game code about 167 kB and three.js about 132 kB (gzip) in separate chunks, tile streaming in web workers, instanced models, quality levels per device, dynamic resolution to hold the frame rate, service-worker cache |
+| Tests | Vitest: saves and migration, custody consequences, crew tasks, 30-day economy, rival wars/alliances, promotion without dead ends, catalogue references, error-report sanitising, key bindings and prompts, game clock and daylight, weather and braking distances, translations, isometric rendering (camera, palette, props, cutaway, entrances, waterfronts) |
+| Performance | City overview loaded at runtime instead of bundled, game code about 180 kB and three.js about 132 kB (gzip) in separate chunks, tile streaming in web workers, instanced models, quality levels per device, dynamic resolution to hold the frame rate, service-worker cache |
 | Security | strict Content Security Policy in the build, no external scripts or fonts, the game-start counter is the only third-party address allowed, `no-referrer` |
 | Robustness | per-frame errors are caught; on repetition a crash dialog with a saved game; WebGL context loss is detected; fallback copy for corrupted saves |
 | Accessibility | text size, colour-blind palettes, reduced motion, visible keyboard focus, rebindable keys |
@@ -284,6 +303,7 @@ The build uses relative paths (`base: './'`) and therefore works under `https://
   The processed tiles in `public/osm/` are a derived database and are also under the ODbL;
   the generator script is `tools/build_osm.py`.
 - **three.js** – MIT license · **Vite**, **Vitest** – MIT license (development only)
+- **Fonts:** Atkinson Hyperlegible (Braille Institute) and Jersey 10 (Soft Type Project) – SIL Open Font License 1.1, texts in `public/licenses/`.
 - **Graphics, sound and music in the game:** generated in code, no third-party assets.
 - **Logo, app icon, teaser, banner** (`public/brand/`, `docs/brand/`): created with AI assistance (ChatGPT) for this project; an original bear motif unrelated to Berlin's coat of arms.
 - **Source code:** [MIT license](LICENSE) © 2026 Damien Frigewski.

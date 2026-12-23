@@ -4,7 +4,7 @@ import { geoToWorld } from '../../data/berlinMapGeo.js';
 import { t } from '../../i18n/index.js';
 import { settings } from '../settings.js';
 import { entranceKit, pickEntrance } from './entrance.js';
-import { makeSurfaceMaterial, surfaceUniforms } from './surface.js';
+import { makeSurfaceMaterial, surfaceUniforms, withoutWeather } from './surface.js';
 import { ISO_PITCH, snapToTexel } from './isoCamera.js';
 import { MARKISEN, PROP_STRIDE } from './propPlacement.js';
 import { W, D, DOOR_Z } from './rooms/shell.js';
@@ -22,10 +22,10 @@ const SEARCH = 220;                       // so weit vom Wunschort darf der Lade
 
 // Eingang: nächster echter Laden am Ort (lat, lon), dessen Fassade zur Kamera zeigt
 const ROOMS = [
-  { id: 'hinterzimmer', build: hinterzimmer, lat: 52.4815, lon: 13.4405, enter: 'E: Hinterzimmer betreten', color: '#567033' },   // Sonnenallee
-  { id: 'spaeti', build: spaeti, lat: 52.4826, lon: 13.4386, enter: 'E: Späti betreten', color: '#984231' },                     // Sonnenallee, stadteinwärts
-  { id: 'club', build: club, lat: 52.4993, lon: 13.4183, enter: 'E: Club betreten', color: '#875180', light: '#e6a0c0' },                          // Kottbusser Tor
-  { id: 'werkstatt', build: werkstatt, lat: 52.4690, lon: 13.4320, enter: 'E: Werkstatt betreten', color: '#3a659a' }            // Hermannstraße
+  { id: 'hinterzimmer', build: hinterzimmer, lat: 52.4815, lon: 13.4405, enter: 'Hinterzimmer betreten', color: '#567033' },   // Sonnenallee
+  { id: 'spaeti', build: spaeti, lat: 52.4826, lon: 13.4386, enter: 'Späti betreten', color: '#984231' },                     // Sonnenallee, stadteinwärts
+  { id: 'club', build: club, lat: 52.4993, lon: 13.4183, enter: 'Club betreten', color: '#875180', light: '#e6a0c0' },                          // Kottbusser Tor
+  { id: 'werkstatt', build: werkstatt, lat: 52.4690, lon: 13.4320, enter: 'Werkstatt betreten', color: '#3a659a' }            // Hermannstraße
 ];
 
 export class Hideout {
@@ -103,12 +103,12 @@ export class Hideout {
   _atRoomDoor() { return Math.hypot(this.pos.x + W / 2, this.pos.z - DOOR_Z) < REACH; }
 
   hint() {
-    if (this.active) return this._atRoomDoor() ? t('E: Zurück auf die Straße') : null;
+    if (this.active) return this._atRoomDoor() ? { action: 'interact', text: t('Zurück auf die Straße'), anchor: { x: this.pos.x, y: 4.1, z: this.pos.z } } : null;
     const r = this._streetRoom();
-    return r ? t(r.enter) : null;
+    return r ? { action: 'interact', text: t(r.enter), anchor: { x: r.door.x, y: 5.4, z: r.door.z } } : null;
   }
 
-  // Taste E: hinein oder hinaus. true = Eingabe verbraucht
+  // Aktionstaste: hinein oder hinaus. true = Eingabe verbraucht
   interact() {
     if (this.active) { if (this._atRoomDoor()) this.leave(); return true; }
     const r = this._streetRoom();
@@ -235,7 +235,7 @@ export class Hideout {
     const night = surfaceUniforms.uNight.value;
     surfaceUniforms.uNight.value = 1;
     post.setLamps(this.room.plan.lamps, 1);
-    post.render(this.room.scene, cam, { ...opts, mpp, grid, night: this.room.plan.night });
+    withoutWeather(() => post.render(this.room.scene, cam, { ...opts, weather: null, mpp, grid, night: this.room.plan.night }));
     surfaceUniforms.uNight.value = night;
   }
 }

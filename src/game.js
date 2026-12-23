@@ -4,6 +4,7 @@ import { GameEngine } from './engine/gameState.js';
 import { UIController } from './ui/uiController.js';
 import { sfx, RADIO } from './engine/sound.js';
 import { settings } from './engine/settings.js';
+import { WEATHER } from './engine/weather.js';
 import { ErrorReporter } from './engine/errorReport.js';
 import { Shell } from './ui/shell.js';
 import { Tutorial } from './ui/tutorial.js';
@@ -25,7 +26,7 @@ export function startGame() {
       if (!engine) return { phase: 'start' };
       const s = engine.state;
       return {
-        tag: s.day, stunde: s.hour, stufe: s.tier, crew: s.crew.length, kieze: engine.ownedKieze().length,
+        tag: engine.clockDay, stunde: Math.floor(engine.clockHour), stufe: s.tier, crew: s.crew.length, kieze: engine.ownedKieze().length,
         modus: world ? world.mode : '-', grafik: world && world.quality ? world.quality.id : '-',
         auftrag: engine.activeJob ? engine.activeJob.job.tplId || 'ja' : 'nein', haft: engine.isJailed() ? 'ja' : 'nein'
       };
@@ -48,13 +49,12 @@ export function startGame() {
       world.missions.health = Math.round(engine.maxHp() * 0.35);
       world.player.teleport(world.missions.precinct.x + 12, world.missions.precinct.z + 6);
       world.pendingSnap = true;
-      if (ui) ui.toast(t('Wieder draußen – ausgezehrt und unter Beobachtung. Halt dich ein paar Tage zurück.'), 'error');
+      if (ui) ui.toast(t('Wieder draußen – ausgezehrt und unter Beobachtung. Halt dich eine Weile zurück.'), 'error');
     },
     onStateChange: () => {
       if (ui) ui.renderTopHud();
     },
-    onHourTick: (hour) => {
-      if (world) world.updateTimeOfDay(hour);
+    onHourTick: () => {
       if (ui) {
         ui.renderTopHud();
         if (ui.journalOpen && ui.activeTab === 'turf') ui.renderDistrictSidebar();
@@ -190,7 +190,7 @@ export function startGame() {
     reporter.capture(new Error('WebGL-Kontext verloren (Grafiktreiber zurückgesetzt)'), { source: 'webgl', fatal: true });
   });
   world.setSelectedDistrict(engine.state.selectedDistrictId, false);
-  world.updateTimeOfDay(engine.state.hour);
+  world.updateTimeOfDay(engine.clockHour, engine.weather);
   ui.renderAll();
   ui.updateStreetBanner(world.getPlayerLocationInfo());
 
@@ -239,10 +239,13 @@ export function startGame() {
       world.player.enterVehicle('sports', '#d9480f');
       engine.state.wanted = 2;
     } else if (shotPreset === 'night') {
-      engine.state.hour = 22;
-      world.updateTimeOfDay(22);
+      engine.setClock(22);
       world.teleportPlayerToDistrict('friedrichshain_kreuzberg');
     }
+    // ?wetter=regen hält das Wetter fest, ?stunde=22 stellt die Uhr
+    const q = new URLSearchParams(window.location.search);
+    if (q.has('stunde')) engine.setClock(Number(q.get('stunde')) || 0);
+    if (WEATHER[q.get('wetter')]) engine.weather.force(q.get('wetter'));
     ui.renderAll();
     ui.updateStreetBanner(world.getPlayerLocationInfo());
   }
@@ -255,6 +258,7 @@ export function startGame() {
   // Ton startet erst nach der ersten Eingabe (Browser-Regel)
   const startAudio = () => {
     sfx.startAmbient();
+    world.weatherView.onThunder = (dist) => sfx.thunder(dist, world.hideout.active || world.cockpitActive);
     sfx.startMusic();
     window.removeEventListener('pointerdown', startAudio);
     window.removeEventListener('keydown', startAudio);
@@ -278,7 +282,8 @@ export function startGame() {
     }
     sfx.setSiren(engine.state.wanted > 0 ? siren : 0);
     sfx.setMusicIntensity(running ? engine.state.wanted / 5 : 0);
-    sfx.updateAmbient(dt, { hour: engine.state.hour, busy: street ? 0.7 : 0.3, street: running && street });
+    sfx.updateAmbient(dt, { hour: engine.clockHour, busy: street ? 0.7 : 0.3, street: running && street });
+    sfx.setWeather(running ? engine.weather : null, !street || world.cockpitActive);
   }
 
   function gameFrame(dt) {
@@ -309,6 +314,8 @@ export function startGame() {
       sfx.setStation(st);
       if (inCar) ui.showRadio(RADIO[st].name);
     }
+    world.updateTimeOfDay(engine.clockHour, engine.weather);
+    ui.drawCreator(dt);
     world.render(engine.getWantedStars());
     ui.updateCockpit(dt);
     ui.updateFloatingLabels();

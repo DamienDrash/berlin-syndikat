@@ -7,8 +7,15 @@ import {
   CONTACTS, MISSION_CATS, TASKS, MERC_ROLES, BLACKMAIL_ROLES, VEHICLE_STATS
 } from '../data/streetCatalog.js';
 import { wealthFactor } from '../engine/gameState.js';
+import { spanText, STEPS_PER_ROUND } from '../engine/gameClock.js';
+import { glyph, withKeys, input } from '../engine/inputGlyphs.js';
+
+import { HEAD, WEAR, CARRY, styleFor, randomStyle } from '../engine/iso/figureStyle.js';
+import { CharacterPreview } from '../engine/iso/characterPreview.js';
+import { settings } from '../engine/settings.js';
 import { sfx } from '../engine/sound.js';
 import { iconSvg, hydrateIcons } from './icons.js';
+import { Windshield } from './windshield.js';
 import { portraitFor, portraitImg } from './portrait.js';
 import { t, num, eur, LANG, LOCALE } from '../i18n/index.js';
 
@@ -21,6 +28,7 @@ const TYPE_TXT = { soeldner: t('Söldner'), erpresst: t('erpresst'), uebernommen
 const OFFER_TXT = { neu: t('NEU'), angenommen: t('ANGENOMMEN'), aktiv: t('LÄUFT'), erledigt: t('ERLEDIGT'), gescheitert: t('GESCHEITERT'), abgelehnt: t('ABGELEHNT'), abgelaufen: t('ABGELAUFEN') };
 const PLAYER_COLOR = '#f6c945';
 const NEUTRAL_COLOR = '#b8a888';
+const WEATHER_NAMES = { klar: t('Klar'), bewoelkt: t('Bewölkt'), regen: t('Regen'), gewitter: t('Gewitter'), nebel: t('Nebel'), schnee: t('Schnee') };
 const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'].map((d) => t(d));
 
 // Helle Signalfarben für Text auf Papier abdunkeln (Lesbarkeit)
@@ -36,8 +44,18 @@ export function inkColor(hex) {
 // Porträt-Merkmale für die eigene Figur aus dem Charakter-Editor
 function bossPortraitOpts(look) {
   if (!look) return {};
-  return { skin: look.skin, hair: look.hair, shirt: look.top, hairStyle: look.bald ? 'glatze' : 'kurz', beard: false };
+  const head = styleFor(look)[0];
+  const hairStyle = { [HEAD.GLATZE]: 'glatze', [HEAD.LANG]: 'lang', [HEAD.DUTT]: 'lang', [HEAD.KAPPE]: 'kappe', [HEAD.MUETZE]: 'kappe' }[head] || 'kurz';
+  return { skin: look.skin, hair: look.hair, shirt: look.top, hairStyle, beard: false };
 }
+
+// Auswahl im Charakter-Editor; slot = Stelle in look.style (Kopf, Oberteil, Gepäck)
+const STYLE_OPTIONS = {
+  head: { slot: 0, label: 'Frisur', items: [[HEAD.KURZ, 'Kurz'], [HEAD.LANG, 'Lang'], [HEAD.DUTT, 'Dutt'], [HEAD.KAPPE, 'Kappe'], [HEAD.MUETZE, 'Mütze'], [HEAD.GLATZE, 'Glatze']] },
+  wear: { slot: 1, label: 'Kleidung', items: [[WEAR.SHIRT, 'T-Shirt'], [WEAR.JACKE, 'Jacke'], [WEAR.KAPUZE, 'Hoodie'], [WEAR.MANTEL, 'Mantel'], [WEAR.ROCK, 'Rock'], [WEAR.STREIFEN, 'Streifen']] },
+  carry: { slot: 2, label: 'Gepäck', items: [[CARRY.NICHTS, 'Nichts'], [CARRY.RUCKSACK, 'Rucksack'], [CARRY.TASCHE, 'Tasche'], [CARRY.TUETE, 'Tüte']] }
+};
+const BUILDS = [[0.94, 'schmal'], [1, 'normal'], [1.07, 'kräftig']];
 
 export class UIController {
   constructor(engine, world) {
@@ -64,6 +82,10 @@ export class UIController {
     this._initFloatingLabels();
     this._fillStartSelect();
     this._initCreator();
+    this.refreshGlyphs();
+    input.listeners.add(() => { this.refreshGlyphs(); this._questSig = ''; });
+    settings.onChange(() => this.refreshGlyphs());
+    this.elActionHud.addEventListener('click', () => { if (this._hint) this.world.doActions(this._hint.action); });
   }
 
   // -------------------------------------------------------------------------
@@ -71,54 +93,92 @@ export class UIController {
   // -------------------------------------------------------------------------
   _initCreator() {
     this.creator = {
-      look: { ...DEFAULT_LOOK },
+      tab: 'look',
+      look: { ...DEFAULT_LOOK, style: styleFor(DEFAULT_LOOK) },
       bg: 'dealer',
       attrs: Object.fromEntries(ATTRS.map((a) => [a.id, ATTR_START]))
     };
-    const lookEl = document.getElementById('creator-look');
-    const bgEl = document.getElementById('creator-bg');
-    const attrEl = document.getElementById('creator-attrs');
-    if (!lookEl) return;
-    lookEl.addEventListener('click', (ev) => {
-      const sw = ev.target.closest('[data-look]');
-      if (sw) {
-        sfx.click();
-        this.creator.look[sw.dataset.look] = sw.dataset.val;
-        if (sw.dataset.look === 'hair') this.creator.look.bald = false;
-      }
-      const b = ev.target.closest('[data-build]');
-      if (b) { sfx.click(); this.creator.look.build = Number(b.dataset.build); }
-      const bald = ev.target.closest('[data-bald]');
-      if (bald) { sfx.click(); this.creator.look.bald = !this.creator.look.bald; }
-      const rnd = ev.target.closest('[data-random]');
-      if (rnd) {
-        sfx.click();
-        Object.entries(LOOK_OPTIONS).forEach(([k, arr]) => { this.creator.look[k] = arr[Math.floor(Math.random() * arr.length)]; });
-        this.creator.look.bald = Math.random() < 0.12;
-        this.creator.look.build = [0.94, 1, 1.07][Math.floor(Math.random() * 3)];
-      }
-      this._renderCreator();
+    const c = this.creator;
+    const $ = (id) => document.getElementById(id);
+    if (!$('creator-look')) return;
+
+    // Reiter: Klick oder Pfeiltasten
+    const tabs = [...document.querySelectorAll('[data-ctab]')];
+    tabs.forEach((el, i) => {
+      el.addEventListener('click', () => { sfx.click(); this._creatorTab(el.dataset.ctab); });
+      el.addEventListener('keydown', (ev) => {
+        const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key];
+        if (!d) return;
+        const next = tabs[(i + d + tabs.length) % tabs.length];
+        this._creatorTab(next.dataset.ctab);
+        next.focus();
+      });
     });
-    bgEl.addEventListener('click', (ev) => {
-      const c = ev.target.closest('[data-bg]');
-      if (!c) return;
+
+    // Farben, Frisur, Kleidung, Statur sind Auswahlfelder (radio): Pfeiltasten gehen ohne weiteren Code
+    $('creator-look').addEventListener('change', (ev) => {
+      const { name, value } = ev.target;
+      const look = c.look, k = name.slice(3);
+      if (k === 'build') look.build = Number(value);
+      else if (k in STYLE_OPTIONS) {
+        look.style = look.style.slice();
+        look.style[STYLE_OPTIONS[k].slot] = Number(value);
+        look.bald = look.style[0] === HEAD.GLATZE;
+      } else look[k] = value;
       sfx.click();
-      this.creator.bg = c.dataset.bg;
       this._renderCreator();
     });
-    attrEl.addEventListener('click', (ev) => {
+    $('creator-bg').addEventListener('change', (ev) => { sfx.click(); c.bg = ev.target.value; this._renderCreator(); });
+    $('creator-attrs').addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-attr]');
       if (!b) return;
-      const id = b.dataset.attr;
       const d = Number(b.dataset.d);
-      const used = this._creatorUsed();
-      const v = this.creator.attrs[id] + d;
-      if (v < ATTR_START || v > ATTR_CREATE_MAX || (d > 0 && used >= ATTR_FREE_POINTS)) { sfx.error(); return; }
+      const v = c.attrs[b.dataset.attr] + d;
+      if (v < ATTR_START || v > ATTR_CREATE_MAX || (d > 0 && this._creatorUsed() >= ATTR_FREE_POINTS)) { sfx.error(); return; }
       sfx.click();
-      this.creator.attrs[id] = v;
+      c.attrs[b.dataset.attr] = v;
       this._renderCreator();
     });
+    $('creator-random').addEventListener('click', () => {
+      sfx.click();
+      Object.entries(LOOK_OPTIONS).forEach(([k, arr]) => { c.look[k] = arr[Math.floor(Math.random() * arr.length)]; });
+      c.look.style = randomStyle(Math.random);
+      c.look.bald = c.look.style[0] === HEAD.GLATZE;
+      c.look.build = BUILDS[Math.floor(Math.random() * BUILDS.length)][0];
+      this._renderCreator();
+    });
+
+    // Figur drehen: Knöpfe, Ziehen, Pfeiltasten
+    const turn = (d, instant) => { if (this.preview) this.preview.turn(d, instant); };
+    $('creator-left').addEventListener('click', () => turn(-Math.PI / 4));
+    $('creator-right').addEventListener('click', () => turn(Math.PI / 4));
+    const cv = $('creator-preview');
+    cv.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+      ev.preventDefault();
+      turn(ev.key === 'ArrowLeft' ? -Math.PI / 8 : Math.PI / 8);
+    });
+    let lastX = null;
+    cv.addEventListener('pointerdown', (ev) => { lastX = ev.clientX; cv.setPointerCapture(ev.pointerId); });
+    cv.addEventListener('pointermove', (ev) => {
+      if (lastX === null) return;
+      turn((ev.clientX - lastX) * 0.014, true);
+      lastX = ev.clientX;
+    });
+    ['pointerup', 'pointercancel'].forEach((n) => cv.addEventListener(n, () => { lastX = null; }));
     this._renderCreator();
+  }
+
+  _creatorTab(id) {
+    this.creator.tab = id;
+    document.querySelectorAll('[data-ctab]').forEach((el) => {
+      const on = el.dataset.ctab === id;
+      el.setAttribute('aria-selected', String(on));
+      el.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(`cp-${el.dataset.ctab}`);
+      panel.classList.toggle('on', on);
+      if (on) panel.parentElement.scrollTop = 0;
+    });
   }
 
   _creatorUsed() {
@@ -127,55 +187,69 @@ export class UIController {
 
   _renderCreator() {
     const c = this.creator;
-    const names = { skin: t('Haut'), hair: t('Haare'), top: t('Oberteil'), accent: t('Jacke/Kappe'), pants: t('Hose'), shoes: t('Schuhe') };
-    const rows = Object.entries(names).map(([k, label]) => `<div class="look-row"><span>${label}</span><div class="swatches">${LOOK_OPTIONS[k].map((col) => `<button class="swatch ${c.look[k] === col && !(k === 'hair' && c.look.bald) ? 'sel' : ''}" style="background:${col}" data-look="${k}" data-val="${col}"></button>`).join('')}</div></div>`).join('');
-    document.getElementById('creator-look').innerHTML = `${rows}
-      <div class="look-row"><span>${t('Statur')}</span>${[[0.94, 'schmal'], [1, 'normal'], [1.07, 'kräftig']].map(([v, l]) => `<button class="px-btn xs ${c.look.build === v ? 'primary' : ''}" data-build="${v}">${t(l)}</button>`).join('')}</div>
-      <div class="look-row"><span></span><button class="px-btn xs ${c.look.bald ? 'primary' : ''}" data-bald="1">${t('GLATZE')}</button><button class="px-btn xs" data-random="1">${t('ZUFALL')}</button></div>`;
-    document.getElementById('creator-bg').innerHTML = BACKGROUNDS.map((b) => {
+    const { look } = c;
+    const [head, wear, carry] = look.style;
+    const focus = document.activeElement && document.activeElement.id;
+    const radio = (group, value, sel, cls, inner, i) => `<label class="${cls} ${sel ? 'sel' : ''}"><input type="radio" id="cr-${group}-${i}" name="cr-${group}" value="${value}" ${sel ? 'checked' : ''}>${inner}</label>`;
+    const row = (label, group, inner) => `<div class="look-row" role="radiogroup" aria-label="${label}"><span class="look-label">${label}</span><div class="${group}">${inner}</div></div>`;
+    const choice = (k) => {
+      const o = STYLE_OPTIONS[k];
+      return row(t(o.label), 'choices', o.items.map(([v, l], i) => radio(k, v, look.style[o.slot] === v, 'choice', t(l), i)).join(''));
+    };
+    const colors = (k, label) => {
+      const list = LOOK_OPTIONS[k].includes(look[k]) ? LOOK_OPTIONS[k] : [look[k], ...LOOK_OPTIONS[k]];
+      return row(label, 'swatches', list.map((col, i) => radio(k, col, look[k] === col, 'swatch', `<i style="background:${col}"></i><span class="sr-only">${label} ${i + 1}</span>`, i)).join(''));
+    };
+    // Nur zeigen, was an der Figur gerade zu sehen ist
+    const accent = [HEAD.KAPPE, HEAD.MUETZE].includes(head) || [WEAR.MANTEL, WEAR.STREIFEN].includes(wear) || [CARRY.RUCKSACK, CARRY.TASCHE].includes(carry);
+    document.getElementById('creator-look').innerHTML = [
+      colors('skin', t('Haut')),
+      choice('head'),
+      head === HEAD.GLATZE ? '' : colors('hair', t('Haarfarbe')),
+      choice('wear'),
+      colors('top', t('Oberteil')),
+      choice('carry'),
+      accent ? colors('accent', t('Akzentfarbe')) : '',
+      colors('pants', t('Hose')),
+      colors('shoes', t('Schuhe')),
+      row(t('Statur'), 'choices', BUILDS.map(([v, l], i) => radio('build', v, look.build === v, 'choice', t(l), i)).join(''))
+    ].join('');
+
+    document.getElementById('creator-bg').innerHTML = BACKGROUNDS.map((b, i) => {
       const bonus = Object.entries(b.attrs).map(([a, v]) => `${ATTRS.find((x) => x.id === a).name} +${v}`).join(', ');
-      return `<div class="bg-card ${c.bg === b.id ? 'sel' : ''}" data-bg="${b.id}"><b>${b.name}</b>${b.desc}<br><i>${bonus}</i><br>${b.perk}<br>${t('Startgeld {cash}', { cash: fmtEur(b.cash) })}</div>`;
+      return radio('bg', b.id, c.bg === b.id, 'bg-card', `<b>${b.name}</b><span>${b.desc}</span><i>${bonus} · ${t('Startgeld {cash}', { cash: fmtEur(b.cash) })}</i><span>${b.perk}</span>`, i);
     }).join('');
+
     const bg = BACKGROUNDS.find((b) => b.id === c.bg);
-    const used = this._creatorUsed();
-    document.getElementById('creator-points').textContent = t('{n} PUNKTE', { n: ATTR_FREE_POINTS - used });
-    document.getElementById('creator-attrs').innerHTML = ATTRS.map((a) => {
+    const left = ATTR_FREE_POINTS - this._creatorUsed();
+    const pts = document.getElementById('creator-points');
+    pts.textContent = left ? `+${left}` : '';
+    pts.classList.toggle('hidden', !left);
+    document.getElementById('creator-attrs').innerHTML = `<p class="attr-left">${left ? t('Noch {n} Punkte zu verteilen', { n: left }) : t('Alle Punkte verteilt')}</p>` + ATTRS.map((a) => {
       const v = c.attrs[a.id];
       const bonus = bg.attrs[a.id] || 0;
-      return `<div class="attr-row" title="${a.desc}"><span>${a.name}</span>
-        <button class="px-btn xs" data-attr="${a.id}" data-d="-1">−</button>
-        <div class="bar"><div style="width:${((v + bonus) / ATTR_CREATE_MAX) * 100}%;background:var(--gold)"></div></div>
-        <button class="px-btn xs" data-attr="${a.id}" data-d="1">+</button>
-        <span class="val">${v}${bonus ? `<span class="bonus">+${bonus}</span>` : ''}</span></div>`;
+      return `<div class="attr-row"><div class="attr-name"><b>${a.name}</b><small>${a.desc}</small></div>
+        <button type="button" class="px-btn" id="at-${a.id}-m" data-attr="${a.id}" data-d="-1" aria-label="${a.name} −1" ${v <= ATTR_START ? 'disabled' : ''}>−</button>
+        <span class="val">${v}${bonus ? `<span class="bonus">+${bonus}</span>` : ''}</span>
+        <button type="button" class="px-btn" id="at-${a.id}-p" data-attr="${a.id}" data-d="1" aria-label="${a.name} +1" ${v >= ATTR_CREATE_MAX || !left ? 'disabled' : ''}>+</button></div>`;
     }).join('');
-    this._drawPreview();
+    this._creatorTab(c.tab);
+    if (focus && document.activeElement.id !== focus) document.getElementById(focus)?.focus({ preventScroll: true });
+    if (this.preview) this.preview.setLook(look);
   }
 
-  // Einfache Vorschau der Figur (Pixel-Stil, gleiche Farben wie das 3D-Modell)
-  _drawPreview() {
-    const cv = document.getElementById('creator-preview');
-    if (!cv) return;
-    const g = cv.getContext('2d');
-    const l = this.creator.look;
-    const w = cv.width, h = cv.height;
-    g.clearRect(0, 0, w, h);
-    const sx = l.build || 1;
-    const cx = w / 2;
-    const box = (x, y, bw, bh, col) => { g.fillStyle = col; g.fillRect(Math.round(cx + (x - bw / 2) * sx), y, Math.round(bw * sx), bh); };
-    g.fillStyle = 'rgba(0,0,0,0.35)';
-    g.beginPath(); g.ellipse(cx, 166, 30 * sx, 6, 0, 0, Math.PI * 2); g.fill();
-    box(-10, 150, 14, 10, l.shoes); box(10, 150, 14, 10, l.shoes);
-    box(-9, 104, 13, 48, l.pants); box(9, 104, 13, 48, l.pants);
-    box(0, 58, 40, 50, l.top);
-    box(0, 58, 40, 12, l.accent);
-    box(-25, 62, 10, 40, l.top); box(25, 62, 10, 40, l.top);
-    box(-25, 100, 9, 9, l.skin); box(25, 100, 9, 9, l.skin);
-    box(0, 50, 10, 9, l.skin);
-    box(0, 24, 24, 28, l.skin);
-    if (!l.bald) { box(0, 20, 26, 10, l.hair); box(-11, 26, 5, 12, l.hair); box(11, 26, 5, 12, l.hair); }
-    box(-5, 36, 3, 3, '#111'); box(5, 36, 3, 3, '#111');
+  // Jedes Bild vor der Spielwelt: Vorschau zeichnen, solange der Editor offen ist
+  drawCreator(dt) {
+    if (this.elStartModal.classList.contains('hidden')) {
+      if (this.preview) { this.preview.dispose(); this.preview = null; }
+      return;
+    }
+    if (!this.preview) {
+      this.preview = new CharacterPreview(this.world.renderer);
+      this.preview.setLook(this.creator.look);
+    }
+    this.preview.draw(document.getElementById('creator-preview'), dt, this.world._postOptions());
   }
-
 
   _cacheDom() {
     const $ = (id) => document.getElementById(id);
@@ -192,6 +266,7 @@ export class UIController {
     this.elClock = $('clock-display');
     this.elClockDay = $('clock-day');
     this.elClockIcon = $('clock-icon');
+    this.elWeather = $('clock-weather');
     this.elPortrait = $('hud-portrait');
     this.elJournal = $('journal');
     this.elJournalBook = this.elJournal ? this.elJournal.querySelector('.journal-book') : null;
@@ -222,6 +297,8 @@ export class UIController {
     this.elWeaponName = $('wh-name');
     this.elWeaponAmmo = $('wh-ammo');
     this.elActionHud = $('action-hud');
+    this.elActionBox = this.elActionHud.querySelector('.ah-box');
+    this.elActionKey = $('ah-key');
     this.elActionText = $('ah-text');
     this.elActionProg = $('ah-prog');
     this.elMissionHud = $('mission-hud');
@@ -357,12 +434,11 @@ export class UIController {
     this.elStartModal.classList.remove('hidden');
   }
 
-  // U-Haft absitzen: Stunden vorspulen, bis die Figur frei ist (Ereignisse laufen mit)
+  // U-Haft absitzen: Zeit vorspulen, bis die Figur frei ist (Ereignisse laufen mit)
   serveJailTime() {
     const e = this.engine;
     let guard = 400;
     while (e.isJailed() && guard-- > 0) e._advanceHour();
-    this.world.updateTimeOfDay(e.state.hour);
     this.renderAll();
   }
 
@@ -400,7 +476,8 @@ export class UIController {
     this.activeTab = tab;
     document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
     if (this.elJournalBook) this.elJournalBook.dataset.tab = tab;
-    this.elTabContent.scrollTop = 0;
+    this.elTabContent.parentElement.scrollTop = 0;
+    document.querySelector(`.tab-btn[data-tab="${tab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (tab === 'turf') this.renderDistrictSidebar();
     this.renderRightPanel(true);
   }
@@ -456,7 +533,7 @@ export class UIController {
     if (this.btnModeSim) this.btnModeSim.classList.toggle('hidden', mode === 'city');
     document.body.classList.toggle('mode-city', mode === 'city');
     document.body.classList.toggle('mode-street', mode !== 'city');
-    if (!silent) this.toast(mode === 'street' ? t('Straße: WASD laufen, F Fahrzeug knacken, E ansprechen, Klick angreifen') : t('Stadtübersicht: Kieze anklicken, Reviere verwalten'), 'info');
+    if (!silent) this.toast(mode === 'street' ? withKeys(t('Straße: {up} {left} {down} {right} laufen, {vehicle} Fahrzeug knacken, {interact} ansprechen, Klick angreifen')) : t('Stadtübersicht: Kieze anklicken, Reviere verwalten'), 'info');
   }
 
   // ---------------------------------------------------------------- Fahren
@@ -481,7 +558,7 @@ export class UIController {
   }
 
   // Jedes Bild: Fahranzeige, Cockpit-Instrumente, Spiegelrahmen, Navi
-  updateCockpit() {
+  updateCockpit(dt = 0) {
     const pl = this.world.player;
     const street = this.world.mode === 'street';
     const driving = street && !!pl.inVehicle;
@@ -539,6 +616,8 @@ export class UIController {
       m.style.cssText = `left:${r.x - pad}px;top:${r.y - pad}px;width:${r.w}px;height:${r.h}px`;
     });
 
+    if (!this.windshield) this.windshield = new Windshield(document.getElementById('windshield'));
+    this.windshield.update(this.world.paused ? 0 : dt, this.world.weather, pl.speed);
     this._drawTacho(el.tacho, pl.speed * 3.6, this._tachoMax || 160);
     this._dashT = (this._dashT || 0) - 1;
     if (this._dashT <= 0) {
@@ -753,7 +832,7 @@ export class UIController {
     const r = e.rival(rivalId);
     this.world.missions.start(job, { escorts: e.escortsFor(job), rivalColor: r?.color });
     sfx.alert();
-    this.toast(job.steps[0].text, 'error');
+    this.toast(withKeys(job.steps[0].text), 'error');
     this.renderAll();
   }
 
@@ -878,14 +957,27 @@ export class UIController {
     this.elHeat.textContent = `${heat}%`;
     this.elHeatBar.style.width = `${heat}%`;
     this._renderStars(e.getWantedStars());
-    this.elClock.textContent = `${String(s.hour).padStart(2, '0')}:00`;
-    if (this.elClockDay) this.elClockDay.textContent = `${WEEKDAYS[(s.day - 1) % 7]} · ${t('Tag {n}', { n: s.day })}`;
+    this._renderClock();
+    this.renderQuestTracker();
+  }
+
+  _renderClock() {
+    const e = this.engine;
+    const txt = e.clockText();
+    const kind = e.weather.kind;
+    if (this.elClock.textContent === txt && this._wxKind === kind) return;
+    this._wxKind = kind;
+    this.elClock.textContent = txt;
+    const day = e.clockDay;
+    if (this.elClockDay) this.elClockDay.textContent = `${WEEKDAYS[(day - 1) % 7]} · ${t('Tag {n}', { n: day })}`;
     if (this.elClockIcon) {
-      const night = s.hour >= 20 || s.hour < 6;
-      const want = night ? 'moon' : 'sun';
+      const night = e.clockHour >= 20 || e.clockHour < 6;
+      // Klar: Sonne oder Mond, sonst das Zeichen des Wetters
+      const want = kind === 'klar' ? (night ? 'moon' : 'sun') : `w_${kind}`;
+      const name = WEATHER_NAMES[kind];
+      if (this.elWeather.textContent !== name) this.elWeather.textContent = name;
       if (this.elClockIcon.dataset.icon !== want) { this.elClockIcon.dataset.icon = want; hydrateIcons(this.elClockIcon.parentElement); }
     }
-    this.renderQuestTracker();
   }
 
   _renderStars(stars) {
@@ -909,7 +1001,7 @@ export class UIController {
     if (active) { this.elQuestOffers.innerHTML = ''; }
     else if (!offers.length) {
       this.elQuestOffers.innerHTML = `<div class="qt-head"><span>${t('Aufträge')}</span></div>
-        <div class="qt-more" data-quest="1">${t('Gerade nichts. Sprich Leute mit gelbem ! an (E) oder warte auf Anrufe.')}</div>`;
+        <div class="qt-more" data-quest="1">${withKeys(t('Gerade nichts. Sprich Leute mit gelbem ! an ({interact}) oder warte auf Anrufe.'))}</div>`;
     } else {
       const items = offers.slice(0, 3).map((o) => {
         const tpl = e.missionTpl(o.tplId);
@@ -918,7 +1010,7 @@ export class UIController {
           <div><b>${tpl ? tpl.name : t('Auftrag')}</b><small>${(o.sourceName || '').split(' (')[0]} · ${kd ? kd.name : ''}</small></div></div>`;
       }).join('');
       this.elQuestOffers.innerHTML = `<div class="qt-head"><span>${t('Aufträge')}</span><span>${offers.length}</span></div>${items}
-        <div class="qt-more">${t('Alle in der Akte ansehen (J)')}</div>`;
+        <div class="qt-more">${withKeys(t('Alle in der Akte ansehen ({journal})'))}</div>`;
     }
   }
 
@@ -944,13 +1036,57 @@ export class UIController {
   }
 
   // Pro Frame: Sterne, Gesundheit, Missions-HUD (günstig, nur Textänderungen)
+  // Aktionshinweis (Tür, Leute, Fahrzeug): Taste laut Einstellungen und was sie gerade bewirkt
+  _updateHint(ms) {
+    const crack = ms.getCrackHud();
+    let h = crack ? { action: 'vehicle', text: t('{name} wird geknackt …', { name: crack.name }) } : this.world.streetLife.hint();
+    if (this.world.mode !== 'street' || this.shell?.blocksGame || this.journalOpen || this.engine.isJailed()) h = null;
+    // Hinweise, die im Vorbeigehen aufflackern würden, erscheinen erst nach kurzem Verweilen
+    const key = h ? h.action + h.text : '';
+    const now = performance.now();
+    if (key !== this._hintKey) { this._hintKey = key; this._hintSince = now; }
+    if (h && h.wait && now - this._hintSince < h.wait * 1000) h = null;
+    this._hint = h;
+    this.elActionHud.classList.toggle('hidden', !h);
+    if (!h) return;
+    const label = glyph(h.action);
+    const text = crack ? `${h.text} (${t('abbrechen')})` : h.text;
+    if (this.elActionKey.textContent !== label) this.elActionKey.textContent = label;
+    if (this.elActionText.textContent !== text) this.elActionText.textContent = text;
+    this.elActionHud.classList.toggle('noprog', !crack);
+    if (crack) this.elActionProg.style.width = `${Math.round(crack.progress * 100)}%`;
+    const r = this.elActionBox.getBoundingClientRect();
+    this._hintSize = { w: r.width, h: r.height };
+    this._placeHint();
+  }
+
+  // Jedes Bild: Hinweis über Tür oder Figur halten, nie außerhalb des Bildschirms
+  _placeHint() {
+    const h = this._hint;
+    if (!h || !this._hintSize) return;
+    const p = this.world.player.pos;
+    const at = this.world.projectHint(h.anchor || { x: p.x, y: this.world.player.inVehicle ? 3.4 : 4.3, z: p.z });
+    this.elActionHud.classList.toggle('fixed', !at);
+    const W = window.innerWidth, H = window.innerHeight, { w, h: bh } = this._hintSize;
+    const x = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, at ? at.x : W / 2));
+    const y = Math.max(bh + 8, Math.min(H * 0.8, at ? at.y - 8 : H * 0.6));
+    this.elActionHud.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  }
+
+  // Tastenkappen in der Oberfläche nach Belegung und Eingabegerät beschriften
+  refreshGlyphs() {
+    document.querySelectorAll('kbd[data-key]').forEach((el) => { el.textContent = glyph(el.dataset.key); });
+  }
+
   updateFrameHud(dt) {
+    this._placeHint();
     this._hudT -= dt;
     if (this._hudT > 0) return;
     this._hudT = 0.1;
     const e = this.engine;
     const stars = e.getWantedStars();
     this._renderStars(stars);
+    this._renderClock();
     this.renderHotbar();
     const ms = this.world.missions;
     const hpPct = Math.round((ms.health / (ms.maxHp || 100)) * 100);
@@ -976,15 +1112,7 @@ export class UIController {
     if (this.elWeaponAmmo.textContent !== ammoTxt) this.elWeaponAmmo.textContent = ammoTxt;
     this.elWeaponAmmo.classList.toggle('empty', wh.gun && wh.mag === 0);
 
-    // Aktionshinweis: Knacken, Ansprechen, Hehler
-    const crack = ms.getCrackHud();
-    const hint = crack ? t('{name} knacken… (F = abbrechen)', { name: crack.name }) : this.world.streetLife.hint();
-    this.elActionHud.classList.toggle('hidden', !hint || this.world.mode !== 'street');
-    if (hint) {
-      if (this.elActionText.textContent !== hint) this.elActionText.textContent = hint;
-      this.elActionHud.classList.toggle('noprog', !crack);
-      if (crack) this.elActionProg.style.width = `${Math.round(crack.progress * 100)}%`;
-    }
+    this._updateHint(ms);
 
     const hud = ms.getHud();
     if (this.elMissionHud.classList.contains('hidden') === !!hud) { this.elMissionHud.classList.toggle('hidden', !hud); this._questSig = ''; this.renderQuestTracker(); }
@@ -1052,7 +1180,7 @@ export class UIController {
   renderRightPanel(force = false) {
     if (!this.journalOpen) return;
     if (!force && this.panelHover) { this.pendingPanel = true; return; }
-    const scroll = this.elTabContent.scrollTop;
+    const scroll = this.elTabContent.parentElement.scrollTop;
     const tab = this.activeTab;
     let html = '';
     if (tab === 'missions') html = this._missionsTab();
@@ -1066,7 +1194,7 @@ export class UIController {
     else html = this._helpTab();
     this.elTabContent.innerHTML = html;
     hydrateIcons(this.elTabContent);
-    this.elTabContent.scrollTop = scroll;
+    this.elTabContent.parentElement.scrollTop = scroll;
   }
 
   _card({ title, tag, tagClass = '', desc = '', body = '', actions = '', cls = '', titleColor, portrait = null, portraitOpts = {} }) {
@@ -1108,14 +1236,12 @@ export class UIController {
     let html = '';
     const hud = this.world.missions.getHud();
     if (e.isJailed()) {
-      const d = Math.floor(s.jailUntil / 24) + 1;
-      const h = s.jailUntil % 24;
-      html += this._card({ title: t('IN U-HAFT'), tag: t('U-HAFT'), tagClass: 'red', cls: 'highlight', desc: t('Du kommst an Tag {d} um {h}:00 frei. Deine Leute, Aufgaben, Rackets und Firmen laufen weiter.', { d, h: String(h).padStart(2, '0') }) });
+      html += this._card({ title: t('IN U-HAFT'), tag: t('U-HAFT'), tagClass: 'red', cls: 'highlight', desc: t('Du kommst um {time} Uhr frei. Deine Leute, Aufgaben, Rackets und Firmen laufen weiter.', { time: e.clockAt(s.jailUntil) }) });
     }
     if (hud) {
       html += this._card({
         title: hud.title, tag: t('LÄUFT'), tagClass: 'gold', cls: 'highlight', desc: hud.text,
-        actions: `<button class="px-btn danger" data-act="cancel-job">${t('ABBRECHEN (X)')}</button>`
+        actions: `<button class="px-btn danger" data-act="cancel-job">${withKeys(t('ABBRECHEN ({cancel})'))}</button>`
       });
     }
     html += this._tierCard();
@@ -1124,8 +1250,8 @@ export class UIController {
     const income = daily.racket + daily.clean + daily.tasks;
     const costs = daily.crewWages + daily.officialWages + daily.upkeep + daily.overhead;
     html += this._card({
-      title: t('KASSE PRO TAG'), tag: `${income - costs >= 0 ? '+' : ''}${fmtEur(income - costs)}`, tagClass: income - costs >= 0 ? 'green' : 'red',
-      desc: s.unpaidDays ? `<b style="color:var(--dirty)">${t('Seit {n} Tag(en) kein Lohn bezahlt – Leute laufen weg, reden mit der Polizei oder laufen über!', { n: s.unpaidDays })}</b>` : t('Löhne und laufende Kosten werden um Mitternacht fällig. Wer nicht bezahlt wird, wird illoyal.'),
+      title: t('KASSE PRO RUNDE'), tag: `${income - costs >= 0 ? '+' : ''}${fmtEur(income - costs)}`, tagClass: income - costs >= 0 ? 'green' : 'red',
+      desc: s.unpaidDays ? `<b style="color:var(--dirty)">${t('Seit {n} Runde(n) kein Lohn bezahlt – Leute laufen weg, reden mit der Polizei oder laufen über!', { n: s.unpaidDays })}</b>` : t('Nächste Abrechnung um {time} Uhr. Eine Runde dauert {span} Spielzeit, dann werden Löhne und laufende Kosten fällig. Wer nicht bezahlt wird, wird illoyal.', { time: e.nextPayday(), span: spanText(STEPS_PER_ROUND) }),
       body: `<div class="card-stats">
         <span class="pill dirty">${t('Crew-Aufgaben +{v}', { v: fmtEur(daily.tasks) })}</span>
         <span class="pill dirty">${t('Rackets +{v}', { v: fmtEur(daily.racket) })}</span>
@@ -1134,7 +1260,7 @@ export class UIController {
         ${daily.officialWages ? `<span class="pill">${t('Beamte −{v}', { v: fmtEur(daily.officialWages) })}</span>` : ''}
         ${daily.upkeep ? `<span class="pill">${t('Unterhalt −{v}', { v: fmtEur(daily.upkeep) })}</span>` : ''}
         ${daily.overhead ? `<span class="pill heat">${t('Große Crew −{v}', { v: fmtEur(daily.overhead) })}</span>` : ''}
-        <span class="pill heat">${t('Akte {v}/Tag', { v: `${daily.heatDelta >= 0 ? '+' : ''}${daily.heatDelta.toFixed(1)}` })}</span>
+        <span class="pill heat">${t('Akte {v}/Runde', { v: `${daily.heatDelta >= 0 ? '+' : ''}${daily.heatDelta.toFixed(1)}` })}</span>
       </div>`
     });
 
@@ -1147,7 +1273,7 @@ export class UIController {
     else if (this.offerFilter === 'erledigt') list = s.offers.filter((o) => o.status === 'erledigt');
     else if (this.offerFilter === 'gescheitert') list = s.offers.filter((o) => ['gescheitert', 'abgelehnt', 'abgelaufen'].includes(o.status));
     if (!list.length) {
-      html += `<div class="card-desc">${this.offerFilter === 'offen' ? t('Gerade keine Aufträge. Kontakte melden sich regelmäßig per Handy – oder sprich Leute mit gelbem <b>!</b> auf der Straße an (Taste E).') : t('Noch nichts.')}</div>`;
+      html += `<div class="card-desc">${this.offerFilter === 'offen' ? withKeys(t('Gerade keine Aufträge. Kontakte melden sich regelmäßig per Handy – oder sprich Leute mit gelbem <b>!</b> auf der Straße an ({interact}).')) : t('Noch nichts.')}</div>`;
     }
     const busy = !!hud || e.isJailed();
     list.slice(0, 30).forEach((o) => {
@@ -1181,7 +1307,7 @@ export class UIController {
         title: tpl.name, titleColor: inkColor(cat.color),
         portrait: done ? null : (o.sourceName || o.sourceId),
         tag: OFFER_TXT[o.status], tagClass: { erledigt: 'green', gescheitert: 'red', abgelehnt: 'red', abgelaufen: 'red', aktiv: 'gold', neu: 'gold' }[o.status] || '',
-        desc: `<span class="offer-src">${o.sourceKind === 'kontakt' ? t('Anruf von') : t('Auf der Straße:')} ${o.sourceName} · ${kd ? kd.name : ''}${!done ? ` · ${t('noch {n} h', { n: left })}` : ''}</span><br>${done ? (o.result || '') : tpl.desc}`,
+        desc: `<span class="offer-src">${o.sourceKind === 'kontakt' ? t('Anruf von') : t('Auf der Straße:')} ${o.sourceName} · ${kd ? kd.name : ''}${!done ? ` · ${t('noch {span}', { span: spanText(left) })}` : ''}</span><br>${done ? (o.result || '') : tpl.desc}`,
         body: done ? '' : `<div class="card-stats">
           <span class="pill" style="color:${inkColor(cat.color)}">${cat.name}</span>
           ${pay ? `<span class="pill dirty">~${fmtEur(pay)}</span>` : ''}
@@ -1213,12 +1339,12 @@ export class UIController {
       const v = e.attr(a.id);
       const xp = pl.attrXp[a.id] || 0;
       const need = e.attrXpNeed(a.id);
-      return `<div class="attr-row" style="grid-template-columns:90px 1fr 40px" title="${a.desc}"><span>${a.name}</span>
+      return `<div class="attr-row" style="grid-template-columns:8em 1fr 3em" title="${a.desc}"><span>${a.name}</span>
         <div><div class="bar"><div style="width:${(v / ATTR_MAX) * 100}%;background:var(--gold)"></div></div><div class="bar" style="height:3px;margin-top:1px"><div style="width:${v >= ATTR_MAX ? 100 : (xp / need) * 100}%;background:var(--cyan)"></div></div></div>
         <span class="val">${v}</span></div>`;
     }).join('') + `<div class="card-desc">${t('Kämpfen trainiert Nahkampf, Treffer trainieren Schießen, Knacken trainiert Knacken, Aufträge mit Fahrzeugen trainieren Fahren.')}</div></div>`;
 
-    html += `<div class="section-title">${t('WAFFEN (1–9 WECHSELN · R NACHLADEN)')}</div>`;
+    html += `<div class="section-title">${withKeys(t('WAFFEN (1–9 WECHSELN · {reload} NACHLADEN)'))}</div>`;
     WEAPONS.forEach((w, i) => {
       const owned = w.id in pl.weapons;
       const eq = pl.equipped === w.id;
@@ -1255,7 +1381,7 @@ export class UIController {
     html += `<div class="section-title">${t('FAHRZEUGE')}</div>`;
     html += this._card({
       cls: 'compact',
-      desc: t('Stell dich neben ein Fahrzeug und drück <b>F</b>, um es zu knacken (Dauer und Alarmrisiko hängen von „Knacken“ ab). Geklaute Wagen bringst du zu einem Hehler (gelbes Quadrat auf der Minimap) und verkaufst sie mit <b>E</b>.'),
+      desc: withKeys(t('Stell dich neben ein Fahrzeug und drück <b>{vehicle}</b>, um es zu knacken (Dauer und Alarmrisiko hängen von „Knacken“ ab). Geklaute Wagen bringst du zu einem Hehler (gelbes Quadrat auf der Minimap) und verkaufst sie mit <b>{interact}</b>.')),
       body: `<div class="card-stats">${Object.entries(VEHICLE_STATS).filter(([id]) => id !== 'bike' && id !== 'scooter').map(([id, v]) => `<span class="pill">${v.name} ~${fmtEur(e.vehicleValue(id))}</span>`).join('')}</div>`
     });
     return html;
@@ -1268,9 +1394,9 @@ export class UIController {
     const k = e.getSelectedKiez();
     const kd = KDEF.get(k.id);
     let html = this._card({
-      title: t('CREW: {n} LEUTE', { n: s.crew.length }), tag: t('KERN {core} · LÖHNE {wages}/TAG', { core: e.coreCrew(), wages: fmtEur(daily.crewWages) }), tagClass: 'gold',
-      desc: t('Keine Obergrenze – aber jede Person über der Kernmannschaft deiner Stufe kostet {cost} Organisation pro Tag. Gib deinen Leuten Aufgaben: Das Geld fließt stündlich in die Kasse. Aufgaben mit Ort laufen im gewählten Kiez: <b>{kiez}</b>.', { cost: fmtEur(45 * s.tier), kiez: kd.name }),
-      body: `<div class="card-stats"><span class="pill dirty">${t('Aufgaben ~{v}/Tag', { v: fmtEur(daily.tasks) })}</span><span class="pill">${t('gestern {v}', { v: fmtEur(s.yesterday.tasks || 0) })}</span>${daily.overhead ? `<span class="pill heat">${t('Organisation −{v}', { v: fmtEur(daily.overhead) })}</span>` : ''}</div>`
+      title: t('CREW: {n} LEUTE', { n: s.crew.length }), tag: t('KERN {core} · LÖHNE {wages}/RUNDE', { core: e.coreCrew(), wages: fmtEur(daily.crewWages) }), tagClass: 'gold',
+      desc: t('Keine Obergrenze – aber jede Person über der Kernmannschaft deiner Stufe kostet {cost} Organisation pro Runde. Gib deinen Leuten Aufgaben: Das Geld fließt laufend in die Kasse. Aufgaben mit Ort laufen im gewählten Kiez: <b>{kiez}</b>.', { cost: fmtEur(45 * s.tier), kiez: kd.name }),
+      body: `<div class="card-stats"><span class="pill dirty">${t('Aufgaben ~{v}/Runde', { v: fmtEur(daily.tasks) })}</span><span class="pill">${t('letzte Runde {v}', { v: fmtEur(s.yesterday.tasks || 0) })}</span>${daily.overhead ? `<span class="pill heat">${t('Organisation −{v}', { v: fmtEur(daily.overhead) })}</span>` : ''}</div>`
     });
 
     if (s.ops.length) {
@@ -1278,7 +1404,7 @@ export class UIController {
       s.ops.forEach((run) => {
         const op = CREW_OPS.find((o) => o.id === run.opId);
         const names = run.members.map((u) => e.member(u)?.name.split(' ')[0]).filter(Boolean).join(', ');
-        html += this._card({ cls: 'compact', title: op.name, tag: t('NOCH {n} H', { n: Math.max(0, run.endsAt - e.now) }), tagClass: 'gold', desc: `${KDEF.get(run.kiezId)?.name || ''} · ${names} · ${Math.round(run.chance * 100)} %` });
+        html += this._card({ cls: 'compact', title: op.name, tag: t('NOCH {span}', { span: spanText(run.endsAt - e.now) }), tagClass: 'gold', desc: `${KDEF.get(run.kiezId)?.name || ''} · ${names} · ${Math.round(run.chance * 100)} %` });
       });
     }
 
@@ -1302,7 +1428,7 @@ export class UIController {
       const inc = m.status === 'aufgabe' ? e.taskIncome(m) * 24 : 0;
       html += `<div class="card compact">
         <div class="member-row"><span class="card-title">${m.name}</span><span class="status ${status}">${label}${where}</span></div>
-        <div class="member-stats">${role}${TYPE_TXT[m.type] ? ` (${TYPE_TXT[m.type]})` : ''} · ${t('Lvl {lvl} · Kampf {kampf} · Geschick {geschick} · Loyalität', { lvl: m.lvl, kampf: m.kampf, geschick: m.geschick })} <span style="color:${m.loyal < 30 ? 'var(--dirty)' : 'inherit'}">${Math.round(m.loyal)}%</span>${m.wage ? ` · ${t('{v}/Tag', { v: fmtEur(m.wage) })}` : ''}${inc ? ` · ${t('bringt ~{v}/Tag', { v: fmtEur(inc) })}` : ''}</div>
+        <div class="member-stats">${role}${TYPE_TXT[m.type] ? ` (${TYPE_TXT[m.type]})` : ''} · ${t('Lvl {lvl} · Kampf {kampf} · Geschick {geschick} · Loyalität', { lvl: m.lvl, kampf: m.kampf, geschick: m.geschick })} <span style="color:${m.loyal < 30 ? 'var(--dirty)' : 'inherit'}">${Math.round(m.loyal)}%</span>${m.wage ? ` · ${t('{v}/Runde', { v: fmtEur(m.wage) })}` : ''}${inc ? ` · ${t('bringt ~{v}/Runde', { v: fmtEur(inc) })}` : ''}</div>
         ${actions ? `<div class="card-actions">${actions}</div>` : ''}
       </div>`;
     });
@@ -1324,7 +1450,7 @@ export class UIController {
         cls: `compact ${locked ? 'locked' : ''}`, title: op.name, tag: t('STUFE {n}', { n: op.minTier }), tagClass: locked ? 'red' : '',
         desc: op.desc,
         body: `<div class="card-stats">
-          <span class="pill">${t('{n} Leute · {h} h', { n: op.members, h: op.hours })}</span>
+          <span class="pill">${t('{n} Leute · {span}', { n: op.members, span: spanText(op.hours) })}</span>
           ${op.reward.dirty ? `<span class="pill dirty">+${fmtEur(op.reward.dirty)}</span>` : ''}
           ${op.reward.inf ? `<span class="pill clean">${t('+{n}% Einfluss', { n: op.reward.inf })}</span>` : ''}
           ${op.reward.kompromat ? `<span class="pill gold">${t('+1 Kompromat')}</span>` : ''}
@@ -1340,7 +1466,7 @@ export class UIController {
       const cost = e.recruitCost(r);
       html += this._card({
         cls: 'compact', title: r.name, tag: role.name.toUpperCase(),
-        desc: `${role.desc}<br>${t('Kampf {kampf} · Geschick {geschick} · Loyalität {loyal}% · Lohn {wage}/Tag', { kampf: r.kampf, geschick: r.geschick, loyal: r.loyal, wage: fmtEur(r.wage) })}`,
+        desc: `${role.desc}<br>${t('Kampf {kampf} · Geschick {geschick} · Loyalität {loyal}% · Lohn {wage}/Runde', { kampf: r.kampf, geschick: r.geschick, loyal: r.loyal, wage: fmtEur(r.wage) })}`,
         actions: `<button class="px-btn primary" data-act="hire" data-uid="${r.uid}" ${s.dirtyCash < cost ? 'disabled' : ''}>${t('ANWERBEN {v}', { v: fmtEur(cost) })}</button>`
       });
     });
@@ -1350,7 +1476,7 @@ export class UIController {
     MERC_ROLES.forEach((rid) => {
       const role = ROLE.get(rid);
       const c = e.mercCost(rid);
-      html += `<button class="px-btn xs" data-act="merc" data-id="${rid}" ${s.tier < role.minTier || s.dirtyCash < c.upfront ? 'disabled' : ''}>${role.name}: ${fmtEur(c.upfront)} + ${t('{v}/Tag', { v: fmtEur(c.wage) })}</button>`;
+      html += `<button class="px-btn xs" data-act="merc" data-id="${rid}" ${s.tier < role.minTier || s.dirtyCash < c.upfront ? 'disabled' : ''}>${role.name}: ${fmtEur(c.upfront)} + ${t('{v}/Runde', { v: fmtEur(c.wage) })}</button>`;
     });
     html += '</div></div>';
     html += `<div class="section-title">${t('ERPRESSEN (1 KOMPROMAT · DU HAST {n})', { n: s.kompromat })}</div><div class="card compact"><div class="card-desc">${t('Spezialisten arbeiten fast umsonst für dich, bleiben aber unzuverlässig – bei niedriger Loyalität gehen sie zur Polizei.')}</div><div class="card-actions">`;
@@ -1388,8 +1514,8 @@ export class UIController {
     } else {
       const inc = e.racketIncome(k);
       const slots = RACKET_SLOTS[kd.wealth];
-      desc = t('Dein Revier. Rackets bringen jeden Tag Schwarzgeld, Wachen schützen vor Angriffen der Rivalen. Dealer und Läufer als Wache steigern die Einnahmen.');
-      body += `<div class="card-stats"><span class="pill heat">${t('Verteidigung {n}', { n: e.kiezDefense(k) })}</span><span class="pill dirty">+${t('{v}/Tag', { v: fmtEur(inc) })}</span><span class="pill">${t('Rackets {n}/{max}', { n: k.rackets.length, max: slots })}</span><span class="pill">${t('Wachen {n}', { n: k.guards.length })}</span></div>`;
+      desc = t('Dein Revier. Rackets bringen jede Runde Schwarzgeld, Wachen schützen vor Angriffen der Rivalen. Dealer und Läufer als Wache steigern die Einnahmen.');
+      body += `<div class="card-stats"><span class="pill heat">${t('Verteidigung {n}', { n: e.kiezDefense(k) })}</span><span class="pill dirty">+${t('{v}/Runde', { v: fmtEur(inc) })}</span><span class="pill">${t('Rackets {n}/{max}', { n: k.rackets.length, max: slots })}</span><span class="pill">${t('Wachen {n}', { n: k.guards.length })}</span></div>`;
       if (k.guards.length) body += `<div class="card-desc">${t('Wachen: {names}', { names: k.guards.map((u) => e.member(u)?.name).filter(Boolean).join(', ') })}</div>`;
       actions = `<button class="px-btn primary" data-act="best-guard" ${e.freeMembers().length ? '' : 'disabled'}>${t('BESTE FREIE WACHE')}</button>` + actions;
     }
@@ -1406,7 +1532,7 @@ export class UIController {
         html += this._card({
           cls: `compact ${locked ? 'locked' : ''}`, title: r.name, tag: has ? t('LÄUFT') : t('STUFE {n}', { n: r.minTier }), tagClass: has ? 'green' : (locked ? 'red' : ''),
           desc: `${r.desc}${needs ? ` <b>${t('Braucht: {name}.', { name: OFFICIALS.find((o) => o.id === r.needsOfficial).name })}</b>` : ''}`,
-          body: `<div class="card-stats"><span class="pill dirty">~+${t('{v}/Tag', { v: fmtEur(perDay) })}</span><span class="pill heat">${t('Akte +{n}/Tag', { n: r.heat })}</span></div>`,
+          body: `<div class="card-stats"><span class="pill dirty">~+${t('{v}/Runde', { v: fmtEur(perDay) })}</span><span class="pill heat">${t('Akte +{n}/Runde', { n: r.heat })}</span></div>`,
           actions: has ? '' : `<button class="px-btn primary" data-act="racket" data-id="${r.id}" ${locked || needs || k.rackets.length >= slots || s.dirtyCash < r.cost ? 'disabled' : ''}>${t('AUFZIEHEN {v}', { v: fmtEur(r.cost) })}</button>`
         });
       });
@@ -1430,8 +1556,8 @@ export class UIController {
     const canHere = k.owner === 'player' || (!k.owner && k.inf >= 40);
     let html = this._card({
       title: t('TARNFIRMEN & GELDWÄSCHE'), tag: kd.name.toUpperCase(), tagClass: 'gold',
-      desc: `${t('Tarnfirmen waschen jeden Tag Schwarzgeld zu sauberem Geld (85 %) und bringen eigene Einnahmen. Sauberes Geld brauchst du für große Firmen, Anwälte und Kautionen.')} ${canHere ? '' : `<b>${t('Im gewählten Kiez brauchst du 40 % Einfluss oder das Revier.')}</b>`}`,
-      body: `<div class="card-stats"><span class="pill gold">${t('Waschkapazität {v}/Tag', { v: fmtEur(daily.launderCap) })}</span><span class="pill clean">${t('Einnahmen {v}/Tag', { v: fmtEur(daily.clean) })}</span></div>`
+      desc: `${t('Tarnfirmen waschen jede Runde Schwarzgeld zu sauberem Geld (85 %) und bringen eigene Einnahmen. Sauberes Geld brauchst du für große Firmen, Anwälte und Kautionen.')} ${canHere ? '' : `<b>${t('Im gewählten Kiez brauchst du 40 % Einfluss oder das Revier.')}</b>`}`,
+      body: `<div class="card-stats"><span class="pill gold">${t('Waschkapazität {v}/Runde', { v: fmtEur(daily.launderCap) })}</span><span class="pill clean">${t('Einnahmen {v}/Runde', { v: fmtEur(daily.clean) })}</span></div>`
     });
     FRONTS.forEach((f) => {
       const locked = s.tier < f.minTier;
@@ -1440,7 +1566,7 @@ export class UIController {
       html += this._card({
         cls: locked ? 'locked' : '', title: f.name, titleColor: f.neonColor, tag: t('STUFE {n}', { n: f.minTier }), tagClass: locked ? 'red' : '',
         desc: f.desc,
-        body: `<div class="card-stats"><span class="pill gold">${t('wäscht {v}/Tag', { v: fmtEur(f.launderPerDay) })}</span><span class="pill clean">+${t('{v}/Tag', { v: fmtEur(f.cleanPerDay) })}</span></div>`,
+        body: `<div class="card-stats"><span class="pill gold">${t('wäscht {v}/Runde', { v: fmtEur(f.launderPerDay) })}</span><span class="pill clean">+${t('{v}/Runde', { v: fmtEur(f.cleanPerDay) })}</span></div>`,
         actions: `<button class="px-btn primary" data-act="front" data-id="${f.id}" ${locked || !afford || !canHere ? 'disabled' : ''}>${locked ? t('AB STUFE {n}', { n: f.minTier }) : t('ERÖFFNEN {cost}', { cost: `${cost.dirty ? fmtEur(cost.dirty) : ''}${cost.dirty && cost.clean ? ' + ' : ''}${cost.clean ? t('{v} sauber', { v: fmtEur(cost.clean) }) : ''}` })}</button>`
       });
     });
@@ -1456,7 +1582,7 @@ export class UIController {
     const s = e.state;
     let html = this._card({
       title: t('GEHALTSLISTE'), tag: t('KOMPROMAT: {n}', { n: s.kompromat }), tagClass: 'gold',
-      desc: t('Wer bezahlt wird, schaut weg. Ein Antrittsgeld öffnet die Tür, danach fließt jede Woche Geld. Kompromat (Crew-Auftrag) halbiert das Antrittsgeld und erhöht die Chance – erpresste Beamte sind aber weniger loyal. Bleiben Zahlungen aus, packen sie aus.')
+      desc: t('Wer bezahlt wird, schaut weg. Ein Antrittsgeld öffnet die Tür, danach fließt jede Runde Geld. Kompromat (Crew-Auftrag) halbiert das Antrittsgeld und erhöht die Chance – erpresste Beamte sind aber weniger loyal. Bleiben Zahlungen aus, packen sie aus.')
     });
     OFFICIALS.forEach((o) => {
       const on = s.officials[o.id];
@@ -1476,7 +1602,7 @@ export class UIController {
       html += this._card({
         cls: locked ? 'locked' : (on ? 'highlight' : ''), title: o.name, tag: on ? t('LOYAL {n}%', { n: Math.round(on.loyal) }) : t('STUFE {n}', { n: o.minTier }), tagClass: on ? 'green' : (locked ? 'red' : ''),
         desc: `<b>${o.person}</b> · ${o.rank}<br>${o.desc}`,
-        body: `<div class="card-stats"><span class="pill dirty">${t('{v}/Woche', { v: fmtEur(o.wage * (on?.wageMult || 1)) })}</span><span class="pill gold">${t('ab {n} Respekt', { n: o.minRespect })}</span>${cd ? `<span class="pill heat">${t('misstrauisch')}</span>` : ''}</div>`,
+        body: `<div class="card-stats"><span class="pill dirty">${t('{v}/Runde', { v: fmtEur(o.wage * (on?.wageMult || 1) / 7) })}</span><span class="pill gold">${t('ab {n} Respekt', { n: o.minRespect })}</span>${cd ? `<span class="pill heat">${t('misstrauisch')}</span>` : ''}</div>`,
         actions
       });
     });
@@ -1540,13 +1666,13 @@ export class UIController {
     return this._card({
       title: t('SO SPIELST DU'),
       body: `<ul class="help-list">
-        <li>${t('<b>Aufträge:</b> kommen von deinen Kontakten (📱) und von Leuten auf der Straße mit gelbem <b>!</b> – hingehen und <b>E</b> drücken. Du kannst annehmen, später erledigen oder ablehnen. Alle neuen und erledigten Aufträge stehen im Tab AUFTRÄGE.')}</li>
-        <li>${t('<b>Steuerung:</b> WASD laufen/fahren, SHIFT rennen/Gas, <b>F</b> Fahrzeug knacken bzw. aussteigen, <b>E</b> ansprechen / beim Hehler verkaufen, <b>Linksklick</b> oder LEERTASTE angreifen bzw. schießen (Maus zielt), <b>R</b> nachladen, <b>1–9</b> Waffe wechseln, X Auftrag abbrechen, Q/E Kamera.')}</li>
+        <li>${withKeys(t('<b>Aufträge:</b> kommen von deinen Kontakten (📱) und von Leuten auf der Straße mit gelbem <b>!</b> – hingehen und <b>{interact}</b> drücken. Du kannst annehmen, später erledigen oder ablehnen. Alle neuen und erledigten Aufträge stehen im Tab AUFTRÄGE.'))}</li>
+        <li>${withKeys(t('<b>Steuerung:</b> {up} {left} {down} {right} laufen/fahren, {sprint} rennen, <b>{vehicle}</b> Fahrzeug knacken bzw. aussteigen, <b>{interact}</b> ansprechen / Türen / beim Hehler verkaufen, <b>Linksklick</b> oder {attack} angreifen bzw. schießen (Maus zielt), <b>{reload}</b> nachladen, <b>1–9</b> Waffe wechseln, {cancel} Auftrag abbrechen, {rotLeft}/{rotRight} Kamera.'))}</li>
         <li>${t('<b>Fahrzeuge:</b> jedes Auto, Taxi, Transporter, SUV, Sportwagen, Bus, Fahrrad, E-Scooter – sogar Streifenwagen. Knacken dauert je nach Fähigkeit; Alarmanlagen rufen die Polizei. Hehler (gelbe Quadrate) kaufen geklaute Wagen.')}</li>
         <li>${t('<b>Eigenschaften:</b> steigen durch Tun (Kämpfen, Schießen, Knacken, Fahren) und durch Training-Aufträge.')}</li>
         <li>${t('<b>Fahndung:</b> Sterne holen Streifen. Außer Sicht (über 55 m) sinkt die Fahndung. Aktuelle Polizei: <b>{police}</b> – schießt ab {gun} Sternen, SEK ab {sek}. Mit jeder Stufe wird die Polizei härter, schneller und die Staatsanwaltschaft hartnäckiger.', { police: pl.name, gun: pl.gunStars, sek: pl.sekStars })}</li>
         <li>${t('<b>Crew:</b> unbegrenzt – durch Anwerben, Söldner, Erpressung, Übernahme fremder Crews und Rivalen. Weise Aufgaben zu (Dealen, Schutzgeld, Rotlicht, Überfälle, Autoklau …): Das Geld fließt in die Kasse.')}</li>
-        <li>${t('<b>Kosten:</b> Löhne, Unterhalt, Organisation großer Crews und Beamte werden täglich fällig. Leere Kasse: Söldner gehen sofort, andere werden illoyal, reden mit der Polizei oder laufen über – Razzien folgen.')}</li>
+        <li>${t('<b>Kosten:</b> Löhne, Unterhalt, Organisation großer Crews und Beamte werden jede Runde fällig (alle 48 Spielminuten). Leere Kasse: Söldner gehen sofort, andere werden illoyal, reden mit der Polizei oder laufen über – Razzien folgen.')}</li>
         <li>${t('<b>Reviere & Fraktionen:</b> Einfluss auf 100 % bringen und übernehmen; Rivalen bekämpfen sich gegenseitig und verbünden sich – du auch.')}</li>
         <li>${t('<b>Ziel:</b> {n} Kieze und der Staatssekretär für Inneres auf der Gehaltsliste.', { n: VICTORY.kieze })}</li>
       </ul>`

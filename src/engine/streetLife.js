@@ -126,15 +126,15 @@ export class StreetLife {
     return best ? { ...best, dist: bd } : null;
   }
 
-  // Hinweistext für das HUD
+  // Aktionshinweis für das HUD: { action, text, anchor }; ohne anchor über der eigenen Figur
   hint() {
     if (this.world.mode !== 'street') return null;
     const room = this.world.hideout && this.world.hideout.hint();
     if (room) return room;
-    if (this.player.inVehicle && this.player.stolen && this.nearChop()) return t('E: Fahrzeug beim Hehler verkaufen');
+    if (this.player.inVehicle && this.player.stolen && this.nearChop()) return { action: 'interact', text: t('Fahrzeug beim Hehler verkaufen') };
     const n = this.nearNpc();
-    if (n && !this.player.inVehicle) return t('E: {name} ansprechen', { name: n.def.name });
-    return null;
+    if (n && !this.player.inVehicle) return { action: 'interact', text: t('{name} ansprechen', { name: n.def.name }), anchor: { x: n.x, y: 4.4, z: n.z } };
+    return this.world.missions.vehicleHint();
   }
 
   markers() {
