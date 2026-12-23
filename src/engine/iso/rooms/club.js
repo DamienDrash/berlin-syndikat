@@ -3,9 +3,10 @@ import { Kit, PARTS } from '../propKit.js';
 import { S } from '../surfaceCodes.js';
 import { makeSurfaceMaterial } from '../surface.js';
 import { HEAD, WEAR, CARRY } from '../figureStyle.js';
+import { wall, floor, thing } from './details.js';
 import { RoomBuild, DOOR_Z } from './shell.js';
 
-const PINK = [2.2, 0.35, 1.3], BLUE = [0.3, 0.8, 2.6], AMBER = [2.6, 1.3, 0.35];
+const PINK = [1.7, 0.55, 1.75], BLUE = [0.4, 1.35, 2.1], AMBER = [2.2, 1.5, 0.55];
 
 function box() {
   const s = new Kit();
@@ -17,9 +18,10 @@ function box() {
 
 // Kellerclub: Lichtboden, Pult mit zwei Boxentürmen, Bar mit beleuchtetem Regal, Sofaecke
 export function club() {
-  const b = new RoomBuild({ wall: '#8a5f80', wainscot: '#5f3f55', floor: '#6a5866', floorCode: S.METAL, wallCode: S.BRICK, trim: '#241b1a', door: '#54335f', night: 0.45 });
+  const b = new RoomBuild({ wall: '#7f83ad', wainscot: '#875180', wainscotCode: S.WOOD, floor: '#858097', floorCode: S.BETON, wallCode: S.BRICK, trim: '#2e3049', door: '#875180', night: 0.12, seed: 21, stain: '#5e6380',
+    light: { sky: '#d2d6ff', ground: '#6e6488', hemi: 1.75, sun: '#f0e6ff', key: 1.1 } });
   const { k, x0, z0 } = b;
-  b.tube(-2.4, z0 + 0.28, 0, '#e06a9a', 4.1).tube(4.4, z0 + 0.28, 0, '#6a9ac0', 4.1).tube(x0 + 0.28, 0.6, Math.PI / 2, '#e06a9a', 4.1);
+  b.tube(-2.4, z0 + 0.28, 0, '#f0a0d0', 4.1).tube(4.4, z0 + 0.28, 0, '#a9e8f6', 4.1).tube(x0 + 0.28, 0.6, Math.PI / 2, '#f0a0d0', 4.1);
 
   // Lichtboden: drei Farbgruppen, die im Takt wechseln
   const groups = [new Kit(), new Kit(), new Kit()];
@@ -65,9 +67,9 @@ export function club() {
 
   // Sofaecke vorne rechts
   const sofa = new Kit();
-  sofa.box(3.2, 0.55, 1.3, 0, 0.12, 0, '#6b1f2c').box(3.2, 0.95, 0.4, 0, 0.6, -0.5, '#7d2836');
-  [-1.5, 1.5].forEach((x) => sofa.box(0.4, 0.9, 1.3, x, 0.12, 0, '#7d2836'));
-  [-0.65, 0.65].forEach((x) => sofa.box(1.24, 0.2, 0.98, x, 0.66, 0.1, '#984231'));
+  sofa.box(3.2, 0.55, 1.3, 0, 0.12, 0, '#28505a').box(3.2, 0.95, 0.4, 0, 0.6, -0.5, '#3b7074');
+  [-1.5, 1.5].forEach((x) => sofa.box(0.4, 0.9, 1.3, x, 0.12, 0, '#3b7074'));
+  [-0.65, 0.65].forEach((x) => sofa.box(1.24, 0.2, 0.98, x, 0.66, 0.1, '#5e958c'));
   b.place(sofa, 6.05, 2.7, 1.5, 3.4, -Math.PI / 2);
   const tisch = new Kit();
   tisch.box(1.2, 0.1, 1.7, 0, 0.75, 0, '#241b1a').box(0.3, 0.75, 0.3, 0, 0, 0, '#524942').put(PARTS.bottles(['#42592a', '#a8661f'], 0.5, 2), 0, 0.85, -0.3).cyl(0.22, 0.18, 0.35, 0.1, 0.85, 0.35, '#c0b29d', S.METAL, 8).box(0.1, 0.4, 0.1, 0.1, 1.05, 0.35, '#42592a');
@@ -85,10 +87,15 @@ export function club() {
 
   // Spiegelkugel; Kabel endet offen, die Decke ist weggeschnitten
   const ball = new Kit();
-  for (let i = 0; i < 6; i++) {
-    const a = -Math.PI / 2 + (i / 6) * Math.PI, c = a + Math.PI / 6;
-    ball.cyl(Math.max(0.05, Math.cos(c) * 0.62), Math.max(0.05, Math.cos(a) * 0.62), (Math.sin(c) - Math.sin(a)) * 0.62, 0, Math.sin(a) * 0.62, 0, ['#c0b29d', '#8088a0', '#f0deb6'][i % 3], S.BRICK, 12);
+  // Spiegelplättchen einzeln gesetzt, damit die Kugel beim Drehen glitzert
+  for (let i = 0; i < 8; i++) {
+    const a = -Math.PI / 2 + ((i + 0.5) / 8) * Math.PI, n = Math.max(3, Math.round(Math.cos(a) * 14));
+    for (let j = 0; j < n; j++) {
+      const c = (j / n) * Math.PI * 2, g = ['#fbf1d6', '#a9c8d6', '#6a9ac0', '#fff3bf', '#8088a0', '#c98a9c'][(i * 5 + j * 2) % 6];
+      ball.box(0.27, 0.22, 0.12, Math.sin(c) * Math.cos(a) * 0.66, Math.sin(a) * 0.68 - 0.11, Math.cos(c) * Math.cos(a) * 0.66, g, (i + j) % 3 ? S.PLAIN : S.GLOW, c);
+    }
   }
+  ball.cyl(0.5, 0.5, 0.8, 0, -0.4, 0, '#5e6380', S.PLAIN, 10);
   let ballMesh = null;
   b.extras.push((scene) => {
     ballMesh = new THREE.Mesh(ball.geometry(), makeSurfaceMaterial());
@@ -101,14 +108,14 @@ export function club() {
     { x: -2.2, y: 1.6, z: -0.6, r: 3.6, color: PINK }, { x: 1.2, y: 1.6, z: 0.4, r: 3.6, color: BLUE }, { x: -1.0, y: 1.6, z: 2.3, r: 3.6, color: AMBER }
   ];
   b.lamps.push(...spots,
-    { x: -2.4, y: 2.6, z: z0 + 1.4, r: 3.8, color: PINK }, { x: 4.7, y: 2.4, z: z0 + 1.0, r: 4.2, color: AMBER }, { x: 4.4, y: 3, z: -1.0, r: 3.2, color: [1.2, 0.8, 0.4] },
-    { x: 5.2, y: 2.6, z: 2.8, r: 3.6, color: [1.9, 0.7, 0.7] }, { x: x0 + 0.9, y: 3, z: 0.4, r: 3.8, color: PINK }, { x: x0 + 0.8, y: 3, z: DOOR_Z, r: 3.4, color: [0.7, 1.1, 0.5] });
+    { x: -2.4, y: 2.6, z: z0 + 1.4, r: 4.2, color: PINK }, { x: 4.7, y: 2.4, z: z0 + 1.0, r: 4.2, color: AMBER }, { x: 4.4, y: 3, z: -1.0, r: 3.2, color: [1.7, 1.4, 1.0] },
+    { x: 5.2, y: 2.6, z: 2.8, r: 3.6, color: [0.7, 1.5, 1.7] }, { x: x0 + 0.9, y: 3, z: -1.2, r: 4.6, color: BLUE }, { x: x0 + 0.8, y: 3, z: DOOR_Z, r: 3.4, color: [0.7, 1.1, 0.5] });
   // bewegt = false bei „weniger Bewegung“: ruhiges Licht, stehende Kugel
   const set = [PINK, BLUE, AMBER];
   b.animate = (t, moving) => {
     const beat = moving ? Math.floor(t * 1.1) : 0;
     spots.forEach((s, i) => { s.color = set[(i + beat) % 3]; });
-    mats.forEach((m, i) => m.color.setScalar((i + beat) % 3 === 0 ? 0.62 : 0.2));
+    mats.forEach((m, i) => m.color.setScalar((i + beat) % 3 === 0 ? 0.7 : 0.34));
     if (ballMesh && moving) ballMesh.rotation.y = t * 0.5;
   };
 
@@ -119,5 +126,32 @@ export function club() {
   b.person(1.3, -0.6, 2.4, L('#d79a6c', '#6b3f22', '#6f4a7c', '#494545', '#e06a9a', [HEAD.DUTT, WEAR.STREIFEN, CARRY.NICHTS]), 1);
   b.person(4.5, z0 + 1.7, 0, L('#f4d2ae', '#cfa04e', '#1f1410', '#393637', '#8c2a22', [HEAD.DUTT, WEAR.JACKE, CARRY.NICHTS]));
   b.person(-4.6, 4.2, 0.4, L('#c0824f', '#1c1410', '#241b1a', '#241b1a', '#393637', [HEAD.GLATZE, WEAR.JACKE, CARRY.NICHTS]));
+
+  // Wände: Plakatreihe, Lüftung, Leitungen, Aushang an der Kasse, Lichtpunkte der Spiegelkugel
+  b.onWall('left', -4.6, 2.2, wall.poster(21)).onWall('left', -0.1, 1.9, wall.poster(16, 0.85, 1.2)).onWall('left', 5.05, 2.0, wall.notes(4, 14)).onWall('left', -1.9, 3.2, wall.vent(1.3, 0.55)).onWall('left', 0.9, 3.6, wall.conduit(2.6, 0.5, 5));
+  b.onWall('back', -4.3, 2.4, wall.poster(18, 0.8, 1.1)).onWall('back', -2.4, 2.75, wall.board(1.8, 13)).onWall('back', 2.15, 2.3, wall.poster(24, 0.8, 1.2)).onWall('back', 2.15, 3.55, wall.vent(0.9, 0.4));
+  for (let i = 0; i < 26; i++) {
+    const c = ['#fff3bf', '#a9c8d6', '#c98a9c'][i % 3], p = (i * 61) % 100 / 100, q = (i * 37) % 100 / 100;
+    if (i % 2) b.onWall('left', -5 + p * 7, 1.7 + q * 2.4, new Kit().box(0.16, 0.12, 0.03, 0, 0, 0.03, c, S.GLOW));
+    else b.onWall('back', -5 + p * 8, 1.7 + q * 2.2, new Kit().box(0.16, 0.12, 0.03, 0, 0, 0.03, c, S.GLOW));
+    if (i % 3) k.box(0.22, 0.02, 0.16, -5 + q * 9.5, 0, -2.2 + p * 7, c, S.GLOW, 0.6);
+  }
+  // Traverse mit Scheinwerfern über der hinteren Wand
+  k.box(7.6, 0.1, 0.1, -2.2, 4.7, z0 + 1.0, '#8088a0', S.METAL).box(7.6, 0.1, 0.1, -2.2, 4.35, z0 + 1.0, '#8088a0', S.METAL);
+  for (let i = 0; i < 15; i++) k.box(0.08, 0.32, 0.08, -5.9 + i * 0.53, 4.42, z0 + 1.0, '#5e6380');
+  [['#c98a9c', -5.2], ['#6a9ac0', -3.5], ['#f2bd48', -1.4], ['#94bda8', 0.4]].forEach(([c, x]) => k.box(0.42, 0.5, 0.46, x, 3.8, z0 + 1.1, '#424663', S.METAL).box(0.32, 0.34, 0.08, x, 3.86, z0 + 1.36, c, S.GLOW));
+  // Pult, Theke und Tisch in Gebrauch
+  b.drop(floor.papers(2, 0.4, 3), -1.1, z0 + 1.7, 1.45).drop(thing.mug('#f2bd48'), -3.9, z0 + 1.75, 1.45).drop(PARTS.crate(0.9, 0.5, 0.6, '#6a9ac0'), -4.2, z0 + 0.75, 0.4, 0.1);
+  b.drop(thing.ashtray(), 3.7, -2.1, 1.44).drop(floor.litter(10, 0.9, 5, ['#f2bd48', '#c98a9c', '#fbf1d6']), 5.0, -2.2, 1.44).drop(PARTS.bottles(['#5e958c', '#a8661f'], 0.4, 2), 6.3, -2.3, 1.44).drop(thing.mug('#a9c8d6'), 5.6, -2.0, 1.44).drop(thing.ashtray(), 4.7, 2.5, 0.85).drop(thing.mug('#c98a9c'), 4.2, 3.2, 0.85);
+  // Boden: verschütteter Drink, Konfetti, Becher, Kabel, Klebeband
+  const bunt = ['#c98a9c', '#f2bd48', '#a9c8d6', '#94bda8', '#fbf1d6'];
+  b.drop(floor.litter(26, 4.6, 4, bunt), -0.4, 0.8, 0.08).drop(floor.litter(22, 4, 9, bunt), -3.6, 2.6).drop(floor.litter(18, 3, 14, bunt), 3.6, 0.6).drop(floor.puddle(0.55, 3, '#5e6380', '#8088a0'), 3.6, 0.4).drop(floor.puddle(0.5, 6, '#5e6380'), -5.0, 1.4);
+  b.drop(floor.papers(4, 1.6, 6), -4.8, 2.0).drop(floor.papers(3, 1.6, 11), 2.4, 4.4);
+  [[-3.6, 4.4], [2.5, 3.6], [3.5, 4.6], [-4.6, -1.2]].forEach(([x, z], i) => k.cyl(0.13, 0.1, 0.26, x, 0, z, bunt[i], S.PLAIN, 7, i % 2 ? 'x' : 'y'));
+  k.put(floor.cable([[-5.7, -3.6], [-4.9, -2.8], [-3.2, -2.75], [0.2, -2.85], [0.9, -3.7]]), 0, 0, 0).box(0.34, 0.07, 0.2, -3.2, 0, -2.75, '#f2bd48').box(0.34, 0.07, 0.2, -1.4, 0, -2.8, '#f2bd48');
+  b.place(PARTS.crate(1.0, 0.5, 0.75, '#3a659a'), 3.6, 5.05, 1.1, 0.8, 0.05).drop(PARTS.bottles(['#6b4128', '#42592a'], 0.85, 5), 3.6, 5.0, 0.32).place(thing.sack(), 2.4, 5.0, 0.8, 0.7).place(thing.bucket(), -6.4, -4.0 + 0.15, 0.7, 0.7);
+  // Absperrpfosten mit Kordel an der Kasse
+  [[-3.2, 3.0], [-3.2, 4.6]].forEach(([x, z]) => { k.cyl(0.24, 0.28, 0.08, x, 0, z, '#c9a871', S.PLAIN, 8).cyl(0.07, 0.07, 1.1, x, 0.05, z, '#f2bd48', S.PLAIN, 6).cyl(0.12, 0.12, 0.12, x, 1.12, z, '#ffdf7e', S.PLAIN, 7); b.solid(x, z, 0.3, 0.3); });
+  k.box(0.1, 0.12, 0.85, -3.2, 0.85, 3.4, '#bd2f26', S.PLAIN, 0, 0.3).box(0.1, 0.12, 0.85, -3.2, 0.85, 4.2, '#bd2f26', S.PLAIN, 0, -0.3);
   return b;
 }

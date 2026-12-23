@@ -1,6 +1,7 @@
 import { Kit, PARTS } from '../propKit.js';
 import { S } from '../surfaceCodes.js';
 import { HEAD, WEAR, CARRY } from '../figureStyle.js';
+import { wall, floor, thing } from './details.js';
 import { RoomBuild, DOOR_Z } from './shell.js';
 
 const WARE = ['#c2352a', '#f2bd48', '#567033', '#3a659a', '#d9922c', '#875180', '#f0deb6', '#5e958c'];
@@ -30,7 +31,7 @@ function fridge(colors) {
 
 // Späti: Kühlschränke, volle Regale, Tresen mit Kasse, Getränkekisten, Stehtisch
 export function spaeti() {
-  const b = new RoomBuild({ wall: '#c9a45c', wainscot: '#3b7074', floor: '#b7a684', floorCode: S.COBBLE, door: '#984231' });
+  const b = new RoomBuild({ wall: '#c9a45c', wainscot: '#3b7074', floor: '#b7a684', floorCode: S.FLIESE, door: '#984231', seed: 7, stain: '#ab8757' });
   const { k, x0, z0 } = b;
   b.tube(-3.6, z0 + 0.28).tube(2.6, z0 + 0.28).tube(x0 + 0.28, -1.8, Math.PI / 2);
 
@@ -40,11 +41,11 @@ export function spaeti() {
   b.place(shelf(3.4, 4, 1), -0.1, z0 + 0.65, 3.6, 1.2);
 
   // Tresenbereich rechts hinten mit Tabakwand
-  const wall = new Kit();
-  wall.box(3.8, 2.0, 0.3, 0, 1.7, 0, '#44291b', S.WOOD);
-  for (let r = 0; r < 4; r++) for (let i = 0; i < 12; i++) wall.box(0.24, 0.32, 0.14, -1.68 + i * 0.306, 1.82 + r * 0.46, 0.18, WARE[(i * 5 + r * 3) % WARE.length]).box(0.24, 0.1, 0.15, -1.68 + i * 0.306, 1.82 + r * 0.46, 0.185, '#f0deb6');
-  wall.box(3.8, 0.4, 0.2, 0, 3.75, 0.1, '#ffdf7e', S.GLOW).box(0.4, 0.2, 0.24, -0.9, 3.85, 0.12, '#bd2f26').box(1.0, 0.2, 0.24, 0.2, 3.85, 0.12, '#bd2f26');
-  k.put(wall, 4.4, 0, z0 + 0.25);
+  const tabak = new Kit();
+  tabak.box(3.8, 2.0, 0.3, 0, 1.7, 0, '#44291b', S.WOOD);
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 12; i++) tabak.box(0.24, 0.32, 0.14, -1.68 + i * 0.306, 1.82 + r * 0.46, 0.18, WARE[(i * 5 + r * 3) % WARE.length]).box(0.24, 0.1, 0.15, -1.68 + i * 0.306, 1.82 + r * 0.46, 0.185, '#f0deb6');
+  tabak.box(3.8, 0.4, 0.2, 0, 3.75, 0.1, '#ffdf7e', S.GLOW).box(0.4, 0.2, 0.24, -0.9, 3.85, 0.12, '#bd2f26').box(1.0, 0.2, 0.24, 0.2, 3.85, 0.12, '#bd2f26');
+  k.put(tabak, 4.4, 0, z0 + 0.25);
   const counter = new Kit();
   counter.box(4.2, 1.25, 1.0, 0, 0, 0, '#984231', S.WOOD).box(4.4, 0.14, 1.2, 0, 1.25, 0, '#d3a160', S.WOOD);
   for (let i = 0; i < 7; i++) counter.box(0.5, 0.9, 0.06, -1.8 + i * 0.6, 0.15, 0.51, i % 2 ? '#b95a40' : '#e6d6b2');
@@ -95,5 +96,28 @@ export function spaeti() {
   );
   b.person(4.5, -3.3, 0, { skin: '#cf935f', hair: '#1c1410', top: '#3b7074', pants: '#393637', shoes: '#1f1410', accent: '#dfc594', style: [HEAD.LANG, WEAR.JACKE, CARRY.NICHTS] });
   b.person(1.5, 2.3, 0.9, { skin: '#f0c39a', hair: '#9a6436', top: '#d39a32', pants: '#3a4f72', shoes: '#e6d6b2', accent: '#8c2a22', style: [HEAD.MUETZE, WEAR.JACKE, CARRY.TASCHE] });
+
+  // Wände: Aushänge, Uhr, Lüftung, Brett über dem Zeitungsständer
+  b.onWall('left', -1.8, 2.55, wall.board(2.6, 6)).onWall('left', -1.8, 3.35, wall.notes(8, 8)).onWall('left', 1.75, 1.75, wall.extinguisher()).onWall('left', 1.85, 3.3, wall.clock());
+  b.onWall('back', 2.05, 2.3, wall.poster(12, 0.8, 1.3)).onWall('back', 6.55, 2.6, wall.notes(4, 3)).onWall('back', -4.3, 3.35, wall.vent(1.4, 0.55)).onWall('left', -4.6, 3.2, wall.conduit(1.4, 0.6, 3)).onWall('left', 5.1, 1.9, wall.notes(4, 12));
+  // Preisschilder und Aufsteller an Kühlschränken, Regal und Truhe
+  for (let i = 0; i < 9; i++) k.box(0.22, 0.16, 0.05, -6.3 + i * 0.5, 2.36 + (i % 3) * 0.05, z0 + 1.45, i % 3 ? '#fbf1d6' : '#f2bd48');
+  b.drop(thing.carton(5, 0.9, 0.5), -5.7, z0 + 0.8, 3.1, 0.1).drop(thing.carton(2, 0.8, 0.6), -4.4, z0 + 0.8, 3.1, -0.15).drop(PARTS.crate(0.9, 0.4, 0.7, '#bd2f26'), -3.0, z0 + 0.8, 3.1).drop(thing.carton(7, 1.0, 0.45), -0.7, z0 + 0.6, 3.42).drop(thing.carton(4, 0.9, 0.55), 0.6, z0 + 0.6, 3.42, 0.2);
+  // Tresen: Zahlteller, Feuerzeuge, Kaugummi, Kaffeebecher, Zeitung
+  b.drop(floor.litter(14, 0.8, 4, ['#c2352a', '#f2bd48', '#3a659a', '#567033']), 4.3, -1.6, 1.39).drop(thing.mug('#c2352a'), 5.5, -2.1, 1.39).drop(floor.papers(3, 0.5, 5), 3.5, -1.75, 1.39);
+  k.box(0.75, 0.9, 0.06, 4.0, 0, -0.95, '#5c3822', S.WOOD, 0, -0.15).box(0.6, 0.62, 0.07, 4.0, 0.14, -0.93, '#1f1410', S.PLAIN, 0, -0.15);
+  [0.24, 0.4, 0.56].forEach((y, i) => k.box(0.42 - i * 0.08, 0.07, 0.08, 4.0, y, -0.89 - i * 0.02, i === 1 ? '#f2bd48' : '#fbf1d6'));
+  b.solid(4.0, -0.95, 0.8, 0.4);
+  b.drop(thing.ashtray(), 2.75, 3.4, 1.67).drop(floor.papers(2, 0.4, 3), 2.0, 3.0, 1.67);
+  // Boden: abgelaufene Gasse, Kassenzettel, Fußmatte, Wischeimer, Lieferung
+  b.drop(floor.worn(8, 3, 0.92, 0.92, 5, ['#8a7650', '#a0885c', '#887b6d']), -2.2, 2.9).drop(floor.worn(3, 7, 0.92, 0.92, 8, ['#8a7650', '#a0885c', '#887b6d']), 1.4, -0.9);
+  b.drop(floor.papers(4, 1.6, 6), 2.6, -0.5).drop(floor.papers(3, 1.8, 2), -4.4, 1.9).drop(floor.litter(18, 3, 9), 2.6, 3.4).drop(floor.litter(14, 2.6, 12), -4.6, -2.2).drop(floor.puddle(0.45, 4, '#8b7f4d'), -4.3, -2.9);
+  k.box(1.7, 0.04, 1.2, 1.2, 0, 5.0, '#53241c').box(1.4, 0.05, 0.9, 1.2, 0, 5.0, '#763125');
+  b.place(thing.bucket(), -6.4, 0.65, 0.8, 0.8).place(thing.carton(8), 6.3, 4.0, 1.0, 0.9, 1.4).place(thing.carton(9, 0.85, 0.5), 6.3, 4.95, 0.9, 0.8, 0.2).place(thing.sack('#3a659a'), -0.6, 5.0, 0.8, 0.7);
+  b.drop(thing.carton(11, 0.7, 0.4), 6.3, 4.0, 0.62, 0.3);
+  // Drehständer mit Karten
+  const dreh = new Kit().cyl(0.4, 0.46, 0.1, 0, 0, 0, '#393637', S.PLAIN, 8).cyl(0.07, 0.07, 2.2, 0, 0.1, 0, '#a59684', S.PLAIN, 6);
+  for (let i = 0; i < 24; i++) { const a = (i % 6) * Math.PI / 3; dreh.box(0.28, 0.36, 0.06, Math.sin(a) * 0.34, 0.55 + Math.floor(i / 6) * 0.44, Math.cos(a) * 0.34, WARE[(i * 5) % WARE.length], S.PLAIN, a); }
+  b.place(dreh, 0.9, 1.0, 0.9, 0.9);
   return b;
 }

@@ -4,6 +4,7 @@ import { Kit, PARTS } from '../propKit.js';
 import { S } from '../surfaceCodes.js';
 import { makeSurfaceMaterial } from '../surface.js';
 import { HEAD, WEAR, CARRY } from '../figureStyle.js';
+import { wall, floor, thing } from './details.js';
 import { RoomBuild, W, DOOR_Z } from './shell.js';
 
 // Hinterzimmer: Werkbank, Tresor, Spieltisch, Sofa und eine Wandkarte aus echten Bezirksgrenzen
@@ -33,7 +34,7 @@ function cityMap(scene, x0) {
 }
 
 export function hinterzimmer() {
-  const b = new RoomBuild({ wall: '#ae9a5e', wainscot: '#74807a', floor: '#8c5a3c', floorCode: S.FLOOR });
+  const b = new RoomBuild({ wall: '#ae9a5e', wainscot: '#74807a', floor: '#8c5a3c', floorCode: S.FLOOR, seed: 3, stain: '#8b7f4d' });
   const { k, x0, z0 } = b;
   for (let i = 0; i < 4; i++) k.box(0.22, b.H, 0.16, x0 + 0.15 + i * (W / 3 - 0.08), 0, z0 + 0.06, '#5c3822', S.WOOD);
   b.tube(-2.2, z0 + 0.28).tube(3.6, z0 + 0.28).tube(x0 + 0.28, -1.6, Math.PI / 2);
@@ -148,5 +149,21 @@ export function hinterzimmer() {
   b.person(3.7, 2.3, -2.2, { skin: '#c68e5f', hair: '#141210', top: '#8c1f1d', pants: '#3a373b', shoes: '#1f1410', accent: '#393637', style: [HEAD.KURZ, WEAR.JACKE, CARRY.NICHTS] });
   b.person(-3.9, -2.9, 2.9, { skin: '#e0b08a', hair: '#6b3f2a', top: '#3a659a', pants: '#524942', shoes: '#f0deb6', accent: '#a3532a', style: [HEAD.MUETZE, WEAR.KAPUZE, CARRY.NICHTS] });
   b.extras.push((scene) => cityMap(scene, x0));
+
+  // Wände: Sicherungskasten, Uhr, Bretter, Notizen, Leitungen
+  b.onWall('back', -0.45, 2.15, wall.fuse()).onWall('back', 0.75, 2.75, wall.board(1.5, 4)).onWall('back', 0.75, 3.5, wall.notes(4, 2)).onWall('back', 5.5, 3.25, wall.poster(3, 0.9, 0.9));
+  b.onWall('back', -5.9, 2.0, wall.poster(5)).onWall('back', -4.0, 3.75, wall.conduit(4.6, 0.5, 2)).onWall('left', -4.3, 2.0, wall.poster(8)).onWall('left', 0.75, 2.2, wall.notes(8, 5));
+  b.onWall('left', 1.75, 1.75, wall.extinguisher()).onWall('left', 0.9, 3.55, wall.clock()).onWall('left', -3.3, 0, wall.valve()).onWall('back', 1.75, 0, wall.valve());
+  // Werkbank und Tische tragen Gebrauchtes
+  b.drop(thing.spanner(0.6), -4.3, z0 + 1.35, 1.46, 0.6).drop(thing.spanner(0.45, '#c2352a'), -2.95, z0 + 1.2, 1.46, -0.4).drop(floor.litter(12, 1.0, 5), -2.6, z0 + 1.0, 1.46).drop(thing.mug('#5e958c'), -4.0, z0 + 0.75, 1.46);
+  b.drop(thing.ashtray(), 1.9, 1.5, 1.4).drop(thing.mug(), 2.55, 0.7, 1.4).drop(floor.papers(3, 0.7, 4), -2.2, 4.1, 1.2).drop(thing.mug('#c2352a'), -3.5, 4.2, 1.19).drop(floor.litter(9, 1.6, 8, ['#c2352a', '#fbf1d6', '#3a659a', '#f2bd48']), 1.6, 0.9, 1.4);
+  b.drop(PARTS.bottles(['#a8661f', '#42592a'], 0.7, 4), 0.35, z0 + 0.7, 2.35).drop(thing.carton(1, 0.8, 0.45), 3.0, z0 + 0.6, 3.35, 0.2).drop(thing.carton(2, 0.7, 0.4), 4.0, z0 + 0.6, 3.35, -0.2);
+  // Boden: Scherben, Zettel, Verlängerung, ausgetretene Dielen, Kartons
+  b.drop(floor.worn(5, 7, 1.15, 0.52, 4, ['#6b4128', '#763125', '#7a4b2a', '#5c3822']), -3.6, 1.6).drop(floor.worn(4, 5, 1.15, 0.52, 9, ['#6b4128', '#763125', '#53241c']), 4.8, 3.2);
+  b.drop(floor.papers(5, 1.8, 7), -0.9, 3.9).drop(floor.papers(4, 1.3, 9), -1.4, -2.0).drop(floor.litter(16, 2.2, 6), -3.0, -2.6).drop(floor.litter(12, 2, 13), 4.6, 1.5).drop(floor.puddle(0.5, 5, '#44291b'), 4.3, 4.2);
+  k.put(floor.cable([[-5.6, z0 + 2.0], [-4.4, -2.7], [-2.6, -2.4], [-0.9, -3.3]]), 0, 0, 0).box(0.7, 0.14, 0.24, -0.8, 0, -3.3, '#e6d6b2', S.PLAIN, 0.4);
+  b.place(thing.carton(3), -0.9, 5.0, 1.0, 0.9, 0.15).place(thing.carton(4, 0.8, 0.5), 0.2, 5.05, 0.9, 0.8, -0.2).place(thing.sack(), 6.4, 1.2, 0.8, 0.8).place(thing.sack('#48412b'), 6.4, 2.1, 0.8, 0.8, 0.4);
+  b.drop(thing.broom(), -6.6, -4.4, 0, 1.4).place(PARTS.crate(1.0, 0.5, 0.75, '#3a659a'), 3.2, 5.0, 1.1, 0.8, 0.05);
+  b.drop(PARTS.bottles(['#6b4128', '#42592a'], 0.85, 5), 3.2, 4.95, 0.32).drop(thing.can('#c2352a'), -5.5, 1.9).drop(PARTS.bottles(['#42592a', '#a8661f', '#42592a'], 0.8, 3), -0.7, 2.6, 0, 0.7).drop(thing.spanner(0.8), 3.9, -2.4, 0, 0.9);
   return b;
 }

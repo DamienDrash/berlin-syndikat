@@ -2,11 +2,12 @@ import { makeVehicleGroup } from '../../models.js';
 import { Kit, PARTS } from '../propKit.js';
 import { S } from '../surfaceCodes.js';
 import { HEAD, WEAR, CARRY } from '../figureStyle.js';
+import { wall, floor, thing } from './details.js';
 import { RoomBuild, W, DOOR_Z } from './shell.js';
 
 // Hinterhofwerkstatt: Wagen auf der Hebebühne, Rolltor, Reifenregal, Motorkran
 export function werkstatt() {
-  const b = new RoomBuild({ wall: '#8d8a6a', wainscot: '#6c3a2c', floor: '#7d7468', floorCode: S.COBBLE, door: '#3f4a35' });
+  const b = new RoomBuild({ wall: '#8d8a6a', wainscot: '#6c3a2c', floor: '#887b6d', floorCode: S.BETON, door: '#3f4a35', seed: 12, stain: '#6a603c' });
   const { k, x0, z0 } = b;
   b.tube(-4.6, z0 + 0.28).tube(4.8, z0 + 0.28).tube(x0 + 0.28, -2.4, Math.PI / 2);
 
@@ -96,5 +97,29 @@ export function werkstatt() {
   );
   b.person(2.4, 2.9, 3.0, { skin: '#d79a6c', hair: '#44291b', top: '#3b5a6a', pants: '#2c4650', shoes: '#1f1410', accent: '#bd2f26', style: [HEAD.KAPPE, WEAR.SHIRT, CARRY.NICHTS] });
   b.person(-5.0, -2.8, 3.1, { skin: '#8a5636', hair: '#1c1410', top: '#c27a34', pants: '#393637', shoes: '#6b4128', accent: '#e6d6b2', style: [HEAD.GLATZE, WEAR.STREIFEN, CARRY.NICHTS] });
+
+  // Wände: Brett mit Dosen, Sicherungskasten, Uhr, Pläne, Rohr mit Rad, Keilriemen
+  b.onWall('left', 0.35, 2.35, wall.board(2.0, 9)).onWall('left', 0.4, 3.35, wall.clock()).onWall('left', 1.85, 1.75, wall.extinguisher()).onWall('left', -4.8, 1.8, wall.fuse()).onWall('left', -0.95, 0, wall.valve());
+  b.onWall('back', -6.5, 2.1, wall.notes(8, 6)).onWall('back', -2.55, 2.1, wall.poster(9, 0.7, 1.3)).onWall('back', 3.7, 2.2, wall.poster(14, 0.85, 1.2)).onWall('back', -4.4, 3.7, wall.conduit(3.4, 0.4, 7)).onWall('back', 5.3, 3.45, wall.vent(1.3, 0.5));
+  [3.45, 3.85].forEach((x, i) => k.cyl(0.26, 0.26, 0.09, x, 1.55, z0 + 0.16, '#1f1410', S.PLAIN, 10, 'z').cyl(0.17, 0.17, 0.11, x, 1.64, z0 + 0.16, i ? '#8d8a6a' : '#6c3a2c', S.PLAIN, 9, 'z'));
+  // Rost und Beulen am Rolltor
+  for (let i = 0; i < 9; i++) k.box(0.2 + (i % 3) * 0.16, 0.12, 0.04, -1.6 + ((i * 37) % 44) / 10, 0.4 + ((i * 29) % 30) / 10, z0 + 0.29, i % 2 ? '#984231' : '#7a4b2a');
+  // Werkbank und Wagen: Schlüssel, Lappen, Schrauben, Becher
+  b.drop(thing.spanner(0.6), -5.6, z0 + 1.2, 1.46, 0.5).drop(thing.spanner(0.5, '#c2352a'), -4.3, z0 + 1.3, 1.46, -0.3).drop(floor.litter(16, 1.1, 3), -5.0, z0 + 0.95, 1.46).drop(thing.mug('#f2bd48'), -3.7, z0 + 1.2, 1.46).drop(thing.can('#567033'), -6.1, z0 + 0.7, 1.46);
+  b.drop(thing.spanner(0.5, '#c0b29d'), -0.6, 3.3, 1.53, 1).drop(floor.litter(8, 0.7, 6), -0.4, 3.5, 1.53);
+  // Boden: Reifenspuren, Öl, Lappen, Kabel, Werkzeug, Teile
+  [0.95, 3.4].forEach((x) => { for (let i = 0; i < 14; i++) if (i % 5 !== 3) k.box(0.34, 0.012, 0.3, x + (i % 2) * 0.05, 0, -3.6 + i * 0.6, i % 3 ? '#6c6157' : '#524942'); });
+  b.drop(floor.puddle(1.0, 5, '#3a332f', '#1f1410'), 4.6, 2.4).drop(floor.puddle(0.7, 8, '#524942', '#3a332f'), -1.8, -2.4).drop(floor.puddle(0.55, 11, '#3a332f'), -5.2, 2.2).drop(floor.drain(), 2.2, 3.6);
+  b.drop(floor.litter(22, 3.4, 7), 1.2, 2.6).drop(floor.litter(18, 3, 15), -4.6, -1.6).drop(floor.papers(3, 1.6, 8), -2.2, 2.4).drop(thing.spanner(1.0), 0.7, 1.7, 0, 0.5).drop(thing.spanner(0.8, '#887b6d'), 4.8, 3.2, 0, -0.7).drop(thing.spanner(0.7, '#c2352a'), -1.7, 1.6, 0, 1.2);
+  k.put(floor.cable([[x0 + 0.5, -4.6], [-5.6, -2.4], [-4.2, -1.9], [-1.4, -3.2], [0.2, -2.4], [0.5, -0.9]], '#d9922c'), 0, 0, 0).box(0.5, 0.05, 0.4, 1.5, 0, 3.0, '#bd2f26', S.PLAIN, 0.4).box(0.36, 0.1, 0.24, 1.6, 0, 3.05, '#8c1f1d', S.PLAIN, 0.9);
+  b.drop(thing.can('#c2352a'), -2.5, 4.4).drop(thing.can('#d9922c'), -2.0, 4.75, 0, 1).drop(thing.can('#3a659a'), 4.9, -1.4);
+  b.place(thing.bucket(), -5.2, 1.75 - 0.2, 0.7, 0.7).place(thing.carton(6), 3.6, 5.0, 1.0, 0.8, 0.1).place(thing.sack('#48412b'), 6.4, 0.9, 0.8, 0.8).drop(thing.broom(), -6.6, -1.5, 0, 1.4);
+  // Motorhaube lehnt an der Wand, Auspuff, Batterien
+  k.box(1.7, 1.5, 0.1, -1.95, 0, z0 + 0.75, '#c2352a', S.METAL, 0, -0.25).box(1.1, 0.8, 0.06, -1.95, 0.35, z0 + 0.86, '#8c1f1d', S.METAL, 0, -0.25);
+  b.solid(-1.95, z0 + 0.6, 1.8, 0.9);
+  [[5.6, 2.9], [6.3, 2.95]].forEach(([x, z]) => { k.box(0.55, 0.42, 0.4, x, 0, z, '#393637').box(0.56, 0.1, 0.41, x, 0.24, z, '#f2bd48').box(0.1, 0.1, 0.1, x - 0.15, 0.42, z, '#c2352a').box(0.1, 0.1, 0.1, x + 0.15, 0.42, z, '#c0b29d'); });
+  b.solid(5.95, 2.9, 1.3, 0.6);
+  // Handlampe unter dem Wagen
+  k.box(0.14, 0.4, 0.14, 1.5, 0, -0.4, '#d9922c').box(0.2, 0.24, 0.2, 1.5, 0.4, -0.4, '#ffdf7e', S.GLOW);
   return b;
 }

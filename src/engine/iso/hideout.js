@@ -145,8 +145,8 @@ export class Hideout {
     const b = r.plan = r.build();
     scene.background = new THREE.Color('#0b0706');
     const dim = b.night > 0.4 ? 0.85 : 1;
-    scene.add(new THREE.HemisphereLight('#e0cfa0', '#6e5640', 1.2 * dim));
-    const key = new THREE.DirectionalLight('#ffe0b0', 1.05 * dim);
+    scene.add(new THREE.HemisphereLight(b.light.sky, b.light.ground, b.light.hemi * dim));
+    const key = new THREE.DirectionalLight(b.light.sun, b.light.key * dim);
     key.position.set(5, 14, 9);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);

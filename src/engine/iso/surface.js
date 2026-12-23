@@ -139,6 +139,21 @@ const PATTERN = `
       vec3 pane = h21(floor(g)) > 0.82 ? vec3(0.42, 0.10, 0.08) : vec3(0.05, 0.13, 0.42) * (0.7 + 0.8 * h21(floor(g) + 3.0));
       return n.y > 0.6 || f.x < 0.28 || f.y < 0.28 ? col : pane;
     }
+    else if (c == 18) {
+      // Fliesen: dunkle Fugen, Trittspuren, gesprungene Ecken
+      vec2 g = p.xz / 0.92, f = fract(g);
+      float h = h21(floor(g) + 3.0);
+      m = tone(h, 4.0, 0.1) * tone(h21(p.xz * 0.6), 3.0, 0.09) * (mod(floor(g.x) + floor(g.y), 2.0) > 0.5 ? 0.86 : 1.0);
+      if (f.x < 0.1 || f.y < 0.1) m *= 0.62;
+      else if (h > 0.86 && f.x + f.y < 0.62) m *= 0.74;
+      if (h21(p.xz * 6.0) > 0.96) m *= 0.8;
+    } else if (c == 19) {
+      // Betonplatten: weite Fugen, Flecken, Abrieb, Risse
+      vec2 g = p.xz / vec2(2.7, 2.3), f = fract(g);
+      m = tone(h21(floor(g)), 3.0, 0.06) * tone(h21(p.xz * 0.9), 4.0, 0.1) * tone(h21(p.xz * 5.0), 3.0, 0.07);
+      if (f.x < 0.035 || f.y < 0.04) m *= 0.6;
+      if (abs(f.x - 0.5 - 0.14 * sin(floor(p.z * 5.0) * 1.3)) < 0.014 && h21(floor(g) + 9.0) > 0.4) m *= 0.62;
+    }
     return mix(col, col * m + add, k);
   }
 `;
@@ -207,7 +222,7 @@ function surfaceShader(shader) {
       diffuseColor.rgb = surfPattern(diffuseColor.rgb, vSurf, vSurfP, vSurfN, vSurfUv);`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (vSurf > 13.5 && vSurf < 14.5) totalEmissiveRadiance += diffuseColor.rgb * (0.15 + 1.9 * uNight);
-      if (vSurf > 16.5 && diffuseColor.b > diffuseColor.r * 1.6) totalEmissiveRadiance += diffuseColor.rgb * 1.6 * uNight;`);
+      if (vSurf > 16.5 && vSurf < 17.5 && diffuseColor.b > diffuseColor.r * 1.6) totalEmissiveRadiance += diffuseColor.rgb * 1.6 * uNight;`);
 }
 
 // cut: Uniforms des Durchblicks oder null (Boden, Innenraum)
