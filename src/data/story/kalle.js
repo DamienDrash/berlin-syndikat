@@ -36,7 +36,7 @@ export default {
             opt('Rosi, wo ist der Eimer jetzt?', 'Rosi, where\'s the bucket now?', [R('Unter dem Leck. Der hat Karriere gemacht.', 'Under the leak. It\'s moved up in the world.')], { fx: { respect: 3 } })
           )
         ] },
-        { type: 'fight', at: 'boxkeller', duel: 'kalle_sparring', text: ['Sparring mit Deniz', 'Spar with Deniz'], enemies: { count: 0, boss: 'Deniz', bossWho: 'deniz', hp: 130, bossWeapon: 'faust' } },
+        { type: 'fight', at: 'boxkeller', duel: 'kalle_sparring', text: ['Sparring mit Deniz', 'Spar with Deniz'], enemies: { count: 0, boss: 130, bossWho: 'deniz', bossWeapon: 'faust' } },
         { type: 'talk', at: 'boxkeller', who: 'deniz', text: ['Sprich nach dem Sparring mit Deniz', 'Talk to Deniz after sparring'], lines: [
           when(flag('kalle_sparring', 'gewonnen'), [D('Sauber. Noch mal so einer, und ich ruf Olga.', 'Clean. One more like that and I\'m calling Olga.')], [D('Du stehst gut. Du stehst nur zu lange.', 'You stand well. You just stand there too long.')]),
           ICH('Deine Knöchel waren schon offen, bevor wir angefangen haben.', 'Your knuckles were split before we even started.'),
@@ -140,7 +140,7 @@ export default {
             opt('Wir können auch einfach gehen.', 'We could also just walk away.', [D('Dann musst du zuerst gehen. Ich krieg die Füße nicht hoch.', 'Then you\'ll have to go first. I can\'t get my feet to move.')])
           )
         ] },
-        { type: 'fight', at: 'gesundbrunnen', duel: 'kalle_kampf', text: ['Kämpfe gegen Deniz. Weggehen beendet den Kampf', 'Fight Deniz. Walking away ends it'], enemies: { count: 0, boss: 'Deniz', bossWho: 'deniz', hp: 190, bossWeapon: 'faust' } },
+        { type: 'fight', at: 'gesundbrunnen', duel: 'kalle_kampf', text: ['Kämpfe gegen Deniz. Weggehen beendet den Kampf', 'Fight Deniz. Walking away ends it'], enemies: { count: 0, boss: 190, bossWho: 'deniz', bossWeapon: 'faust' } },
         { type: 'talk', at: 'gesundbrunnen', who: 'kalle', text: ['Kalle kommt zum Ring', 'Kalle comes to the ring'], lines: [
           when(flag('kalle_kampf', 'gewonnen'), [K('Fünf Runden. Der Junge hat fünf ehrliche Runden geboxt.', 'Five rounds. The kid boxed five honest rounds.')]),
           when(flag('kalle_kampf', 'verloren'), [K('Er sollte fallen. Und er ist stehen geblieben. Hast du das gesehen?', 'He was meant to fall. And he stayed up. Did you see that?')]),

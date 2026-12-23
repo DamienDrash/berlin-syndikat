@@ -94,7 +94,7 @@ Du beginnst **allein** an einer Straßenecke deiner Wahl. Zwei Ebenen greifen in
 bei Nacht. Häuser, die deine Figur verdecken, klappen auf und zeigen einen Grundriss (erfunden, keine echten Wohnungen).
 Fernsehturm, Brandenburger Tor, Siegessäule, Gedächtniskirche und Oberbaumbrücke haben eigene Modelle. **Vier Innenräume**
 sind begehbar: Hinterzimmer und Späti an der Sonnenallee, Club am Kottbusser Tor, Werkstatt an der Hermannstraße.
-Sie sind Schauplätze ohne eigene Aufträge oder Belohnungen und bleiben zu, solange du gesucht wirst oder ein Auftrag läuft.
+Einige Kapitel spielen dort, im Hinterzimmer kann man Zeit absitzen. Sie bleiben zu, solange du gesucht wirst oder ein Auftrag läuft.
 
 **Aufstieg in fünf Stufen:** Einzelgänger → Clique → Straßenbande → Syndikat → **Großfamilie**.
 Mit jeder Stufe wird auch die Gegenseite härter: vom Polizeiabschnitt bis zu LKA, BKA und Bundesanwaltschaft.
@@ -102,6 +102,11 @@ Mit jeder Stufe wird auch die Gegenseite härter: vom Polizeiabschnitt bis zu LK
 **Deine Figur** stellst du zu Beginn selbst zusammen: Aussehen, sechs Eigenschaften (Nahkampf, Schießen, Fahren,
 Knacken, Charisma, Ausdauer) mit 8 freien Punkten, Startkiez und Vorleben – Taxifahrer, Kleindealer, Schläger,
 Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Die drehbare Vorschau zeigt sie so, wie sie im Spiel aussieht. Eigenschaften wachsen durch Tun und Training-Aufträge.
+
+**Geschichten:** Neun Bekannte – Hassan vom Kiosk, Mehmet mit seinem Taxi, der Schrauber Dragan, Kalle, Lena, Ivo, Dr. Sommerfeld, Aziz und
+Kommissar Overbeck – haben je eine eigene Geschichte in fünf Kapiteln, dazu kommt eine zu jedem Vorleben. Man redet, wartet auf Nacht oder Nebel,
+beschattet, sucht Spuren, begleitet, verteidigt, fährt Rennen und entscheidet. Entscheidungen bleiben: als Einnahme, als Ärger, als Wagen
+in der Garage oder in dem, was die Leute später sagen. Alles steht in der Akte unter „Geschichten“, nichts davon ist Pflicht.
 
 **Zeit:** Ein Spieltag dauert bei 1× rund 20 Minuten, das Licht wandert fließend mit. Abgerechnet wird je **Runde** (48 Spielminuten, rund 40 Sekunden).
 
@@ -155,7 +160,7 @@ Alle Tasten sind unter **Menü → Einstellungen → Steuerung** frei belegbar.
 | `Shift` | sprinten | Boost |
 | Linksklick / `Leertaste` | Angriff auf Mausziel / nächstes Ziel | `Leertaste`: Handbremse (driften) |
 | `F` | Fahrzeug knacken | aussteigen |
-| `E` | ansprechen, beim Hehler verkaufen, Räume betreten und verlassen | |
+| `E` | ansprechen, im Hinterzimmer warten, beim Hehler verkaufen, Räume betreten und verlassen | |
 | `V` | | Ansicht: Verfolger, Cockpit, Draufsicht |
 | `G` | | Radiosender wechseln |
 | `R` · `1`–`9` | nachladen · Waffe wählen | |
@@ -219,6 +224,7 @@ src/game.js             Verdrahtung von Welt, Spiellogik, Oberfläche, Ton und S
 src/config.js           Release-Werte: Version, Impressum, Altersgrenze, Repository für Fehlerberichte
 src/i18n/               Spracherkennung, t(), englische Wörterbücher (Deutsch ist Quellsprache)
 src/data/               Kataloge: Stufen, Kieze, Rivalen, Aufträge, Waffen, Aufgaben, Beamte
+src/data/story/         Geschichten: Figuren, Orte, Gespräche, Vorteile (wird nachgeladen)
 src/engine/
   gameState.js          Spiellogik (Wirtschaft, Crew, Rivalen, Polizei, Justiz, Aufträge) – ohne DOM
   saveStore.js          Speicherplätze, Rückfallkopien, Migration alter Spielstände
@@ -236,6 +242,9 @@ src/engine/
   berlinTraffic.js      Verkehr, Passanten, Bahnen, Polizei
   missions.js           Aufträge auf der Straße, Kampf, Fahrzeugklau, Fahndung
   streetLife.js         Leute mit Aufträgen, Hehler
+  story.js              Geschichten: Freischaltung, Bedingungen, Folgen, Entscheidungen
+  storySteps.js         Schrittarten: Gespräch, Beschatten, Suchen, Begleiten, Verteidigen, Liefern, Rennen
+  talk.js               Ablauf eines Gesprächs
   models.js             prozedurale Fahrzeug- und Figurenmodelle (instanziert)
   sound.js              synthetischer Ton: Effekte, Musik, Stadt, Motor, Sirene
   errorReport.js        lokale Fehlerberichte ohne personenbezogene Daten
@@ -243,6 +252,7 @@ src/engine/
 src/ui/
   uiController.js       Panels, HUD, Minimap, Charakter-Editor
   shell.js              Titel, Altersabfrage, Pause, Spielstände, Einstellungen, Rechtliches, U-Haft
+  storyUi.js            Gespräche, Sprechblasen, Warten, Reiter „Geschichten“
   tutorial.js           Einführung, die sich selbst abhakt
   touchControls.js      Touch-Stick, Knöpfe und Gesten
 public/osm/             Stadtplan-Übersicht und 4.151 Kartenkacheln (ODbL)

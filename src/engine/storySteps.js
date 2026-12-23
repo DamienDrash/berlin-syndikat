@@ -46,16 +46,20 @@ export function besideRoad(world, x, z, w = 6) {
   return best || standNear(world, x, z);
 }
 
-// Punkt in der Nähe, an dem jemand stehen kann
+// Am besten sichtbarer Punkt in der Nähe, an dem jemand stehen kann
 export function standNear(world, x, z, dist = 3.4) {
-  for (let ring = 0; ring < 4; ring++) {
+  const yaw = world.footYawAt(x, z) || 0;
+  let best = null, low = Infinity;
+  for (let ring = 0; ring < 4 && low > 0.6; ring++) {
     for (let i = 0; i < 8; i++) {
       const ang = (i / 8) * Math.PI * 2 + 0.6, d = dist + ring * 1.5;
       const nx = x + Math.sin(ang) * d, nz = z + Math.cos(ang) * d;
-      if ([[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].every(([ox, oz]) => world._canStandAt(nx + ox, nz + oz))) return { x: nx, z: nz };
+      if (![[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].every(([ox, oz]) => world._canStandAt(nx + ox, nz + oz))) continue;
+      const cover = world.tiles.coverAt(nx, nz, yaw);
+      if (cover < low) { low = cover; best = { x: nx, z: nz }; }
     }
   }
-  return { x, z };
+  return best || { x, z };
 }
 
 // Gesprächspartner steht am Ziel, sobald die Umgebung geladen ist

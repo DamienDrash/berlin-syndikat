@@ -265,6 +265,16 @@ describe('Geschichten: Spielstand', () => {
     expect(e.mods().heatDaily).toBeCloseTo(heat + PERKS.hassans_heft.mods.heatDaily);
   });
 
+  it('jeder Gegner hat Lebenspunkte als Zahl', () => {
+    steps.filter(({ s }) => s.enemies).forEach(({ s, where }) => {
+      const e = s.enemies;
+      expect(e.count + (e.boss ? 1 : 0), where).toBeGreaterThan(0);
+      if (e.count) expect(e.hp, where).toBeGreaterThan(0);
+      if (e.boss !== undefined) expect(e.boss, where).toBeGreaterThan(0);
+      if (s.duel) expect(e.boss && e.bossWho, where).toBeTruthy();
+    });
+  });
+
   it('ein Wagen aus einer Geschichte gehört einem genau einmal', () => {
     const e = attach(newGame());
     const cars = [];

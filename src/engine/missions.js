@@ -216,8 +216,9 @@ export class MissionRunner {
       this.marker.visible = true;
     } else if (step.type === 'fight') {
       this.marker.visible = false;
-      this._spawnEnemies(step);
-      this._spawnEscorts();
+      const q = step.at && this.cb.place(step.at), p = this.player.pos;
+      // Nach einem Abbruch geht der Kampf am richtigen Ort weiter, nicht da, wo man gerade steht
+      if (q && Math.hypot(q.x - p.x, q.z - p.z) > 45) { this._setTarget(step.at); a.phase = 'hin'; } else this._startFight(step);
     } else if (step.type === 'evade' || step.type === 'steal') {
       this.marker.visible = false;
       // schon im passenden geklauten Fahrzeug?
@@ -323,6 +324,11 @@ export class MissionRunner {
     pl.stolen = false;
   }
 
+  _waitingRide(step) {
+    const p = this.player;
+    return step.ride && !p.inVehicle && p.parked && p.parked.type === step.ride.type ? p.parked : null;
+  }
+
   // Aktionstaste und Hinweis des laufenden Schritts
   stepHint() {
     const a = this.active, k = a && STEP_KINDS[a.step.type];
@@ -358,6 +364,11 @@ export class MissionRunner {
   // Gegner & Begleiter
   // -------------------------------------------------------------------------
   // opt.keep: vorhandene Gegner bleiben; opt.at, opt.r: rund um diesen Punkt statt um die Figur
+  _startFight(step) {
+    this._spawnEnemies(step);
+    this._spawnEscorts();
+  }
+
   _spawnEnemies(step, opt = {}) {
     if (!opt.keep) this._clearEnemies();
     else this.enemies = this.enemies.filter((e) => e.hp > 0 || (this.enemyCrowd.write(e.i, this._proxy, false), this.enemyRings[e.i].visible = false));
@@ -438,6 +449,8 @@ export class MissionRunner {
   // Waffen des Spielers
   // -------------------------------------------------------------------------
   currentWeapon() {
+    // Im Zweikampf zählen nur Fäuste
+    if (this.active && this.active.step && this.active.step.duel) return { def: W.faust, ammo: 0 };
     if (this.tempWeapon) return { def: W[this.tempWeapon.id], ammo: this.tempWeapon.ammo, temp: true };
     return this.cb.getWeapon ? this.cb.getWeapon() : { def: W.faust, ammo: 0 };
   }
@@ -951,7 +964,7 @@ export class MissionRunner {
     const a = this.active;
     if (!a) { if (street && this.health <= 0) this._knockout(); return; }
     const kind = STEP_KINDS[a.step.type];
-    this.marker.visible = street && Boolean(a.target) && (kind ? !a.walker && !a.spots && a.phase !== 'halten' : ['goto', 'drive', 'hold'].includes(a.step.type));
+    this.marker.visible = street && Boolean(a.target) && (kind ? !a.walker && !a.spots && a.phase !== 'halten' : ['goto', 'drive', 'hold', 'fight'].includes(a.step.type));
     this.ring.scale.setScalar(1 + Math.sin(now * 4) * 0.08);
     this.markerMat.opacity = 0.25 + Math.sin(now * 3) * 0.08;
 
@@ -1005,6 +1018,8 @@ export class MissionRunner {
       } else {
         a.holdT = Math.max(0, a.holdT - dt * 0.5);
       }
+    } else if (st.type === 'fight' && a.phase === 'hin') {
+      if (a.target.snapped && dist < 8 && !this.player.inVehicle) { a.phase = null; a.target = null; this._startFight(st); }
     } else if (st.type === 'fight') {
       this._updateFight(dt);
       if (st.duel && this._duel(a, st)) return;
@@ -1017,6 +1032,12 @@ export class MissionRunner {
     }
 
     if (this.active && this.escorts.length && st.type !== 'fight' && !kind) this._updateEscortsFollow(dt);
+    // Steht der Wagen für diesen Schritt bereit, zeigt der Ring erst auf ihn
+    const cur = this.active;
+    if (cur && cur.step.ride && cur.target && this.marker.visible) {
+      const car = this._waitingRide(cur.step);
+      this.marker.position.set((car || cur.target).x, 0, (car || cur.target).z);
+    }
     this._writeCrowds(now);
     this._writeStage(now);
 
@@ -1297,11 +1318,13 @@ export class MissionRunner {
       };
     }
     if (st.type === 'hold') progress = Math.min(1, a.holdT / st.secs);
-    if (st.type === 'fight') {
+    if (st.type === 'fight' && a.phase !== 'hin') {
       const left = this.enemies.filter((e) => e.hp > 0).length;
-      text = t('{text} – noch {n}', { text: st.text, n: left });
+      if (st.duel) progress = this.enemies.length ? Math.max(0, this.enemies[0].hp / this.enemies[0].maxHp) : null;
+      else text = t('{text} – noch {n}', { text: st.text, n: left });
     }
-    if (st.type === 'drive' && !this.player.inVehicle) text = t('{text} (Fahrzeug knacken: {vehicle})', { text: st.text });
+    if (this._waitingRide(st)) text = t('Steig in den Wagen: {text}', { text: st.text });
+    else if (st.type === 'drive' && !this.player.inVehicle) text = t('{text} (Fahrzeug knacken: {vehicle})', { text: st.text });
     if (st.type === 'hold' && st.inVehicle && !this.player.inVehicle) text = t('{text} (im Fahrzeug)', { text: st.text });
     return {
       title: a.job.name,
@@ -1309,8 +1332,9 @@ export class MissionRunner {
       step: a.stepIdx + 1,
       steps: a.job.steps.length,
       text: withKeys(text),
-      dist: (st.type === 'goto' || st.type === 'drive') ? Math.round(a.dist || 0) : null,
+      dist: (st.type === 'goto' || st.type === 'drive' || a.phase === 'hin') ? Math.round(a.dist || 0) : null,
       progress,
+      label: st.duel && a.phase !== 'hin' && this.cb.castName ? this.cb.castName(st.enemies.bossWho) : null,
       timeLeft: a.job.timeLimit ? Math.max(0, Math.ceil(a.timeLeft)) : null
     };
   }

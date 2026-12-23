@@ -93,8 +93,8 @@ You start **alone** on a street corner of your choice. Two layers interlock:
 **The world** is pixel art throughout, isometric on foot and indoors: a limited palette, hard pixels, warm pools of light at night.
 Buildings that hide your character open up and show a floor plan (invented, not real homes). The TV Tower, Brandenburg Gate,
 Victory Column, Memorial Church and Oberbaum Bridge have their own models. **Four interiors** can be entered: a back room and
-a corner shop on Sonnenallee, a club at Kottbusser Tor and a garage on Hermannstraße. They are scenery without jobs or
-rewards of their own, and stay closed while you are wanted or on a job.
+a corner shop on Sonnenallee, a club at Kottbusser Tor and a garage on Hermannstraße. Some chapters take place there, and you
+can sit out the time in the back room. They stay closed while you are wanted or on a job.
 
 **Rise through five tiers:** Lone wolf → Clique → Street gang → Syndicate → **Crime family**.
 Each tier brings a tougher opponent: from the local precinct up to state and federal investigators and the federal prosecutor.
@@ -102,6 +102,11 @@ Each tier brings a tougher opponent: from the local precinct up to state and fed
 **Your character** is yours to build: looks, six attributes (melee, shooting, driving, lockpicking, charisma,
 stamina) with 8 free points, home turf and background – taxi driver, small-time dealer, thug, car thief,
 ex-soldier, con artist or bouncer. The rotatable preview shows them exactly as they look in the game. Attributes grow by doing and through training jobs.
+
+**Stories:** nine people you know – Hassan from the kiosk, Mehmet with his taxi, Dragan the mechanic, Kalle, Lena, Ivo, Dr. Sommerfeld, Aziz and
+Inspector Overbeck – each have a story of their own in five chapters, plus one for every background. You talk, wait for night or fog,
+tail people, look for clues, escort, defend, race and decide. Decisions stay with you: as income, as trouble, as a car
+in the garage or in what people say later on. Everything is in the case file under “Stories”, and none of it is compulsory.
 
 **Time:** an in-game day takes about 20 minutes at 1×, and the light changes gradually with it. Accounts are settled every **round** (48 in-game minutes, about 40 seconds).
 
@@ -157,7 +162,7 @@ All keys can be rebound under **Menu → Settings → Controls**.
 | `Shift` | sprint | boost |
 | Left click / `Space` | attack the mouse target / nearest target | `Space`: handbrake (drift) |
 | `F` | break into a vehicle | get out |
-| `E` | talk, sell to the fence, enter and leave interiors | |
+| `E` | talk, wait in the back room, sell to the fence, enter and leave interiors | |
 | `V` | | view: chase, cockpit, top-down |
 | `G` | | change radio station |
 | `R` · `1`–`9` | reload · choose weapon | |
@@ -221,6 +226,7 @@ src/game.js             Wires world, game logic, UI, sound and the game loop
 src/config.js           Release values: version, legal notice, age limit, repository for error reports
 src/i18n/               Language detection, t(), English dictionaries (German is the source language)
 src/data/               Catalogues: tiers, turfs, rivals, jobs, weapons, tasks, officials
+src/data/story/         Stories: people, places, dialogue, perks (loaded after start)
 src/engine/
   gameState.js          Game logic (economy, crew, rivals, police, justice, jobs) – no DOM
   saveStore.js          Save slots, fallback copies, migration of old saves
@@ -238,6 +244,9 @@ src/engine/
   berlinTraffic.js      Traffic, pedestrians, trains, police
   missions.js           Street jobs, combat, car theft, wanted level
   streetLife.js         People with jobs, fences
+  story.js              Stories: unlocking, conditions, consequences, decisions
+  storySteps.js         Step types: talk, tail, search, escort, defend, deliver, race
+  talk.js               Runs a conversation
   models.js             Procedural vehicle and character models (instanced)
   sound.js              Synthesised sound: effects, music, radio, city, engine, siren
   errorReport.js        Local error reports without personal data
@@ -245,6 +254,7 @@ src/engine/
 src/ui/
   uiController.js       Panels, HUD, minimap, cockpit, character editor
   shell.js              Title, age gate, pause, saves, settings, legal, custody
+  storyUi.js            Dialogue, speech bubbles, waiting, “Stories” tab
   tutorial.js           Tutorial that ticks itself off
   touchControls.js      Touch stick, buttons and gestures
 public/osm/             City map overview and 4,151 map tiles (ODbL)

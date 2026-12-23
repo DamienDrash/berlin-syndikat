@@ -96,7 +96,7 @@ export default [
           ),
           B('Eine Runde, komm. Ich bin einundsechzig, also streng dich an.', 'One round, come on. I\'m sixty-one, so make an effort.')
         ] },
-        { type: 'fight', at: 'moabit', duel: 'vor_biggi', text: ['Eine Runde mit Biggi', 'One round with Biggi'], enemies: { count: 0, boss: 'Biggi', bossWho: 'trainerin', hp: 90, bossWeapon: 'faust' } }
+        { type: 'fight', at: 'moabit', duel: 'vor_biggi', text: ['Eine Runde mit Biggi', 'One round with Biggi'], enemies: { count: 0, boss: 90, bossWho: 'trainerin', bossWeapon: 'faust' } }
       ],
       reward: { dirty: 100, respect: 5, xp: { kampf: 20 } }
     },
