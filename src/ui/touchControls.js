@@ -1,5 +1,6 @@
 // Touch-Steuerung für Handy und Tablet: virtueller Stick links, Aktionsknöpfe rechts,
 // Wischen dreht die Kamera (Straße) bzw. verschiebt die Karte (Stadt), zwei Finger zoomen.
+import { input } from '../engine/inputGlyphs.js';
 import { t } from '../i18n/index.js';
 
 export function isTouchDevice() {
@@ -12,7 +13,7 @@ const BUTTONS = [
   // id, Beschriftung, Aktion oder gehaltene Funktion, wann sichtbar
   { id: 'fire', label: 'Angriff', hold: 'fire', when: 'foot', big: true },
   { id: 'gas', label: 'Gas', hold: 'gas', when: 'car', big: true },
-  { id: 'interact', label: 'E', act: 'interact', when: 'street' },
+  { id: 'interact', label: 'Aktion', act: 'interact', when: 'street' },
   { id: 'vehicle', label: 'Ein/Aus', act: 'vehicle', when: 'street' },
   { id: 'sprint', label: 'Rennen', labelCar: 'Handbremse', hold: 'sprint', when: 'street' },
   { id: 'brake', label: 'Bremse', hold: 'brake', when: 'car' },
@@ -39,6 +40,8 @@ export class TouchControls {
     hint.innerHTML = `<div class="ph"></div><div>${t('Bitte das Gerät ins Querformat drehen.')}</div>`;
     document.body.appendChild(hint);
     document.body.classList.add('touch');
+    input.use('touch');
+    window.addEventListener('touchstart', () => input.use('touch'), { passive: true, capture: true });
     this._bindStick();
     this._bindButtons();
     this._bindGestures();

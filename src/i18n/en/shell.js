@@ -13,7 +13,7 @@ export default {
 
   // ---------------------------------------------------------------- Spiel (game.js)
   "Speichern fehlgeschlagen": "Save failed",
-  "Wieder draußen – ausgezehrt und unter Beobachtung. Halt dich ein paar Tage zurück.": "Back on the street – worn out and under surveillance. Keep your head down for a few days.",
+  "Wieder draußen – ausgezehrt und unter Beobachtung. Halt dich eine Weile zurück.": "Back on the street – worn out and under surveillance. Keep your head down for a while.",
   "{name}: „Hab grad nichts für dich.“": "{name}: “Got nothing for you right now.”",
   "Fäuste": "Fists",
 
@@ -23,9 +23,9 @@ export default {
   "ZEIT ABSITZEN": "SERVE THE TIME",
   "Nach der U-Haft: Fahndung und Akte steigen schneller.": "Fresh out of custody: wanted level and Heat rise faster.",
   "{boss} sitzt in der U-Haft-Anstalt Alt-Moabit.": "{boss} is sitting in Alt-Moabit remand prison.",
-  "noch {h} h": "{h} h left",
-  "BEOBACHTUNG {h} h": "SURVEILLANCE {h} h",
-  "GESCHWÄCHT {h} h": "WEAKENED {h} h",
+  "noch {span}": "{span} left",
+  "BEOBACHTUNG {span}": "SURVEILLANCE {span}",
+  "GESCHWÄCHT {span}": "WEAKENED {span}",
 
   // ---------------------------------------------------------------- Altersabfrage
   "Nur für Erwachsene.": "Adults only.",
@@ -47,7 +47,7 @@ export default {
   "Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Fiktion, empfohlen ab {age}": "Map data © OpenStreetMap contributors (ODbL) · Fiction, recommended {age}+",
 
   // ---------------------------------------------------------------- Pause
-  "Tag {day}, {time} · Spielzeit {h} h {m} min": "Day {day}, {time} · Played {h} h {m} min",
+  "Tag {day}, {time} Uhr · Gespielt {h} h {m} min": "Day {day}, {time} · Played {h} h {m} min",
   "WEITER": "RESUME",
   "SPEICHERN / LADEN": "SAVE / LOAD",
   "HILFE & STEUERUNG": "HELP & CONTROLS",
@@ -110,7 +110,7 @@ export default {
   "Stadtgeräusche": "City ambience",
   "Stumm, wenn das Fenster im Hintergrund ist": "Mute when the window is in the background",
   "Fahransicht": "Driving view",
-  "Im Fahrzeug jederzeit mit V umschalten. Fahren: W Gas, S Bremse/Rückwärts, A/D lenken, Leertaste Handbremse.": "Switch any time in a vehicle with V. Driving: W accelerate, S brake/reverse, A/D steer, Space handbrake.",
+  "Im Fahrzeug jederzeit mit {view} umschalten. Fahren: {up} Gas, {down} Bremse/Rückwärts, {left}/{right} lenken, {handbrake} Handbremse.": "Switch any time in a vehicle with {view}. Driving: {up} accelerate, {down} brake/reverse, {left}/{right} steer, {handbrake} handbrake.",
   "Verfolger (hinter dem Fahrzeug)": "Chase (behind the vehicle)",
   "Cockpit mit Spiegeln und Navi": "Cockpit with mirrors and satnav",
   "Draufsicht (genordet)": "Top-down (north up)",
@@ -186,9 +186,11 @@ export default {
   "Die aufbereiteten Kartenkacheln dieses Spiels sind eine abgeleitete Datenbank und stehen ebenfalls unter der ODbL; sie liegen im Ordner {osm} der Website, das Erzeugungsskript im Quellcode ({script}).": "This game's processed map tiles are a derived database and are also under the ODbL; they live in the website's {osm} folder, and the script that builds them is in the source code ({script}).",
   "Software": "Software",
   "MIT-Lizenz": "MIT licence",
+  "Schriften": "Fonts",
+  "Beide unter der SIL Open Font License 1.1; die Lizenztexte liegen im Ordner {dir} der Website.": "Both under the SIL Open Font License 1.1; the licence texts are in the {dir} folder of the website.",
   "(Build-Werkzeug)": "(build tool)",
   "Grafik, Ton, Musik": "Graphics, sound, music",
-  "Alle Modelle, Texturen, Klänge und die Musik werden im Programm erzeugt. Es werden keine fremden Grafiken, Aufnahmen, Marken oder Schriften verwendet. Logo und App-Icon wurden KI-gestützt für dieses Projekt erstellt.": "All models, textures, sounds and music are generated in code. No third-party graphics, recordings, trademarks or fonts are used. The logo and app icon were made with AI assistance for this project.",
+  "Alle Modelle, Texturen, Klänge und die Musik werden im Programm erzeugt. Es werden keine fremden Grafiken, Aufnahmen oder Marken verwendet. Logo und App-Icon wurden KI-gestützt für dieses Projekt erstellt.": "All models, textures, sounds and music are generated in code. No third-party graphics, recordings or trademarks are used. The logo and app icon were made with AI assistance for this project.",
   "Dieses Spiel": "This game",
   "Quellcode: {mit}, © 2026 {name}. Ausgenommen sind Name, Logo und Markengrafiken (alle Rechte vorbehalten) sowie die Kartendaten (ODbL). Vollständiger Text: Datei {license} im Quellcode.": "Source code: {mit}, © 2026 {name}. Excluded are the name, logo and brand artwork (all rights reserved) and the map data (ODbL). Full text: the {license} file in the source code.",
   "Altersempfehlung: ab {age}": "Age rating: {age}+",

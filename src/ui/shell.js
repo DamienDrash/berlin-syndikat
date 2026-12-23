@@ -6,6 +6,8 @@ import { sfx } from '../engine/sound.js';
 import { APP_VERSION, BUILD_ID, AGE_MIN, IMPRESSUM, GITHUB_REPO, REPORT_ENDPOINT, COUNTER_ENDPOINT } from '../config.js';
 import { countPlay } from '../engine/playCounter.js';
 import { TIERS } from '../data/gameCatalog.js';
+import { withKeys } from '../engine/inputGlyphs.js';
+import { spanText } from '../engine/gameClock.js';
 import { t, LANG, LOCALE, eur, setLang } from '../i18n/index.js';
 
 const AGE_KEY = 'berlin_syndikat_age_ok';
@@ -202,7 +204,7 @@ export class Shell {
     const mins = Math.round(s.playMinutes || 0);
     return `${this._head('PAUSE', '<span class="badge-gold">ESC</span>')}
       <div class="modal-body shell-body">
-        <div class="pause-info">${esc(s.orgName)} · ${t('Tag {day}, {time} · Spielzeit {h} h {m} min', { day: s.day, time: `${String(s.hour).padStart(2, '0')}:00`, h: Math.floor(mins / 60), m: mins % 60 })}</div>
+        <div class="pause-info">${esc(s.orgName)} · ${t('Tag {day}, {time} Uhr · Gespielt {h} h {m} min', { day: this.engine.clockDay, time: this.engine.clockText(), h: Math.floor(mins / 60), m: mins % 60 })}</div>
         <div class="title-menu">
           <button class="px-btn primary lg" data-shell="resume">${t('WEITER')}</button>
           <button class="px-btn lg" data-shell="slots">${t('SPEICHERN / LADEN')}</button>
@@ -276,7 +278,7 @@ export class Shell {
       body = `${range('volMaster', 'Gesamt')}${range('volSfx', 'Effekte')}${range('volMusic', 'Musik')}${range('volAmbient', 'Stadtgeräusche')}
         ${check('muteInBackground', 'Stumm, wenn das Fenster im Hintergrund ist')}`;
     } else if (tab === 'steuerung') {
-      body = `<label class="set-row"><span>${t('Fahransicht')}<small>${t('Im Fahrzeug jederzeit mit V umschalten. Fahren: W Gas, S Bremse/Rückwärts, A/D lenken, Leertaste Handbremse.')}</small></span>
+      body = `<label class="set-row"><span>${t('Fahransicht')}<small>${withKeys(t('Im Fahrzeug jederzeit mit {view} umschalten. Fahren: {up} Gas, {down} Bremse/Rückwärts, {left}/{right} lenken, {handbrake} Handbremse.'))}</small></span>
         <select data-set="driveView">
           ${[['verfolger', 'Verfolger (hinter dem Fahrzeug)'], ['cockpit', 'Cockpit mit Spiegeln und Navi'], ['oben', 'Draufsicht (genordet)']].map(([id, l]) => `<option value="${id}" ${v.driveView === id ? 'selected' : ''}>${t(l)}</option>`).join('')}
         </select></label>
@@ -349,8 +351,12 @@ export class Shell {
         <h4>${t('Software')}</h4>
         <p><strong>three.js</strong> – ${t('MIT-Lizenz')}, © 2010–2024 three.js authors<br>
         <strong>Vite</strong> ${t('(Build-Werkzeug)')} – ${t('MIT-Lizenz')}, © 2019–present VoidZero Inc. and Vite contributors</p>
+        <h4>${t('Schriften')}</h4>
+        <p><strong>Atkinson Hyperlegible</strong> – © 2020 Braille Institute of America, Inc.<br>
+        <strong>Jersey 10</strong> – © 2023 The Soft Type Project Authors<br>
+        ${t('Beide unter der SIL Open Font License 1.1; die Lizenztexte liegen im Ordner {dir} der Website.', { dir: '<span class="mono">licenses/</span>' })}</p>
         <h4>${t('Grafik, Ton, Musik')}</h4>
-        <p>${t('Alle Modelle, Texturen, Klänge und die Musik werden im Programm erzeugt. Es werden keine fremden Grafiken, Aufnahmen, Marken oder Schriften verwendet. Logo und App-Icon wurden KI-gestützt für dieses Projekt erstellt.')}</p>
+        <p>${t('Alle Modelle, Texturen, Klänge und die Musik werden im Programm erzeugt. Es werden keine fremden Grafiken, Aufnahmen oder Marken verwendet. Logo und App-Icon wurden KI-gestützt für dieses Projekt erstellt.')}</p>
         <h4>${t('Dieses Spiel')}</h4>
         <p>${t('Quellcode: {mit}, © 2026 {name}. Ausgenommen sind Name, Logo und Markengrafiken (alle Rechte vorbehalten) sowie die Kartendaten (ODbL). Vollständiger Text: Datei {license} im Quellcode.', { mit: `<strong>${t('MIT-Lizenz')}</strong>`, name: esc(I.name), license: '<span class="mono">LICENSE</span>' })}</p>`,
       hinweise: `<h4>${t('Altersempfehlung: ab {age}', { age: AGE_MIN })}</h4>
@@ -568,14 +574,14 @@ export class Shell {
       const h = e.jailHoursLeft();
       const txt = t('{boss} sitzt in der U-Haft-Anstalt Alt-Moabit.', { boss: e.state.bossName });
       if (this._jailTxt !== txt) { this._jailTxt = txt; document.getElementById('jail-text').textContent = txt; }
-      document.getElementById('jail-clock').textContent = t('noch {h} h', { h });
+      document.getElementById('jail-clock').textContent = t('noch {span}', { span: spanText(h) });
     }
     const watched = this.inGame && !jailed && (e.isWatched() || e.isWeak());
     this.elWatch.classList.toggle('hidden', !watched);
     if (watched) {
       const parts = [];
-      if (e.isWatched()) parts.push(t('BEOBACHTUNG {h} h', { h: e.state.watchUntil - e.now }));
-      if (e.isWeak()) parts.push(t('GESCHWÄCHT {h} h', { h: e.state.weakUntil - e.now }));
+      if (e.isWatched()) parts.push(t('BEOBACHTUNG {span}', { span: spanText(e.state.watchUntil - e.now) }));
+      if (e.isWeak()) parts.push(t('GESCHWÄCHT {span}', { span: spanText(e.state.weakUntil - e.now) }));
       this.elWatch.textContent = parts.join(' · ');
     }
   }

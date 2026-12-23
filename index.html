@@ -83,12 +83,12 @@
 
     <!-- KNÖPFE UNTER DER UHR -->
     <nav id="hud-buttons" aria-label="Spielmenü">
-      <button id="btn-journal" class="icon-btn" title="Akte öffnen (J)"><i data-icon="book" data-size="30"></i><span>Akte</span><kbd>J</kbd></button>
-      <button id="btn-mode-city" class="icon-btn" title="Stadtplan (Tab)"><i data-icon="map" data-size="30"></i><span>Stadt</span><kbd>Tab</kbd></button>
-      <button id="btn-mode-street" class="icon-btn hidden" title="Zurück auf die Straße (Tab)"><i data-icon="street" data-size="30"></i><span>Straße</span><kbd>Tab</kbd></button>
+      <button id="btn-journal" class="icon-btn" title="Akte öffnen"><i data-icon="book" data-size="30"></i><span>Akte</span><kbd data-key="journal">J</kbd></button>
+      <button id="btn-mode-city" class="icon-btn" title="Stadtplan"><i data-icon="map" data-size="30"></i><span>Stadt</span><kbd data-key="mode">Tab</kbd></button>
+      <button id="btn-mode-street" class="icon-btn hidden" title="Zurück auf die Straße"><i data-icon="street" data-size="30"></i><span>Straße</span><kbd data-key="mode">Tab</kbd></button>
       <button id="btn-save" class="icon-btn" title="Schnell speichern"><i data-icon="save" data-size="30"></i><span>Sichern</span></button>
       <button id="btn-sound" class="icon-btn" title="Ton an/aus"><i data-icon="sound" data-size="30"></i><span>Ton</span></button>
-      <button id="btn-menu" class="icon-btn" title="Menü (Esc)"><i data-icon="menu" data-size="30"></i><span>Menü</span><kbd>Esc</kbd></button>
+      <button id="btn-menu" class="icon-btn" title="Menü öffnen"><i data-icon="menu" data-size="30"></i><span>Menü</span><kbd data-key="pause">Esc</kbd></button>
     </nav>
 
     <!-- AUFTRAGSZETTEL RECHTS: was gerade ansteht -->
@@ -99,7 +99,7 @@
         <div id="mh-text" class="mh-text"></div>
         <div class="mh-bottom"><span id="mh-dist"></span><span id="mh-time"></span></div>
         <div class="mh-prog-wrap"><div id="mh-prog" class="mh-prog"></div></div>
-        <div class="mh-keys">X abbrechen</div>
+        <div class="mh-keys"><kbd data-key="cancel">X</kbd> <span>abbrechen</span></div>
       </div>
       <div id="quest-offers"></div>
     </aside>
@@ -124,7 +124,7 @@
         <div class="dh-speed"><b id="drive-kmh">0</b><span>km/h</span></div>
         <div class="dh-gear" id="drive-gear">N</div>
         <div class="dh-radio"><i data-icon="sound" data-size="16"></i><span id="drive-radio">Radio</span></div>
-        <div class="dh-keys"><kbd>V</kbd> Ansicht <kbd>G</kbd> Radio <kbd>␣</kbd> Handbremse</div>
+        <div class="dh-keys"><span><kbd data-key="view">V</kbd> Ansicht</span> <span><kbd data-key="radio">G</kbd> Radio</span> <span><kbd data-key="handbrake">␣</kbd> Handbremse</span></div>
       </div>
     </div>
 
@@ -141,7 +141,7 @@
         </div>
         <div class="dash-mid">
           <div class="dash-wheel" id="dash-wheel"><span></span></div>
-          <div class="dash-screen dash-radio"><small>RADIO</small><b id="dash-radio">–</b><span><kbd>G</kbd> Sender</span></div>
+          <div class="dash-screen dash-radio"><small>RADIO</small><b id="dash-radio">–</b><span><kbd data-key="radio">G</kbd> Sender</span></div>
           <div class="dash-screen dash-extra" id="dash-extra"></div>
           <div class="dash-bars">
             <div><i data-icon="heart" data-size="14"></i><div class="vbar"><div id="dash-hp"></div></div></div>
@@ -156,10 +156,10 @@
     </div>
 
     <!-- Aktionshinweis (Knacken, Ansprechen, Hehler) -->
-    <div id="action-hud" class="paper-note hidden">
-      <div id="ah-text"></div>
+    <div id="action-hud" class="hidden"><div class="ah-box paper-note">
+      <div class="ah-row"><kbd id="ah-key" class="keycap"></kbd><span id="ah-text"></span></div>
       <div class="mh-prog-wrap"><div id="ah-prog" class="mh-prog"></div></div>
-    </div>
+    </div></div>
 
     <!-- Zuletzt Gemeldetes (früher Laufschrift) – nur für Bildschirmleser -->
     <div id="ticker-text" class="sr-only" aria-live="polite"></div>
@@ -178,7 +178,7 @@
           <button class="tab-btn" data-tab="log"><i data-icon="clock" data-size="20"></i>Chronik</button>
           <button class="tab-btn" data-tab="help"><i data-icon="book" data-size="20"></i>Hilfe</button>
         </nav>
-        <button id="journal-close" class="journal-close" title="Schließen (J / Esc)">✕</button>
+        <button id="journal-close" class="journal-close" title="Schließen">✕</button>
         <div class="journal-pages">
           <aside id="district-sidebar" class="journal-left">
             <div class="page-title">Berliner Bezirke</div>
@@ -196,37 +196,47 @@
     <div id="start-modal" class="modal-backdrop hidden">
       <div class="modal-box paper-box creator-box">
         <div class="modal-title-bar">
-          <span>BERLIN SYNDIKAT · WER BIST DU?</span>
+          <span>WER BIST DU?</span>
           <span class="badge-gold">FIGUR ERSTELLEN</span>
         </div>
-        <div class="modal-body">
-          <p class="intro-lead">
-            Du fängst <strong>allein</strong> an. Aufträge bekommst du von Kontakten und von Leuten auf der Straße.
-            Mit Respekt und Geld holst du dir Leute, wirst zur <strong>Straßenbande</strong>, sicherst Kiez um Kiez
-            und baust ein <strong>Syndikat</strong> auf – bis deine <strong>Großfamilie</strong> die Unterwelt regiert.
-          </p>
-          <div class="creator-grid">
-            <div class="creator-col">
-              <div class="section-title">AUSSEHEN</div>
-              <canvas id="creator-preview" width="120" height="180"></canvas>
-              <div id="creator-look"></div>
+        <div class="creator-main">
+          <div class="creator-stage">
+            <canvas id="creator-preview" tabindex="0" role="img" aria-label="Vorschau deiner Figur, mit den Pfeiltasten drehbar"></canvas>
+            <div class="stage-btns">
+              <button id="creator-left" class="px-btn" type="button" aria-label="Nach links drehen">◀</button>
+              <button id="creator-random" class="px-btn" type="button">ZUFALL</button>
+              <button id="creator-right" class="px-btn" type="button" aria-label="Nach rechts drehen">▶</button>
             </div>
-            <div class="creator-col">
-              <div class="setup-grid">
-                <label class="setup-field"><span>DEIN STRASSENNAME</span><input id="input-boss-name" type="text" maxlength="20" value="Tarek" /></label>
-                <label class="setup-field"><span>NAME DEINER ORGANISATION</span><input id="input-org-name" type="text" maxlength="24" value="Kiez-Kommando" /></label>
-                <label class="setup-field"><span>STARTPUNKT (KIEZ)</span><select id="input-start-district"></select></label>
+          </div>
+          <div class="creator-side">
+            <div class="creator-tabs" role="tablist">
+              <button type="button" class="ctab" role="tab" id="ct-look" data-ctab="look" aria-controls="cp-look">Aussehen</button>
+              <button type="button" class="ctab" role="tab" id="ct-name" data-ctab="name" aria-controls="cp-name">Name &amp; Kiez</button>
+              <button type="button" class="ctab" role="tab" id="ct-bg" data-ctab="bg" aria-controls="cp-bg">Vorleben</button>
+              <button type="button" class="ctab" role="tab" id="ct-attrs" data-ctab="attrs" aria-controls="cp-attrs">Eigenschaften <b id="creator-points"></b></button>
+            </div>
+            <div class="creator-panels">
+              <div id="cp-look" class="creator-panel" role="tabpanel" aria-labelledby="ct-look"><div id="creator-look"></div></div>
+              <div id="cp-name" class="creator-panel" role="tabpanel" aria-labelledby="ct-name">
+                <div class="setup-grid">
+                  <label class="setup-field"><span>Dein Straßenname</span><input id="input-boss-name" type="text" maxlength="20" value="Tarek" /></label>
+                  <label class="setup-field"><span>Name deiner Organisation</span><input id="input-org-name" type="text" maxlength="24" value="Kiez-Kommando" /></label>
+                  <label class="setup-field"><span>Startkiez</span><select id="input-start-district"></select></label>
+                </div>
+                <p class="intro-lead">
+                  Du fängst <strong>allein</strong> an. Aufträge bekommst du von Kontakten und von Leuten auf der Straße.
+                  Mit Respekt und Geld holst du dir Leute, wirst zur <strong>Straßenbande</strong>, sicherst Kiez um Kiez
+                  und baust ein <strong>Syndikat</strong> auf – bis deine <strong>Großfamilie</strong> die Unterwelt regiert.
+                </p>
               </div>
-              <div class="section-title">VORLEBEN / JOB</div>
-              <div id="creator-bg" class="creator-bg"></div>
-              <div class="section-title">EIGENSCHAFTEN <span id="creator-points" class="badge-gold">8 PUNKTE</span></div>
-              <div id="creator-attrs"></div>
+              <div id="cp-bg" class="creator-panel" role="tabpanel" aria-labelledby="ct-bg"><div id="creator-bg" class="creator-bg" role="radiogroup" aria-labelledby="ct-bg"></div></div>
+              <div id="cp-attrs" class="creator-panel" role="tabpanel" aria-labelledby="ct-attrs"><div id="creator-attrs"></div></div>
             </div>
           </div>
-          <div class="start-actions">
-            <button id="btn-creator-back" class="px-btn lg">ZURÜCK</button>
-            <button id="btn-start-new" class="px-btn primary lg">AUF DIE STRASSE</button>
-          </div>
+        </div>
+        <div class="start-actions">
+          <button id="btn-creator-back" class="px-btn lg" type="button">ZURÜCK</button>
+          <button id="btn-start-new" class="px-btn primary lg" type="button">SPIEL STARTEN</button>
         </div>
       </div>
     </div>
