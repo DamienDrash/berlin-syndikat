@@ -60,6 +60,7 @@ export const CAST = {
   // „Doppelte Buchführung“
   kaffeefrau: fig('Frau mit dem Kaffeerad', 'Woman with the coffee bike', '#eab98b', '#9b3b23', '#d79a2c', '#3f3f46', [K.DUTT, O.MANTEL, G.TASCHE], { hairStyle: 'lang', female: true, bg: '#d7e7b5' }),
   bote: fig('Der Bote', 'The courier', '#b77a4c', '#141210', '#16a34a', '#26292e', [K.KAPPE, O.KAPUZE, G.RUCKSACK], { hairStyle: 'kappe' }),
+  quast: f('Quast', '#e0b08a', '#4a2f1c', '#3b3f2c', '#26292e', [K.KURZ, O.MANTEL, G.NICHTS], { hairStyle: 'kurz', scar: true }),
   sanitaeterin: f('Maren', '#f1d1b5', '#6b4f2a', '#ef4444', '#1f2937', [K.DUTT, O.STREIFEN, G.TASCHE], { hairStyle: 'lang', female: true, accent: '#f3f4f6' }),
 
   // „Zählappell“

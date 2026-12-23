@@ -97,7 +97,7 @@ const talk = {
     }
     openTalk(r, a, st, st.type === 'choice' ? r.cb.choiceLines(st) : st.lines);
   },
-  hud: (r, a, st) => ({ text: a.blocked ? t('Erst die Verfolger abhängen') : st.text, dist: st.at ? a.dist : null })
+  hud: (r, a, st) => ({ text: a.blocked ? t('Erst die Verfolger abhängen') : a.target?.snapped && a.dist < 12 && r.player.inVehicle ? t('Steig aus und geh zu Fuß hin') : st.text, dist: st.at ? a.dist : null })
 };
 
 // Beschatten (tail) und Verfolgen (chase), zu Fuß oder im Wagen
@@ -113,7 +113,7 @@ const tail = {
     if (a.phase === 'hin') {
       if (!a.target.snapped || a.dist > (car ? 40 : 26) || !netOf(r, car).lines.length) return;
       const to = r.cb.place(st.to);
-      a.walker = new Walker({ x: a.target.x, z: a.target.z, to, speed: st.speed || (st.type === 'chase' ? (car ? 15 : 5.5) : (car ? 9 : 2.5)), foot: !car });
+      a.walker = new Walker({ x: a.target.x, z: a.target.z, to, speed: st.speed || (st.type === 'chase' ? (car ? 15 : 5.5) : (car ? 9 : 3.4)), foot: !car });
       a.actor = r.addActor(st.who, a.target.x, a.target.z, car ? st.car : null);
       a.phase = 'folgt';
       a.target = null;
@@ -127,7 +127,7 @@ const tail = {
     // Beim Beschatten bleibt die Person ab und zu stehen und sieht sich um
     if (!chase && !car) {
       a.lookIn -= dt;
-      if (a.lookIn <= 0 && a.look <= 0) { a.look = 2.6; a.lookIn = 9 + Math.random() * 6; r.say(a.actor, '?'); }
+      if (a.lookIn <= 0 && a.look <= 0) { a.look = 2.6; a.lookIn = 12 + Math.random() * 7; r.say(a.actor, '?'); }
     }
     if (a.look > 0) {
       a.look -= dt;

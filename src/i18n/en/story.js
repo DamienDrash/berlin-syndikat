@@ -3,6 +3,7 @@ export default {
   "Geschichten": "Stories",
   "GESCHICHTE": "STORY",
   "GESCHICHTEN": "STORIES",
+  "Steig aus und geh zu Fuß hin": "Get out and walk over",
   "Erst die Verfolger abhängen": "Shake off your pursuers first",
   "Aus den Augen verloren": "You lost them",
   "Du bist aufgefallen": "You were noticed",

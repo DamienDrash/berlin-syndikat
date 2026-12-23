@@ -205,6 +205,7 @@ export class GameEngine {
     const seed = this.state.weatherSeed || 1;
     if (!this._weather) this._weather = new Weather(seed);
     else if (this._weather.seed !== seed) this._weather.reset(seed);
+    this._weather.plan = this.state.story?.weather || null;
     return this._weather.update(this.clock);
   }
   clockText() { return timeText(this.clock); }
@@ -2032,6 +2033,7 @@ export class GameEngine {
   }
 
   _newDay(daily) {
+    this.story.arrangeWeather();
     const s = this.state;
     s.yesterday = { tasks: Math.round(s.today.tasks || 0) };
     s.today = { tasks: 0 };

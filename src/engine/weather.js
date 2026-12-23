@@ -37,17 +37,19 @@ function rnd(seed, i, salt) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+// plan: { Tag: Tagesart }, von einer Geschichte bestelltes Wetter (story.arrangeWeather)
 // Der erste Tag ist wechselhaft: Man startet bei klarem Himmel und erlebt bald den ersten Regen
-export function dayPlan(day, seed) {
+export function dayPlan(day, seed, plan) {
+  if (plan && plan[day]) return plan[day];
   if (day <= 1) return 'wechselhaft';
   let x = rnd(seed, day, 1);
   for (const [id, p] of ODDS) { if (x < p) return id; x -= p; }
   return 'heiter';
 }
 
-const slotKind = (i, seed) => {
+const slotKind = (i, seed, plan) => {
   const j = Math.max(0, i);
-  return DAYS[dayPlan(Math.floor(j / SLOTS) + 1, seed)][j % SLOTS];
+  return DAYS[dayPlan(Math.floor(j / SLOTS) + 1, seed, plan)][j % SLOTS];
 };
 // Beginn eines Abschnitts, um bis zu 35 Minuten verschoben
 const slotStart = (i, seed) => i * SLOT_MIN + (rnd(seed, i, 2) - 0.5) * 70;
@@ -55,11 +57,11 @@ const slotStart = (i, seed) => i * SLOT_MIN + (rnd(seed, i, 2) - 0.5) * 70;
 const smooth = (x) => { const v = Math.max(0, Math.min(1, x)); return v * v * (3 - 2 * v); };
 
 // Wetter ohne Vorgeschichte: Art und Stärken zu einer Uhrzeit
-export function weatherAt(min, seed, out = {}) {
+export function weatherAt(min, seed, out = {}, plan = null) {
   let i = Math.floor(min / SLOT_MIN);
   if (min < slotStart(i, seed)) i -= 1;
   else if (min >= slotStart(i + 1, seed)) i += 1;
-  const from = slotKind(i - 1, seed), to = slotKind(i, seed);
+  const from = slotKind(i - 1, seed, plan), to = slotKind(i, seed, plan);
   const x = (min - slotStart(i, seed)) / BLEND_MIN;
   const a = WEATHER[from], z = WEATHER[to];
   FIELDS.forEach((f) => {
@@ -84,6 +86,7 @@ export class Weather {
     this.seed = seed >>> 0;
     this.min = null;
     this.forced = null;
+    this.plan = null;
     this.wet = 0;          // Nässe am Boden 0–1
     this.cover = 0;        // Schneedecke 0–1
     weatherAt(0, this.seed, this);
@@ -99,9 +102,9 @@ export class Weather {
     }
     while (this.min < goal) {
       this.min += 1;
-      this._ground(weatherAt(this.min, this.seed, this));
+      this._ground(weatherAt(this.min, this.seed, this, this.plan));
     }
-    return weatherAt(min, this.seed, this);
+    return weatherAt(min, this.seed, this, this.plan);
   }
 
   _ground(w) {

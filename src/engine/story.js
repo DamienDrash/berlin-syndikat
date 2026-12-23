@@ -158,10 +158,28 @@ export class StoryBook {
       const m = now + d;
       if (need.hours && !inHours(need.hours, minuteOfDay(m) / 60)) continue;
       // auch in einer Viertelstunde soll es noch passen
-      if (need.weather && ![0, 15].every((x) => need.weather.includes(weatherAt(m + x, seed, w).kind))) continue;
+      if (need.weather && ![0, 15].every((x) => need.weather.includes(weatherAt(m + x, seed, w, this.s.weather).kind))) continue;
       return d;
     }
     return null;
+  }
+
+  // Wartezeit bis zum nächsten Kapitel; sorgt dafür, dass das passende Wetter bald kommt
+  waitFor(arc) { this.arrangeWeather(); return this.minutesUntil(this.currentNeed(arc)); }
+
+  // Braucht das nächste Kapitel ein Wetter, das so bald nicht kommt, zieht es morgen von selbst auf
+  arrangeWeather() {
+    const e = this.engine, plan = this.s.weather || (this.s.weather = {}), today = e.clockDay;
+    Object.keys(plan).forEach((d) => { if (Number(d) < today - 1) delete plan[d]; });
+    this.open().forEach((arc) => {
+      const need = this.currentNeed(arc);
+      if (!need.weather || this.needMet(need)) return;
+      const wait = this.minutesUntil(need);
+      if (wait !== null && wait < 2 * 1440) return;
+      let day = today + (e.clockHour >= 22 ? 2 : 1);
+      while (plan[day]) day += 1;
+      plan[day] = `${need.weather[0]}tag`;
+    });
   }
 
   // --- Ablauf -----------------------------------------------------------------
@@ -213,6 +231,7 @@ export class StoryBook {
     p.step = 0;
     p.jobs = this.engine.state.stats.missions;
     if (p.ch >= arc.chapters.length) p.done = true;
+    this.arrangeWeather();
     return { arc, chapter, last: p.done };
   }
 

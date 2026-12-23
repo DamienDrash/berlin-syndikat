@@ -194,7 +194,7 @@ export class MissionRunner {
     this._clearStage();
     a.step = step;
     a.holdT = 0;
-    a.actor = a.walker = a.spots = null;
+    a.actor = a.walker = a.spots = a.phase = null;
     a.talking = a.blocked = false;
     if (step.wantedOnStart && this.cb.addWanted) this.cb.addWanted(step.wantedOnStart);
     if (step.giveWeapon && !(this.cb.hasWeapon && this.cb.hasWeapon(step.giveWeapon))) {

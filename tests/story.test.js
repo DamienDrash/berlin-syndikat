@@ -170,7 +170,7 @@ function playArc(engine, arc, pick) {
     ready(engine, arc);
     if (book.status(arc) === 'zu') throw new Error(`${arc.id} Kapitel ${book.progress(arc.id).ch + 1} öffnet sich nie`);
     if (book.status(arc) === 'wartet') {
-      const min = book.minutesUntil(book.currentNeed(arc));
+      const min = book.waitFor(arc);
       if (min === null) throw new Error(`${arc.id}: passende Zeit kommt nie`);
       engine.skipMinutes(min + 1);
       if (book.status(arc) !== 'offen') throw new Error(`${arc.id}: Warten hilft nicht`);
@@ -228,6 +228,22 @@ describe('Geschichten: Durchlauf', () => {
       }
       expect([...want].filter((x) => !got.has(x))).toEqual([]);
     });
+  });
+
+  it('auf passendes Wetter wartet niemand länger als drei Tage', () => {
+    ARCS.forEach((arc) => arc.chapters.forEach((c, ch) => {
+      if (!c.need?.weather) return;
+      for (let seed = 1; seed <= 60; seed++) {
+        const e = attach(newGame());
+        e.state.weatherSeed = seed * 7919;
+        e.state.tier = 5; e.state.stats.missions = 99;
+        e.state.story.arcs[arc.id] = { ch, step: 0, done: false, jobs: 0 };
+        e.story.arrangeWeather();
+        const wait = e.story.minutesUntil(e.story.currentNeed(arc));
+        expect(wait, `${arc.id} ${ch + 1}, Startwert ${seed}`).not.toBeNull();
+        expect(wait).toBeLessThan(3 * 1440);
+      }
+    }));
   });
 
   it('eine unterbrochene Geschichte geht beim letzten Abschnitt weiter', () => {

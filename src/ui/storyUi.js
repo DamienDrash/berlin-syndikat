@@ -160,7 +160,7 @@ export class StoryUi {
   waitMenu() {
     const e = this.engine, { book } = this;
     const waits = book.open().filter((a) => book.status(a) === 'wartet').map((a) => {
-      const need = book.currentNeed(a), min = book.minutesUntil(need);
+      const need = book.currentNeed(a), min = book.waitFor(a);
       return min === null ? null : { min, de: tx(a.title), need: needText(need) };
     }).filter(Boolean);
     const until = (h) => { const now = minuteOfDay(e.clock); const d = h * 60 - now; return d > 20 ? d : d + 1440; };
