@@ -10,13 +10,19 @@ Schmutzig-warme Iso-Dioramen: harte Pixel, dunkle warme Konturen, wenige erdige 
 
 **Konturen.** Dunkles Warmbraun statt Schwarz, ein Pixel breit: Umriss an Tiefensprüngen, schwächere Innenkanten. Abschaltbar.
 
-**Licht.** Tags warme Sonne, helle Schattenseiten. Nachts blauviolette Grundhelligkeit und bis zu 40 warme Lichtinseln aus Laternen und Schaufenstern; innen Neonröhren und Hängelampe.
+**Licht.** Tags warme Sonne, helle Schattenseiten. Nachts blauviolette Grundhelligkeit und bis zu 40 warme Lichtinseln aus Laternen und Schaufenstern; innen Neonröhren und Hängelampe. Farben und Stärken folgen der Uhr fließend zwischen Nacht, Dämmerung, goldener Stunde und Tag (`daylight.js`); ein Tag dauert bei 1× rund 20 Minuten.
 
 **Materialien.** Drei bis vier Tonstufen je Fläche, Muster im Shader nach Flächenart (`surfaceCodes.js`): Gehwegplatten, geflickter Asphalt, Gras, Wasser, Ziegel- und Pappdach, Mauerwerk, Holz, Metall. Fassaden aus eigenem Atlas mit 32-Pixel-Zellen. Bäume sind Laubballen mit Blattmuster.
 
 **Requisiten.** Baukasten `propKit.js` für Straße und Innenräume. Auf der Straße verteilt `propPlacement.js` sie fest am echten Straßennetz und an Läden; sie sind reine Kulisse und blockieren nicht.
 
 **Figuren und Fahrzeuge.** Kantige Körper mit großem Kopf, zweifach überhöht, damit sie bei 640×360 lesbar sind. Frisur, Kleidung und Gepäck kommen aus Kennungen (`figureStyle.js`), nicht aus eigenen Modellen. Licht in groben Stufen (`cellShade.js`), keine Spiegelungen; Autos in Palettentönen.
+
+**Schrift.** Atkinson Hyperlegible für alles, was man lesen oder drücken muss: nichts unter 14 px, Fließtext ab 16 px bei 100 %. Die Pixelschrift Jersey 10 nur für Zahlen und große Titel. Größen kommen aus den Stufen `--t-s` bis `--t-h`, nicht als feste Pixelwerte.
+
+**Aktionshinweise.** Papierkarte mit dunkler Tastenkappe, am Ort der Handlung (Tür, Person, Figur) und nie außerhalb des Bilds. Die Kappe zeigt immer, was gerade gilt: belegte Taste, Gamepad- oder Touch-Knopf (`inputGlyphs.js`).
+
+**Charakter-Vorschau.** Dieselbe Figur und derselbe Bildfilter wie im Spiel, auf einem kleinen Straßen-Diorama (`characterPreview.js`).
 
 **Hausaufschnitt.** Häuser zwischen Kamera und Figur sinken als Ganzes auf 1,3 m (`cutaway.js`, höchstens 10 zugleich). Die Schnittfläche zeigt einen gedämpften Grundriss mit Flur, Zimmern und Möbeln entlang der Hausachse, bei Wahrzeichen Quadermauerwerk (`floorPlan` in `surface.js`). Er ist erfunden, keine echten Grundrisse. Das Haus mit einem Raumeingang bleibt stehen, solange die Figur davor steht. Bäume und Laternen bekommen nur ein kleines Guckloch. Bei „weniger Bewegung“ ohne Absenken.
 
