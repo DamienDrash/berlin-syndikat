@@ -105,6 +105,10 @@ ex-soldier, con artist or bouncer. The rotatable preview shows them exactly as t
 
 **Time:** an in-game day takes about 20 minutes at 1×, and the light changes gradually with it. Accounts are settled every **round** (48 in-game minutes, about 40 seconds).
 
+**Weather:** clear, cloudy, rain, storm, fog and snow change gradually with the game clock. Wet and snowy roads mean longer
+braking distances, for you and for traffic. Fewer people are out in the rain, some with umbrellas; fog and heavy rain
+shorten how far the police can see. "Reduce motion" turns lightning off and calms rain and snow.
+
 **Goal:** 33 turfs, the Senate administration on the payroll and tier 5 – a run takes many hours. The game continues afterwards.
 
 ## Screenshots
@@ -120,6 +124,14 @@ ex-soldier, con artist or bouncer. The rotatable preview shows them exactly as t
 | Back room | Garage |
 |---|---|
 | <img src="docs/screenshots/iso/etappe3-raum-hinterzimmer.jpg" alt="Back room as an isometric interior"> | <img src="docs/screenshots/iso/etappe3-raum-werkstatt.jpg" alt="Car repair shop as an isometric interior"> |
+
+| Rainy night | Snow |
+|---|---|
+| <img src="docs/screenshots/wetter/regen-nacht.jpg" alt="Junction on a rainy night with umbrellas and reflected lights"> | <img src="docs/screenshots/wetter/schnee.jpg" alt="Snow-covered junction in Mitte with tyre tracks"> |
+
+| Storm | Rain in the cockpit |
+|---|---|
+| <img src="docs/screenshots/wetter/gewitter-blitz.jpg" alt="Lightning strikes next to a junction"> | <img src="docs/screenshots/wetter/cockpit-regen.jpg" alt="Cockpit in the rain with drops and a windscreen wiper"> |
 
 Screenshots show the German interface; the game switches to English automatically in non-German browsers.
 
@@ -190,7 +202,7 @@ Only available in the dev server:
 | Address | Purpose |
 |---|---|
 | `/?debug` | `window.__engine`, `__world`, `__ui` in the console |
-| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` · `innenraum` · `spaeti` · `club` · `werkstatt` | fixed scenes for screenshots; `innenraum` is the back room, `werkstatt` the garage |
+| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` · `innenraum` · `spaeti` · `club` · `werkstatt` | fixed scenes for screenshots; `innenraum` is the back room, `werkstatt` the garage. Add `&wetter=klar\|bewoelkt\|regen\|gewitter\|nebel\|schnee` for the weather and `&stunde=0…23` for the hour |
 | `/?touch` | show the touch controls on a desktop browser |
 
 **Rebuild the map** (Python 3 with `osmium`, `shapely`, `numpy`):
@@ -215,6 +227,7 @@ src/engine/
   settings.js           Settings, quality levels, key bindings
   berlinWorld.js        three.js scene, camera, input, day/night, dynamic resolution
   gameClock.js          Game clock: steps, rounds, time of day and durations
+  weather.js            Weather: sequence from seed and clock, wetness, snow cover, effects
   gamepad.js            Gamepad input (standard mapping)
   inputGlyphs.js        Key, gamepad and touch labels used in prompts
   driveViews.js         Chase view, cockpit with mirrors, top-down view
@@ -254,8 +267,8 @@ tools/build_osm.py      Generates the map data from OpenStreetMap
 
 | Area | Implementation |
 |---|---|
-| Tests | Vitest: saves and migration, custody consequences, crew tasks, 30-day economy, rival wars/alliances, promotion without dead ends, catalogue references, error-report sanitising, key bindings and prompts, game clock and daylight, translations, isometric rendering (camera, palette, props, cutaway, entrances, waterfronts) |
-| Performance | City overview loaded at runtime instead of bundled, game code about 172 kB and three.js about 132 kB (gzip) in separate chunks, tile streaming in web workers, instanced models, quality levels per device, dynamic resolution to hold the frame rate, service-worker cache |
+| Tests | Vitest: saves and migration, custody consequences, crew tasks, 30-day economy, rival wars/alliances, promotion without dead ends, catalogue references, error-report sanitising, key bindings and prompts, game clock and daylight, weather and braking distances, translations, isometric rendering (camera, palette, props, cutaway, entrances, waterfronts) |
+| Performance | City overview loaded at runtime instead of bundled, game code about 180 kB and three.js about 132 kB (gzip) in separate chunks, tile streaming in web workers, instanced models, quality levels per device, dynamic resolution to hold the frame rate, service-worker cache |
 | Security | strict Content Security Policy in the build, no external scripts or fonts, the game-start counter is the only third-party address allowed, `no-referrer` |
 | Robustness | per-frame errors are caught; on repetition a crash dialog with a saved game; WebGL context loss is detected; fallback copy for corrupted saves |
 | Accessibility | text size, colour-blind palettes, reduced motion, visible keyboard focus, rebindable keys |

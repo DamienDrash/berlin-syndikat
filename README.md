@@ -105,6 +105,10 @@ Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Die drehbare Vorschau ze
 
 **Zeit:** Ein Spieltag dauert bei 1× rund 20 Minuten, das Licht wandert fließend mit. Abgerechnet wird je **Runde** (48 Spielminuten, rund 40 Sekunden).
 
+**Wetter:** klar, bewölkt, Regen, Gewitter, Nebel und Schnee wechseln fließend mit der Spieluhr. Nasse und verschneite Straßen
+verlängern den Bremsweg, für dich und den Verkehr. Bei Regen sind weniger Leute unterwegs, manche mit Schirm; Nebel und Starkregen
+verkürzen die Sicht der Polizei. „Weniger Bewegung“ schaltet Blitze ab und beruhigt den Niederschlag.
+
 **Ziel:** 33 Kieze, die Senatsverwaltung auf der Gehaltsliste und Stufe 5 – ein Durchgang dauert viele Stunden. Danach geht es weiter.
 
 ## Bilder
@@ -120,6 +124,14 @@ Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Die drehbare Vorschau ze
 | Hinterzimmer | Werkstatt |
 |---|---|
 | <img src="docs/screenshots/iso/etappe3-raum-hinterzimmer.jpg" alt="Hinterzimmer als isometrischer Innenraum"> | <img src="docs/screenshots/iso/etappe3-raum-werkstatt.jpg" alt="Autowerkstatt als isometrischer Innenraum"> |
+
+| Regennacht | Schnee |
+|---|---|
+| <img src="docs/screenshots/wetter/regen-nacht.jpg" alt="Nächtliche Kreuzung bei Regen mit Schirmen und spiegelnden Lichtern"> | <img src="docs/screenshots/wetter/schnee.jpg" alt="Verschneite Kreuzung in Mitte mit Reifenspuren"> |
+
+| Gewitter | Regen im Cockpit |
+|---|---|
+| <img src="docs/screenshots/wetter/gewitter-blitz.jpg" alt="Blitz schlägt neben einer Kreuzung ein"> | <img src="docs/screenshots/wetter/cockpit-regen.jpg" alt="Cockpit bei Regen mit Tropfen und Scheibenwischer"> |
 
 ## Spielen
 
@@ -188,7 +200,7 @@ Nur im Entwicklungsserver verfügbar:
 | Adresse | Zweck |
 |---|---|
 | `/?debug` | `window.__engine`, `__world`, `__ui` in der Konsole |
-| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` · `innenraum` · `spaeti` · `club` · `werkstatt` | feste Szenen für Screenshots; `innenraum` ist das Hinterzimmer |
+| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` · `innenraum` · `spaeti` · `club` · `werkstatt` | feste Szenen für Screenshots; `innenraum` ist das Hinterzimmer. Zusätzlich `&wetter=klar\|bewoelkt\|regen\|gewitter\|nebel\|schnee` und `&stunde=0…23` |
 | `/?touch` | Touch-Steuerung auch im Desktop-Browser zeigen |
 
 **Karte neu erzeugen** (Python 3 mit `osmium`, `shapely`, `numpy`):
@@ -213,6 +225,7 @@ src/engine/
   settings.js           Einstellungen, Grafikstufen, Tastenbelegung
   berlinWorld.js        three.js-Szene, Kamera, Eingabe, Tag/Nacht, dynamische Auflösung
   gameClock.js          Spieluhr: Schritte, Runden, Uhrzeit und Dauern
+  weather.js            Wetter: Ablauf aus Startwert und Uhr, Nässe, Schneedecke, Auswirkungen
   gamepad.js            Gamepad-Eingabe (Standardbelegung)
   inputGlyphs.js        Beschriftung der Tasten, Gamepad- und Touch-Knöpfe in Hinweisen
   driveViews.js         Verfolger, Cockpit mit Spiegeln, Draufsicht
@@ -252,8 +265,8 @@ tools/build_osm.py      Erzeugt die Kartendaten aus OpenStreetMap
 
 | Bereich | Umsetzung |
 |---|---|
-| Tests | Vitest: Spielstände und Migration, Haft-Folgen, Crew-Aufgaben, 30-Tage-Wirtschaft, Rivalen-Kriege/Bündnisse, Aufstieg ohne Festfahren, Katalog-Verweise, Fehlerbericht-Bereinigung, Tastenbelegung und Tastenhinweise, Spieluhr und Tageslicht, Übersetzungen, Iso-Darstellung (Kamera, Palette, Requisiten, Hausaufschnitt, Eingänge, Ufer) |
-| Leistung | Kartenübersicht zur Laufzeit statt im Bundle, Spielcode rund 172 kB und three.js rund 132 kB (gzip) in getrennten Paketen, Kachel-Streaming in Web Workern, instanzierte Modelle, Grafikstufen nach Gerät, dynamische Auflösung zum Halten der Bildrate, Service-Worker-Cache |
+| Tests | Vitest: Spielstände und Migration, Haft-Folgen, Crew-Aufgaben, 30-Tage-Wirtschaft, Rivalen-Kriege/Bündnisse, Aufstieg ohne Festfahren, Katalog-Verweise, Fehlerbericht-Bereinigung, Tastenbelegung und Tastenhinweise, Spieluhr und Tageslicht, Wetter und Bremswege, Übersetzungen, Iso-Darstellung (Kamera, Palette, Requisiten, Hausaufschnitt, Eingänge, Ufer) |
+| Leistung | Kartenübersicht zur Laufzeit statt im Bundle, Spielcode rund 180 kB und three.js rund 132 kB (gzip) in getrennten Paketen, Kachel-Streaming in Web Workern, instanzierte Modelle, Grafikstufen nach Gerät, dynamische Auflösung zum Halten der Bildrate, Service-Worker-Cache |
 | Sicherheit | strenge Content-Security-Policy im Build, keine externen Skripte oder Schriften, einzige erlaubte Fremdadresse ist der Spielstart-Zähler, `no-referrer` |
 | Robustheit | Fehler pro Bild werden abgefangen; bei Wiederholung Absturzdialog mit gesichertem Spielstand; WebGL-Verlust wird erkannt; Rückfallkopie bei beschädigtem Spielstand |
 | Barrierefreiheit | Textgröße, Farbsehschwäche-Paletten, reduzierte Bewegung, sichtbarer Tastaturfokus, frei belegbare Tasten |

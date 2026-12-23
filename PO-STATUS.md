@@ -25,7 +25,8 @@
 6. ~~Spieldauer verlängern~~ – entschieden (Damien, 10.12.2026): wesentlich länger. Umgesetzt: Stufenhürden und Sieg (33 Kieze) angehoben, Simulation 470–1170 Spieltage ≈ 5–12 h bei 1×-Tempo.
 5. ~~**Lizenz des Quellcodes?**~~ **Erledigt** — MIT für Code, Name/Logo vorbehalten, Karte ODbL (2026-12-10).
 7. ~~**Iso-Pixel-Stil: Etappe 3 abnehmen und in `main` übernehmen?**~~ **Erledigt** — Damien hat die Übernahme freigegeben; [PR 1](https://github.com/DamienDrash/berlin-syndikat/pull/1) gemergt und veröffentlicht (2026-12-23).
-8. **Lesbarkeit, Editor und Tageslänge abnehmen?** Branch `feature/lesbarkeit-tageslaenge`, nur lokal. *Default:* warten; das Wetter (`feature/wetter`) beginnt erst nach der Abnahme.
+8. **Lesbarkeit, Editor und Tageslänge veröffentlichen?** Branch `feature/lesbarkeit-tageslaenge`, vom Leitstand abgenommen, nur lokal. *Default:* warten auf Damiens Zustimmung.
+9. **Wetter abnehmen?** Branch `feature/wetter`, baut auf Punkt 8 auf, nur lokal. *Default:* warten.
 
 ## ESKALIERT-Flags
 
@@ -58,6 +59,7 @@
 - Iso-Pixel-Stil, Etappe 3 (gleicher Branch): Eingänge aller vier Räume sichtbar, Räume mit mehr Kleinteilen, Club heller, Torhäuser und Palais am Brandenburger Tor, Grundrisse statt Schraffur in Schnittflächen, keine Geländerringe an den Pfeilern der Oberbaumbrücke, Straße nach Ortssprüngen sofort belebt. Bildzeit gepaart gegen Etappe 2 (4 Paare, 640×360, Mac stark ausgelastet): Straße Tag 4,85 statt 4,8 ms, Nacht 5,25 statt 5,6 ms, Cockpit 6,6 statt 6,45 ms, Räume rund 1,4 statt 1,25 ms. Spielpaket gzip rund 167 statt 158 kB.
 - Iso-Pixel-Stil in `main` übernommen ([PR 1](https://github.com/DamienDrash/berlin-syndikat/pull/1), Commit `41874d5`), GitHub Pages neu veröffentlicht. Noch nicht geprüft: echte Handys, Safari, Firefox.
 - Lesbarkeit, Editor, Tageslänge (Branch `feature/lesbarkeit-tageslaenge`, lokal): Atkinson Hyperlegible statt Pixelify Sans, Aktionshinweise mit gültiger Taste, neuer Editor mit Iso-Vorschau, Spieltag 19,2 statt 0,64 Minuten bei unverändertem Wirtschaftstakt („Runde“), Spielstand-Version 6. Behoben: vier Abstürze durch verdeckte Übersetzungsfunktion (Aufstieg, Überfall durch Rivalen, Zeitablauf, Fahrzeugabgabe), U-Haft-Karte ohne Hintergrund, Rechtstext zu Schriften. Balance: 15 von 16 Läufen siegen, nie pleite; alter Stand (nur um den Absturz bereinigt) ebenfalls 15 von 16. Nicht geprüft: echte Handys, echtes Gamepad, Safari, Firefox.
+- Wetter (Branch `feature/wetter`, lokal): sechs Zustände, Ablauf allein aus Startwert und Spieluhr, Spielstand-Version 7. Bildzeit gepaart klar gegen Wetter (Stufe Mittel, 640×360, GPU-Abschluss erzwungen, Rechnerlast 60–100): Regen +0,1 ms (980 Paare, 55 s), Gewitter 0,0 ms, Schnee +0,1 ms (je 22 s). Spielpaket gzip rund 180 statt 172 kB. Balance-Pflichtlauf: 5 von 6 Läufen siegen, nie pleite; ein Lauf endete auf Stufe 5 mit 36 Kiezen, aber ohne genug Beamte. Nicht geprüft: Klang nach Gehör, echte Handys, Safari, Firefox, Aufträge von Hand bei Schnee.
 
 ## WORKER-ENDE
 

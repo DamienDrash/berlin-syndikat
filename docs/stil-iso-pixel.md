@@ -12,6 +12,8 @@ Schmutzig-warme Iso-Dioramen: harte Pixel, dunkle warme Konturen, wenige erdige 
 
 **Licht.** Tags warme Sonne, helle Schattenseiten. Nachts blauviolette Grundhelligkeit und bis zu 40 warme Lichtinseln aus Laternen und Schaufenstern; innen Neonröhren und Hängelampe. Farben und Stärken folgen der Uhr fließend zwischen Nacht, Dämmerung, goldener Stunde und Tag (`daylight.js`); ein Tag dauert bei 1× rund 20 Minuten.
 
+**Wetter.** `weather.js` bestimmt den Ablauf allein aus Startwert und Spieluhr, `weatherView.js` zeichnet ihn. Regen und Schnee sind einzelne Pixel in Weltkoordinaten, höchstens zwei Pixel breit; die Zahl folgt der Grafikstufe. Wolken dämpfen die Sonne, Schatten der Wolken wandern über die Straße. Nasse Flächen werden dunkler, Pfützen spiegeln das fertige Bild, Lampen ziehen Lichtstreifen. Schnee liegt auf allem, was nach oben zeigt; Fahrspuren bleiben matschig. Für Schnee und Nebel kommt eine kühle Rampe hinzu (`WINTER_PALETTE`), bei allen anderen Lagen gilt die warme Palette unverändert. Innenräume und Charakter-Vorschau bleiben trocken (`withoutWeather`). Bei „weniger Bewegung“ keine Blitze, halb so viel und langsamerer Niederschlag, kaum Wind. Bilder: `docs/screenshots/wetter/`.
+
 **Materialien.** Drei bis vier Tonstufen je Fläche, Muster im Shader nach Flächenart (`surfaceCodes.js`): Gehwegplatten, geflickter Asphalt, Gras, Wasser, Ziegel- und Pappdach, Mauerwerk, Holz, Metall. Fassaden aus eigenem Atlas mit 32-Pixel-Zellen. Bäume sind Laubballen mit Blattmuster.
 
 **Requisiten.** Baukasten `propKit.js` für Straße und Innenräume. Auf der Straße verteilt `propPlacement.js` sie fest am echten Straßennetz und an Läden; sie sind reine Kulisse und blockieren nicht.
