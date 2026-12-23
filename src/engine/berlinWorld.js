@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import {
   getRoofTexture,
   getBusinessTexture,
-  getWaterTexture,
-  getFacadeAtlasTexture
+  getWaterTexture
 } from './pixelTextures.js';
 import {
   geoToWorld,
@@ -28,11 +27,17 @@ import { DriveCams, DRIVE_VIEWS, VIEW_NAMES } from './driveViews.js';
 import { GamepadInput } from './gamepad.js';
 import { TouchControls, isTouchDevice } from '../ui/touchControls.js';
 import { t } from '../i18n/index.js';
+import { ISO_PITCH, ISO_ZOOM, yawForStreet, snapToTexel } from './iso/isoCamera.js';
+import { PixelPost } from './iso/pixelPost.js';
+import { makeSurfaceMaterial, makeFacadeMaterial, surfaceUniforms } from './iso/surface.js';
+import { S } from './iso/surfaceCodes.js';
+import { StreetProps } from './iso/streetProps.js';
+import { Hideout } from './iso/hideout.js';
 
 // Maßstab: 1 Einheit = 1 Meter. Karte: echte OpenStreetMap-Daten (Straßen, Gebäude, Gewässer, Bezirke).
 const FRUSTUM = 110;            // sichtbare Höhe in Metern bei zoom = 1
-const STREET_ZOOM = 2.0;           // ~55 m Bildhöhe im Straßenmodus (nah dran, Figuren gut sichtbar)
-const STREET_PITCH = 0.72;          // Schrägsicht auf der Straße (~41°)
+const STREET_ZOOM = ISO_ZOOM;
+const STREET_PITCH = ISO_PITCH;
 const CHASE_PITCH = 0.6;            // Verfolgerkamera: flacher, Blick nach vorn
 const CITY_PITCH = 1.38;            // Stadtplan: fast senkrecht (~79°), Nord-Süd kaum gestaucht
 const MIN_ZOOM = FRUSTUM / 60000;
@@ -58,19 +63,11 @@ const DISTRICT_SPAWNS = {
   marzahn_hellersdorf: [52.5445, 13.5455]        // Marzahner Promenade
 };
 
+// Höfe und Restflächen: warmes Pflaster, je Bezirk leicht anders
 const GROUND_TINTS = {
-  mitte: '#b9b2a6',
-  friedrichshain_kreuzberg: '#b8ada3',
-  neukoelln: '#bcb0a2',
-  charlottenburg_wilmersdorf: '#bdb7aa',
-  tempelhof_schoeneberg: '#b9b0a4',
-  pankow: '#b4b29f',
-  lichtenberg: '#b1b2aa',
-  reinickendorf: '#aeb39f',
-  spandau: '#afb39f',
-  steglitz_zehlendorf: '#a9b39a',
-  treptow_koepenick: '#a8b298',
-  marzahn_hellersdorf: '#b0b3ab'
+  mitte: '#8f8272', friedrichshain_kreuzberg: '#8e7c6b', neukoelln: '#917f6b', charlottenburg_wilmersdorf: '#938775',
+  tempelhof_schoeneberg: '#8f806e', pankow: '#8a8068', lichtenberg: '#888072', reinickendorf: '#848068',
+  spandau: '#858068', steglitz_zehlendorf: '#808064', treptow_koepenick: '#7f8062', marzahn_hellersdorf: '#878172'
 };
 
 function triangulateFlat(polys, y, positions, indices) {
@@ -94,12 +91,18 @@ function triangulateFlat(polys, y, positions, indices) {
   });
 }
 
-function flatGeometry(polys, y) {
+// surf: Materialkennung für den Oberflächen-Shader (siehe iso/surfaceCodes.js)
+function flatGeometry(polys, y, surf = S.PLAIN) {
   const positions = [];
   const indices = [];
   triangulateFlat(polys, y, positions, indices);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const n = positions.length / 3;
+  const uv = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { uv[i * 2] = positions[i * 3]; uv[i * 2 + 1] = positions[i * 3 + 2]; }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('aCell', new THREE.BufferAttribute(new Float32Array(n).fill(surf), 1));
   g.setIndex(indices);
   g.computeVertexNormals();
   return g;
@@ -164,7 +167,7 @@ export class BerlinWorld {
     this._buildRealLandmarks();
 
     // Detailkarte: echte Gebäude/Straßen als gestreamte 500-m-Kacheln
-    this.nightUniform = { value: 0 };
+    this.nightUniform = surfaceUniforms.uNight;
     // Durchblick: Gebäude/Bäume zwischen Kamera und Spielfigur werden ausgeblendet
     this.cutUniforms = {
       uCutPos: { value: new THREE.Vector3() },
@@ -175,12 +178,13 @@ export class BerlinWorld {
     this._cutTimer = 0;
     this._cutWant = 0;
     this.tileMats = {
-      walls: this._makeFacadeMaterial(),
-      roofs: this._withCutaway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 'roofs'),
-      flat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
-      trees: this._withCutaway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }), 'trees')
+      walls: makeFacadeMaterial(this.cutUniforms),
+      roofs: makeSurfaceMaterial(this.cutUniforms),
+      flat: makeSurfaceMaterial()
     };
+    this.tileMats.trees = this.tileMats.roofs;
     this.tiles = new OsmTileManager(this.scene, this.tileMats);
+    this.props = new StreetProps(this.scene, this.tiles, this.tileMats.roofs);
 
     // Detaillierte Fahrzeug-/Figurenmodelle (Lack- und Glasreflexionen)
     initModels(this.renderer);
@@ -200,6 +204,7 @@ export class BerlinWorld {
     // Straßenjobs (Marker, Kämpfe, Fahndung)
     this.missions = new MissionRunner(this, {});
     this.streetLife = new StreetLife(this, {});
+    this.hideout = new Hideout(this);
     this.aimPoint = null;
     this.fireHeld = false;
     this._aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.0);
@@ -207,70 +212,6 @@ export class BerlinWorld {
 
     this._bindControls();
     if (isTouchDevice()) new TouchControls(this); // setzt sich selbst als this.touch
-  }
-
-  // Fragmente im Zylinder zwischen Spieler und Kamera verwerfen (Blick auf die Figur frei halten)
-  _cutawayShader(shader) {
-    Object.assign(shader.uniforms, this.cutUniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;\nuniform vec3 uCutPos; uniform vec3 uCutDir; uniform float uCutOn; uniform float uCutR;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        float cutRim = 0.0;
-        if (uCutOn > 0.5 && uCutR > 0.05) {
-          vec3 d = vCutW - uCutPos;
-          float t = dot(d, uCutDir);
-          float perp = length(d - t * uCutDir);
-          if (t > 1.5 && vCutW.y > 2.2) {
-            // scharfer Schnitt (passt zur Pixelgrafik) mit dunklem Rand, damit er als Fenster lesbar ist
-            if (perp < uCutR) discard;
-            cutRim = step(perp, uCutR + 0.45);
-          }
-        }`)
-      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 - 0.6 * cutRim;');
-  }
-
-  _withCutaway(mat, key) {
-    mat.onBeforeCompile = (shader) => this._cutawayShader(shader);
-    mat.customProgramCacheKey = () => `cutaway-${key}`;
-    return mat;
-  }
-
-  // Fassaden-Material: Atlas mit 16 Stilen, Putzfarbe pro Gebäude, nachts beleuchtete Fenster
-  _makeFacadeMaterial() {
-    const mat = new THREE.MeshStandardMaterial({ map: getFacadeAtlasTexture(), vertexColors: true, roughness: 0.82 });
-    const night = this.nightUniform;
-    mat.onBeforeCompile = (shader) => {
-      this._cutawayShader(shader);
-      shader.uniforms.uNight = night;
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aCell;\nvarying float vCell;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvCell = aCell;');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vCell;\nuniform float uNight;\nfloat facHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
-        .replace('#include <map_fragment>', `
-          float winGlow = 0.0;
-          {
-            vec2 f = fract(vMapUv);
-            float row = floor(vCell / 4.0 + 0.01);
-            float col = vCell - row * 4.0;
-            vec2 cuv = vec2((col + 0.015 + f.x * 0.97) / 4.0, (3.0 - row + 0.015 + f.y * 0.97) / 4.0);
-            vec4 tx = textureGrad(map, cuv, dFdx(vMapUv) * 0.2425, dFdy(vMapUv) * 0.2425);
-            float tint = clamp((tx.a - 0.75) * 4.0, 0.0, 1.0);
-            float glass = clamp((0.75 - tx.a) * 4.0, 0.0, 1.0);
-            diffuseColor.rgb *= tx.rgb * mix(vec3(1.0), vColor, tint);
-            vec2 cellId = floor(vMapUv) + vec2(vColor.r * 97.0, vColor.g * 131.0 + vCell * 7.0);
-            float lit = step(facHash(cellId), 0.38);
-            winGlow = glass * lit * uNight;
-          }
-        `)
-        .replace('#include <color_fragment>', '')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.74, 0.38) * winGlow * 1.6;');
-    };
-    mat.customProgramCacheKey = () => 'osm-facade-atlas';
-    return mat;
   }
 
   get viewExtent() {
@@ -283,115 +224,15 @@ export class BerlinWorld {
       powerPreference: 'high-performance'
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    this.renderer.toneMapping = THREE.NoToneMapping; // Handled accurately in our 64-bit HDR shader!
+    this.renderer.toneMapping = THREE.NoToneMapping; // Tonwerte setzt die Nachbearbeitung (iso/pixelPost.js)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.container.appendChild(this.renderer.domElement);
-    this._init64BitHDRPipeline();
+    this.post = new PixelPost(this.renderer);
     this._resize();
     window.addEventListener('resize', () => this._resize());
-  }
-
-  _init64BitHDRPipeline() {
-    // HDR-Zwischenbild (RGBA16F) mit Tiefe: Grundlage für Tonwerte, warme Farbgebung und Konturen
-    this.hdrTarget = new THREE.WebGLRenderTarget(800, 500, {
-      type: THREE.HalfFloatType,
-      format: THREE.RGBAFormat,
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
-      depthBuffer: true
-    });
-    this.hdrTarget.depthTexture = new THREE.DepthTexture(800, 500);
-    this.hdrTarget.depthTexture.type = THREE.UnsignedIntType;
-
-    this.postScene = new THREE.Scene();
-    this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this.postMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        tDiffuse: { value: this.hdrTarget.texture },
-        tDepth: { value: this.hdrTarget.depthTexture },
-        uTexelSize: { value: new THREE.Vector2(1 / 800, 1 / 500) },
-        uDepthRange: { value: 4999 },
-        uEdge: { value: 1.0 },
-        uOutline: { value: 1.0 },
-        uNight: { value: 0 },
-        uPersp: { value: 0 },
-        uNear: { value: 0.25 },
-        uFar: { value: 900 }
-      },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = vec4(position.xy, 0.0, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform sampler2D tDiffuse;
-        uniform sampler2D tDepth;
-        uniform vec2 uTexelSize;
-        uniform float uDepthRange;
-        uniform float uEdge;
-        uniform float uOutline;
-        uniform float uNight;
-        uniform float uPersp;
-        uniform float uNear;
-        uniform float uFar;
-        varying vec2 vUv;
-
-        vec3 acesToneMap(vec3 x) {
-          const float a = 2.51;
-          const float b = 0.03;
-          const float c = 2.43;
-          const float d = 0.59;
-          const float e = 0.14;
-          return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
-        }
-        // Orthografische Kamera: Tiefe ist linear, in Meter umrechnen
-        // Perspektive (Cockpit): Tiefe ist nicht linear und wird umgerechnet
-        float depthM(vec2 uv) {
-          float z = texture2D(tDepth, uv).x;
-          if (uPersp < 0.5) return z * uDepthRange;
-          float ndc = z * 2.0 - 1.0;
-          return 2.0 * uNear * uFar / (uFar + uNear - ndc * (uFar - uNear));
-        }
-
-        void main() {
-          vec3 base = texture2D(tDiffuse, vUv).rgb;
-          vec3 blur = (
-            texture2D(tDiffuse, vUv + vec2(uTexelSize.x * 2.0, 0.0)).rgb +
-            texture2D(tDiffuse, vUv - vec2(uTexelSize.x * 2.0, 0.0)).rgb +
-            texture2D(tDiffuse, vUv + vec2(0.0, uTexelSize.y * 2.0)).rgb +
-            texture2D(tDiffuse, vUv - vec2(0.0, uTexelSize.y * 2.0)).rgb
-          ) * 0.25;
-          vec3 bloom = max(blur - vec3(0.9), vec3(0.0)) * (0.3 + uNight * 0.5);
-          vec3 hdr = (base + bloom) * 1.1;
-          vec3 srgb = pow(acesToneMap(hdr), vec3(1.0 / 2.2));
-
-          // Warme Farbgebung: Schatten leicht violett, Lichter golden, Farben satter
-          float luma = dot(srgb, vec3(0.299, 0.587, 0.114));
-          vec3 shadowTint = mix(vec3(0.94, 0.92, 1.04), vec3(0.80, 0.84, 1.10), uNight);
-          vec3 lightTint = mix(vec3(1.03, 1.01, 0.96), vec3(1.05, 1.0, 0.92), uNight);
-          srgb *= mix(shadowTint, lightTint, smoothstep(0.05, 0.85, luma));
-          luma = dot(srgb, vec3(0.299, 0.587, 0.114));
-          srgb = mix(vec3(luma), srgb, 1.28);
-
-          // Konturen: Pixel hinter einer Kante (deutlich größere Tiefe als ein Nachbar) abdunkeln
-          float d = depthM(vUv);
-          float dn = min(min(depthM(vUv + vec2(uTexelSize.x, 0.0)), depthM(vUv - vec2(uTexelSize.x, 0.0))),
-                         min(depthM(vUv + vec2(0.0, uTexelSize.y)), depthM(vUv - vec2(0.0, uTexelSize.y))));
-          float thr = uPersp > 0.5 ? max(0.35, d * 0.06) : uEdge;
-          float edge = step(thr, d - dn) * uOutline * (uPersp > 0.5 ? 1.0 - smoothstep(250.0, 600.0, d) : 1.0);
-          srgb = mix(srgb, vec3(0.20, 0.13, 0.09), edge * 0.62);
-
-          gl_FragColor = vec4(clamp(srgb, 0.0, 1.0), 1.0);
-        }
-      `
-    });
-
-    this.postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.postMaterial));
   }
 
   // Grafikstufe anwenden (Einstellungen)
@@ -449,13 +290,12 @@ export class BerlinWorld {
     this.renderer.setSize(rw, rh, false);
     this.renderH = rh;
 
-    if (this.hdrTarget) {
-      const buf = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-      this.hdrTarget.setSize(buf.x, buf.y);
-      this.postMaterial.uniforms.uTexelSize.value.set(1 / buf.x, 1 / buf.y);
-      this.renderH = buf.y;
-    }
+    const buf = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.post.setSize(buf.x, buf.y);
+    this.renderW = buf.x;
+    this.renderH = buf.y;
 
+    if (this.hideout) this.hideout.resize(w / h);
     if (this.camera) {
       const aspect = w / h;
       this.camera.left = (-this.frustumSize * aspect) / 2;
@@ -485,6 +325,8 @@ export class BerlinWorld {
     this.drive = new DriveCams();
     this.driveView = DRIVE_VIEWS.includes(settings.values.driveView) ? settings.values.driveView : 'verfolger';
     this._view = 'fuss';
+    this._camR = new THREE.Vector3();
+    this._camU = new THREE.Vector3();
     this.camera.zoom = this.zoom;
     this.camera.updateProjectionMatrix();
     this._updateCameraPosition();
@@ -494,7 +336,10 @@ export class BerlinWorld {
     this.hemiLight = new THREE.HemisphereLight('#fff4dc', '#8a7550', 1.2);
     this.scene.add(this.hemiLight);
 
-    this.sunDir = new THREE.Vector3(0.45, 0.78, 0.32).normalize();
+    this.sunDir = new THREE.Vector3(0.62, 0.70, 0.36).normalize();
+    this._sunP = new THREE.Vector3();
+    this._sunR = new THREE.Vector3(0, 1, 0).cross(this.sunDir).normalize();
+    this._sunU = this.sunDir.clone().cross(this._sunR).normalize();
     this.sunLight = new THREE.DirectionalLight('#fff2d4', 2.1);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
@@ -520,14 +365,18 @@ export class BerlinWorld {
       sc.near = 1; sc.far = 3000;
       sc.updateProjectionMatrix();
     }
-    this.sunLight.position.set(t.x + this.sunDir.x * 1200, this.sunDir.y * 1200, t.z + this.sunDir.z * 1200);
-    this.sunLight.target.position.set(t.x, 0, t.z);
+    // Schattenkarte nur in ganzen Texeln verschieben, sonst flimmern die Schattenkanten
+    const step = (half * 2) / this.sunLight.shadow.mapSize.x;
+    const p = this._sunP.set(t.x, 0, t.z);
+    snapToTexel(p, this._sunR, this._sunU, step, step);
+    this.sunLight.position.copy(p).addScaledVector(this.sunDir, 1200);
+    this.sunLight.target.position.copy(p);
   }
 
   _buildBrandenburgTerrain() {
     const geo = new THREE.PlaneGeometry(140000, 140000);
     geo.rotateX(-Math.PI / 2);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#9cbc6c', roughness: 1 }));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#7c8a48', roughness: 1 }));
     mesh.position.y = -0.3;
     mesh.receiveShadow = true;
     this.scene.add(mesh);
@@ -545,12 +394,13 @@ export class BerlinWorld {
       this.districtCentroids.set(d.id, centroid);
       this.districtAnchors.set(d.id, new THREE.Vector3(centroid.x, 30, centroid.z));
 
-      const geo = flatGeometry(polys, 0);
-      const mat = new THREE.MeshStandardMaterial({
-        color: GROUND_TINTS[d.id] || '#b5b0a5',
+      const geo = flatGeometry(polys, 0, S.COBBLE);
+      const mat = makeSurfaceMaterial(null, {
+        color: GROUND_TINTS[d.id] || '#8f8272',
         roughness: 0.97,
         emissive: new THREE.Color(d.color),
-        emissiveIntensity: 0
+        emissiveIntensity: 0,
+        vertexColors: false
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.receiveShadow = true;
@@ -576,13 +426,13 @@ export class BerlinWorld {
     // Großflächige Gewässer und Grünflächen (vereinfacht) – sichtbar auf allen Zoomstufen
     this.waterTex = getWaterTexture();
     this.waterTex.repeat.set(1 / 40, 1 / 40);
-    const waterMat = new THREE.MeshStandardMaterial({ color: '#3d7fb5', roughness: 0.3, metalness: 0.1 });
+    const waterMat = new THREE.MeshStandardMaterial({ color: '#3f7478', roughness: 0.8 });
     const waterPolys = OSM_OVERVIEW.water.map((rings) => rings.map(flatToPts));
     const water = new THREE.Mesh(flatGeometry(waterPolys, 0.05), waterMat);
     water.receiveShadow = true;
     this.scene.add(water);
 
-    const greenColors = ['#78ab62', '#4a8150', '#869f70', '#8cab70', '#b8b07a', '#8fa892'];
+    const greenColors = ['#6f8440', '#4a6230', '#7c8f48', '#84964c', '#b59d63', '#7d8c50'];
     const byKind = new Map();
     OSM_OVERVIEW.green.forEach(([kind, rings]) => {
       if (!byKind.has(kind)) byKind.set(kind, []);
@@ -682,12 +532,16 @@ export class BerlinWorld {
   }
 
   setMode(newMode) {
+    const was = this.mode;
     this.mode = newMode === 'city' ? 'city' : 'street';
+    if (this.mode === 'city' && this.hideout) this.hideout.leave();
     if (this.mode === 'street') {
       this.camDesiredPitch = STREET_PITCH;
       this.desiredZoom = STREET_ZOOM;
+      if (was === 'city' && this._footYaw !== undefined) this.camDesiredYaw = this._footYaw;
       this.camDesiredTarget.set(this.player.pos.x, 0, this.player.pos.z);
     } else {
+      if (was === 'street' && (this._view === 'fuss' || this._view === 'oben')) this._footYaw = this.camDesiredYaw;
       // Stadtplan: fast senkrecht und immer genordet, damit man Berlin an seiner Form erkennt
       this.camDesiredPitch = CITY_PITCH;
       this.camDesiredYaw = Math.round(this.camDesiredYaw / (Math.PI * 2)) * Math.PI * 2;
@@ -732,6 +586,31 @@ export class BerlinWorld {
     this.camDesiredYaw += deltaQuarterTurns * (Math.PI / 2);
   }
 
+  // Blickwinkel zu Fuß: die nächste Straße steht 45° zur Blickrichtung (Iso-Diagonale)
+  _updateFootYaw() {
+    const { x, z } = this.player.pos;
+    let best = null;
+    let bd = Infinity;
+    this.tiles.roadsNear(x, z, 60, (r) => r.c <= 5).forEach((r) => {
+      const p = r.pts;
+      for (let i = 0; i < p.length - 2; i += 2) {
+        const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1];
+        const len = Math.hypot(dx, dz);
+        if (len < 6) continue; // kurze Stücke in Kreuzungen sagen nichts über den Verlauf
+        const k = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (len * len)));
+        const d = Math.hypot(p[i] + k * dx - x, p[i + 1] + k * dz - z);
+        if (d < bd) { bd = d; best = [dx, dz]; }
+      }
+    });
+    if (best) this._footYaw = yawForStreet(best[0], best[1]);
+  }
+
+  _orientToStreet() {
+    this._updateFootYaw();
+    if (this._footYaw === undefined) return;
+    if (this.mode === 'street' && !this.player.inVehicle) this.camYaw = this.camDesiredYaw = this._footYaw;
+  }
+
   getDistrictSpawn(districtId) {
     const s = DISTRICT_SPAWNS[districtId];
     if (s) return geoToWorld(s[0], s[1]);
@@ -741,6 +620,7 @@ export class BerlinWorld {
   teleportPlayerToDistrict(districtId) {
     const c = this.getDistrictSpawn(districtId);
     if (c) {
+      this.hideout.leave();
       this.player.teleport(c.x, c.z);
       this.pendingSnap = true;
       this.camDesiredTarget.set(c.x, 0, c.z);
@@ -859,7 +739,8 @@ export class BerlinWorld {
     const norm = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     if (prev === 'fuss' || prev === 'oben') this._footYaw = this.camDesiredYaw;
     if (view === 'fuss' || view === 'oben') {
-      // zurück zur genordeten Schrägsicht
+      // zurück zur Schrägsicht; nach einer Fahrt gilt die Straße, in der man jetzt steht
+      if (prev === 'verfolger' || prev === 'cockpit') this._updateFootYaw();
       this.camYaw = norm(this.camYaw);
       this.camDesiredYaw = this._footYaw !== undefined ? this._footYaw : 0;
       this.camDesiredPitch = STREET_PITCH;
@@ -882,34 +763,37 @@ export class BerlinWorld {
 
     // Warmes Licht über den Tag: goldene Sonne, rosa-oranger Abend, tiefblaue (nicht schwarze) Nacht
     if (isDay) {
-      this.scene.background.set('#bfe3ea');
-      this.scene.fog.color.set('#d9e9dc');
-      this.sunLight.color.set('#fff0d4');
+      this.scene.background.set('#a9c8d6');
+      this.scene.fog.color.set('#c0b29d');
+      this.sunLight.color.set('#ffe2b0');
       this.sunLight.intensity = 2.2;
-      this.hemiLight.color.set('#fff4dc');
-      this.hemiLight.groundColor.set('#8a7550');
-      this.hemiLight.intensity = 1.2;
-      this.fillLight.color.set('#b9d6ff');
+      this.hemiLight.color.set('#f4e8d4');
+      this.hemiLight.groundColor.set('#8f7a64');
+      this.hemiLight.intensity = 1.55;
+      this.fillLight.color.set('#c4cbd0');
+      this.fillLight.intensity = 0.8;
       this.nightUniform.value = 0;
     } else if (isDusk) {
-      this.scene.background.set('#d9bcc6');
-      this.scene.fog.color.set('#cdb8c6');
-      this.sunLight.color.set('#ffdcc0');
-      this.sunLight.intensity = 1.85;
-      this.hemiLight.color.set('#eee4f0');
-      this.hemiLight.groundColor.set('#5f5670');
-      this.hemiLight.intensity = 1.05;
-      this.fillLight.color.set('#9aa6e6');
+      this.scene.background.set('#c98a9c');
+      this.scene.fog.color.set('#875180');
+      this.sunLight.color.set('#ffb27a');
+      this.sunLight.intensity = 1.7;
+      this.hemiLight.color.set('#d8b7b4');
+      this.hemiLight.groundColor.set('#54405a');
+      this.hemiLight.intensity = 0.85;
+      this.fillLight.color.set('#8a86c0');
+      this.fillLight.intensity = 0.55;
       this.nightUniform.value = 0.55;
     } else {
-      this.scene.background.set('#2a2c5a');
-      this.scene.fog.color.set('#30336a');
-      this.sunLight.color.set('#a9b8ff');
-      this.sunLight.intensity = 0.85;
-      this.hemiLight.color.set('#8d9be6');
-      this.hemiLight.groundColor.set('#3b2f4f');
-      this.hemiLight.intensity = 0.75;
-      this.fillLight.color.set('#6f7fd0');
+      this.scene.background.set('#1f2033');
+      this.scene.fog.color.set('#1f2033');
+      this.sunLight.color.set('#93a4e0');
+      this.sunLight.intensity = 0.95;
+      this.hemiLight.color.set('#7c86c4');
+      this.hemiLight.groundColor.set('#4a3f66');
+      this.hemiLight.intensity = 1.15;
+      this.fillLight.color.set('#5f6cb0');
+      this.fillLight.intensity = 0.4;
       this.nightUniform.value = 1;
     }
     this._applyNight();
@@ -935,6 +819,15 @@ export class BerlinWorld {
       this.camera.position.x += (Math.random() - 0.5) * a;
       this.camera.position.z += (Math.random() - 0.5) * a;
     }
+    // Auf das Pixelraster legen: ruhiges Bild beim Laufen
+    this.grid = null;
+    if (this.renderH && E < 600) {
+      this.camera.updateMatrixWorld();
+      const e = this.camera.matrixWorld.elements;
+      this._camR.set(e[0], e[1], e[2]);
+      this._camU.set(e[4], e[5], e[6]);
+      this.grid = snapToTexel(this.camera.position, this._camR, this._camU, (this.camera.right - this.camera.left) / this.zoom / this.renderW, E / this.renderH);
+    }
     if (this.scene.fog) {
       this.scene.fog.near = dist + E * 0.9;
       this.scene.fog.far = dist + E * 3.2;
@@ -946,7 +839,7 @@ export class BerlinWorld {
 
     dom.addEventListener('mousedown', (e) => {
       // Spielmodus: Linksklick = angreifen / schießen auf den Mauspunkt
-      if (this.mode === 'street' && e.button === 0 && !e.shiftKey) {
+      if (this.mode === 'street' && e.button === 0 && !e.shiftKey && !this.hideout.active) {
         this._updateAim(e);
         this.fireHeld = true;
         this.missions.attack(this.aimPoint);
@@ -1050,6 +943,12 @@ export class BerlinWorld {
     if (acts.includes('journal')) { if (this.cb.onJournal) this.cb.onJournal(); return true; }
     {
       let handled = false;
+      if (acts.includes('interact') && this.mode === 'street' && this.hideout.interact()) return true;
+      // Im Innenraum gelten nur Laufen, E und der Stadtplan
+      if (this.hideout.active) {
+        if (acts.includes('mode') && this.cb.onToggleMode) this.cb.onToggleMode();
+        return true;
+      }
       if (acts.includes('interact') && this.mode === 'street' && this.streetLife.interact()) handled = true;
       if (!handled && acts.includes('vehicle') && this.mode === 'street') {
         const msg = this.missions.vehicleAction();
@@ -1148,7 +1047,7 @@ export class BerlinWorld {
     want.forEach((k) => { if (!this.keys.has(k)) { this.keys.add(k); this._padKeys.add(k); } });
 
     // Angreifen: Gamepad RT/X, Touch-Knopf
-    if (street && !inCar) {
+    if (street && !inCar && !this.hideout.active) {
       const fire = (pad.connected && (pad.axes.rt > 0.5 || H(2))) || (tc && tc.held.fire);
       if (fire && !this._padFire) this.missions.attack(null);
       else if (fire) this.missions.holdFire(null);
@@ -1233,10 +1132,18 @@ export class BerlinWorld {
       const p = this.tiles.nearestRoadPoint(this.player.pos.x, this.player.pos.z, 5);
       if (p) this.player.teleport(p.x, p.z);
       this.pendingSnap = false;
+      this._orientToStreet();
       if (this.cb.onPlayerMove) this.cb.onPlayerMove(this.getPlayerLocationInfo());
     }
 
     this._pollPad(rawDt);
+    if (this.hideout.active) {
+      // Innenraum: die Straße ruht, gezeichnet wird nur das Diorama
+      this.hideout.update(dt, t, this.keys);
+      this._adaptResolution(rawDt);
+      this.hideout.render(this.post, this._postOptions());
+      return;
+    }
     if (this.mode !== 'street' && this._view !== 'fuss') this._view = 'fuss';
     if (this.mode === 'street') {
       const moved = this.player.update(dt, t, this.keys, this.camYaw, (x, z) => this._canStandAt(x, z), BERLIN_BOUNDS);
@@ -1291,6 +1198,7 @@ export class BerlinWorld {
     if (this.fireHeld && this.mode === 'street') this.missions.holdFire(this.aimPoint);
     this.missions.update(dt, t);
     this.streetLife.update(dt, t);
+    this.hideout.updateDoor(t);
     this.renderer.domElement.style.cursor = this.mode === 'street' ? 'crosshair' : '';
 
     const B = BERLIN_BOUNDS;
@@ -1302,6 +1210,10 @@ export class BerlinWorld {
     this.camPitch += (this.camDesiredPitch - this.camPitch) * 0.12;
     // Zoom logarithmisch interpolieren (große Spanne von Straße bis Stadt)
     this.zoom = Math.exp(Math.log(this.zoom) + (Math.log(this.desiredZoom) - Math.log(this.zoom)) * 0.14);
+    // Am Ziel einrasten: das Pixelraster braucht eine ruhende Vergrößerung und Drehung
+    if (Math.abs(this.zoom / this.desiredZoom - 1) < 0.002) this.zoom = this.desiredZoom;
+    if (Math.abs(this.camYaw - this.camDesiredYaw) < 0.0008) this.camYaw = this.camDesiredYaw;
+    if (Math.abs(this.camPitch - this.camDesiredPitch) < 0.0008) this.camPitch = this.camDesiredPitch;
     this.camera.zoom = this.zoom;
     this.camera.updateProjectionMatrix();
     this._updateCameraPosition();
@@ -1322,6 +1234,9 @@ export class BerlinWorld {
     if (hk !== this._highlightK) this._refreshDistrictHighlights();
     const showLines = E > 1800;
     this.overviewLines.forEach((l) => { l.visible = showLines; });
+
+    this.props.update(rawDt, this.player.pos.x, this.player.pos.z, this.mode === 'street' && E < 600);
+    if (!settings.values.reduceMotion) surfaceUniforms.uWave.value = Math.floor(t * 2.5) % 4096;
 
     if (this.tvBeacon) this.tvBeacon.visible = Math.floor(t * 2) % 2 === 0;
 
@@ -1346,19 +1261,13 @@ export class BerlinWorld {
     this._cutTimer -= rawDt;
     if (cu.uCutOn.value && this._cutTimer <= 0) {
       this._cutTimer = 0.12;
-      this._cutWant = this._playerOccluded(cu.uCutDir.value) ? 6.5 : 0;
+      this._cutWant = this._playerOccluded(cu.uCutDir.value) ? 10 : 0;
     }
     const want = cu.uCutOn.value ? this._cutWant : 0;
     cu.uCutR.value += (want - cu.uCutR.value) * Math.min(1, rawDt * (want > cu.uCutR.value ? 10 : 6));
     if (cu.uCutR.value < 0.05 && !want) cu.uCutR.value = 0;
 
     this._adaptResolution(rawDt);
-    const pu = this.postMaterial.uniforms;
-    pu.uDepthRange.value = this.camera.far - this.camera.near;
-    // Kantenschwelle wächst mit den Metern pro Pixel, sonst würde der schräge Boden selbst zur Kante
-    pu.uEdge.value = Math.max(0.9, (E / (this.renderH || 300)) * 3.2);
-    pu.uOutline.value = settings.values.outlines === false ? 0 : (this.mode === 'city' ? 0.5 : 1);
-    pu.uNight.value = this.nightUniform ? this.nightUniform.value : 0;
     let cam = this.camera;
     const pl = this.player;
     if (cockpit) {
@@ -1366,9 +1275,6 @@ export class BerlinWorld {
       const h = this.container.clientHeight || window.innerHeight;
       this.drive.update(pl, w, h, Math.max(0.001, dt));
       cam = this.drive.cam;
-      pu.uPersp.value = 1;
-      pu.uNear.value = cam.near;
-      pu.uFar.value = cam.far;
       // Sichtweite in der Ich-Perspektive: Nebel verdeckt das Ende der geladenen Kacheln
       if (this.scene.fog) { this.scene.fog.near = 140; this.scene.fog.far = 620; }
       if (pl.vehicleMesh) pl.vehicleMesh.visible = false;
@@ -1376,11 +1282,9 @@ export class BerlinWorld {
       pl.ring.visible = false;
       // Bezirksgrenzen liegen über allem (ohne Tiefentest) und wären auf Augenhöhe ein Strich am Horizont
       (this.districtLineObjs || []).forEach((l) => { l.visible = false; });
-    } else pu.uPersp.value = 0;
-    this.renderer.setRenderTarget(this.hdrTarget);
-    this.renderer.render(this.scene, cam);
-    this.renderer.setRenderTarget(null);
-    this.renderer.render(this.postScene, this.postCamera);
+    }
+    this.post.setLamps(this.props.near, this.nightUniform.value);
+    this.post.render(this.scene, cam, this._postOptions());
     if (cockpit) {
       this.drive.renderMirrors(this.renderer, this.scene);
       if (pl.vehicleMesh) pl.vehicleMesh.visible = true;
@@ -1388,5 +1292,18 @@ export class BerlinWorld {
       pl.ring.visible = true;
       (this.districtLineObjs || []).forEach((l) => { l.visible = true; });
     }
+  }
+
+  // Nachbearbeitung nach Einstellungen: glatte Darstellung (Pixelgröße aus) ohne feste Palette
+  _postOptions() {
+    const pixel = Number(settings.values.pixelSize) > 1;
+    return {
+      mpp: this.viewExtent / (this.renderH || 300),
+      outline: settings.values.outlines === false ? 0 : (this.mode === 'city' ? 0.5 : 1),
+      night: this.nightUniform.value,
+      palette: pixel ? 1 : 0,
+      dither: this.mode === 'city' ? 0.025 : 0.04,
+      grid: this.cockpitActive ? null : this.grid
+    };
   }
 }

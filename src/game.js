@@ -201,7 +201,7 @@ export function startGame() {
     window.__ui = ui;
   }
 
-  // Optionale Vorschau-Presets (?shot=street|city|mitte_car|night|syndikat)
+  // Optionale Vorschau-Presets (?shot=street|city|mitte_car|night|innenraum|syndikat)
   const shotPreset = DEV ? new URLSearchParams(window.location.search).get('shot') : null;
   if (shotPreset) {
     window.__world = world;
@@ -211,7 +211,8 @@ export function startGame() {
     engine.startNewGame({ orgName: 'Kiez-Kommando', bossName: 'Tarek', homeKiezId: 'sonnenallee', background: 'ex_soldat' });
     engine.state.tutorial.done = true;
     ui._afterLoad();
-    if (shotPreset !== 'street') {
+    if (shotPreset === 'innenraum') world.hideout.enter();
+    if (shotPreset !== 'street' && shotPreset !== 'innenraum') {
       // Fortgeschrittener Spielstand zum Ansehen
       const s = engine.state;
       s.tier = 3;
@@ -262,7 +263,7 @@ export function startGame() {
 
   function updateAudio(dt) {
     const p = world.player;
-    const street = world.mode === 'street';
+    const street = world.mode === 'street' && !world.hideout.active;
     const running = shell.inGame && !shell.blocksGame;
     const vt = p.vehicleType || '';
     sfx.setEngine(running && street && Boolean(p.inVehicle), Math.min(1, Math.abs(p.speed || 0) / 30),
@@ -290,7 +291,7 @@ export function startGame() {
     ambushT -= dt;
     if (ambushT <= 0) {
       ambushT = 25;
-      if (shell.inGame && !shell.blocksGame && world.mode === 'street' && !world.missions.active && !engine.activeEvent && !engine.isJailed()) {
+      if (shell.inGame && !shell.blocksGame && world.mode === 'street' && !world.hideout.active && !world.missions.active && !engine.activeEvent && !engine.isJailed()) {
         const p = world.player.pos;
         const kid = engine.kiezAt(p.x, p.z, 900);
         const k = kid ? engine.kiez(kid) : null;

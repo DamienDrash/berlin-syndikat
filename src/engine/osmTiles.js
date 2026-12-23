@@ -111,7 +111,7 @@ export class OsmTileManager {
     const group = new THREE.Group();
     group.name = `osm_${res.key}`;
 
-    const flatGeo = this._geom(res.flat, false);
+    const flatGeo = this._geom(res.flat, true);
     if (flatGeo) {
       const m = new THREE.Mesh(flatGeo, this.mats.flat);
       m.receiveShadow = true;
@@ -124,7 +124,7 @@ export class OsmTileManager {
       m.receiveShadow = true;
       group.add(m);
     }
-    const roofGeo = this._geom(res.roofs, false);
+    const roofGeo = this._geom(res.roofs, true);
     if (roofGeo) {
       const m = new THREE.Mesh(roofGeo, this.mats.roofs);
       m.castShadow = true;
@@ -147,7 +147,8 @@ export class OsmTileManager {
       ix, iz,
       collision: res.collision,
       roads: res.roads,
-      rails: res.rails
+      rails: res.rails,
+      props: res.props
     };
     this.tiles.set(res.key, tile);
     this.version++;
