@@ -135,8 +135,8 @@ export class BerlinTrafficSystem {
   }
 
   _buildVehicles() {
-    const carColors = ['#c8ccd2', '#1b1d22', '#f2f3f5', '#2d3e5c', '#7a1f24', '#4a4f57', '#8c9399', '#1f3d2c', '#b8b2a5',
-      '#0f2a4a', '#d9d9d6', '#3a3a3a', '#a33b20', '#e8e3d3'];
+    const carColors = ['#c0b29d', '#393637', '#f0deb6', '#3a659a', '#984231', '#6c6157', '#5e958c', '#567033', '#c9a871',
+      '#424663', '#dfc594', '#a8661f', '#bd2f26', '#6a9ac0'];
     const pickSports = () => ['#d9480f', '#facc15', '#b91c1c', '#111827', '#2563eb', '#f3f4f6'][Math.floor(Math.random() * 6)];
     const carLateral = (line) => (line.w >= 12 ? line.w * 0.32 : Math.max(1.4, line.w * 0.25));
     const mix = [['sedan', 14], ['hatch', 12], ['suv', 9], ['van', 5], ['taxi', 5], ['sports', 2]];
@@ -183,7 +183,7 @@ export class BerlinTrafficSystem {
     // Radfahrer & E-Scooter (Fahrer aus der Figuren-Crowd)
     const nBike = dens(12);
     const nScoot = dens(8);
-    this.riders = new Crowd(this.group, nBike + nScoot, true, 1.4); // Fahrer passen auf echte Räder
+    this.riders = new Crowd(this.group, nBike + nScoot, true, 1.55); // Fahrer passen auf die Räder
     const bikes = new VehicleFleet(this.group, 'bike', nBike);
     const scooters = new VehicleFleet(this.group, 'scooter', nScoot);
     this.fleets.bike = bikes;
@@ -192,7 +192,7 @@ export class BerlinTrafficSystem {
     for (let i = 0; i < nBike; i++) {
       bikes.setColor(i, bikeCols[i % bikeCols.length]);
       this.riders.setAnim(i, Math.random() * 6, 0, 1);
-      const ag = this._addAgent('bike', { fleet: bikes, fi: i, crowd: this.riders, ci: i, riderY: 0.3 }, 'bike',
+      const ag = this._addAgent('bike', { fleet: bikes, fi: i, crowd: this.riders, ci: i, riderY: 0.32 }, 'bike',
         { speed: 4 + Math.random() * 1.5, lateral: (line) => (line.c >= 7 ? 0.5 : line.w / 2 - 0.8) });
       ag.model = 'bike';
       ag.color = bikeCols[i % bikeCols.length];
@@ -536,10 +536,11 @@ export class BerlinTrafficSystem {
     const bar = new THREE.Group();
     const blueMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', emissive: '#2563eb', emissiveIntensity: 2.5 });
     const redMat = new THREE.MeshStandardMaterial({ color: '#1e3a8a', emissive: '#1e40af', emissiveIntensity: 0.3 });
-    const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.26), blueMat);
-    const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.26), redMat);
-    l1.position.set(-0.27, 1.86, -0.5);
-    l2.position.set(0.27, 1.86, -0.5);
+    const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.3), blueMat);
+    const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.3), redMat);
+    const barY = car.userData.roofY + 0.21;
+    l1.position.set(-0.3, barY, -0.5);
+    l2.position.set(0.3, barY, -0.5);
     bar.add(l1, l2);
     car.add(bar);
 
