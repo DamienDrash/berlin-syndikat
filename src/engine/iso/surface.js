@@ -1,0 +1,240 @@
+import * as THREE from 'three';
+import { getFacadeAtlasTexture } from './facadeAtlas.js';
+
+// Materialien des Iso-Pixel-Stils. Strukturen entstehen im Shader aus Weltkoordinaten
+// (keine Bilddateien); ein Eckpunkt-Attribut sagt, welches Material gemeint ist.
+
+export const surfaceUniforms = {
+  uNight: { value: 0 },
+  uWave: { value: 0 }
+};
+
+const HASH = `
+  float h21(vec2 p) {
+    uvec2 q = uvec2(ivec2(floor(p))) * uvec2(1597334673u, 3812015801u);
+    uint n = (q.x ^ q.y) * 1597334673u;
+    n ^= n >> 15; n *= 2246822519u; n ^= n >> 13;
+    return float(n >> 8) / 16777215.0;
+  }
+  float h31(vec3 p) { return h21(floor(p.xy) + floor(p.z) * vec2(57.0, 131.0)); }
+`;
+
+const PATTERN = `
+  // Stufe aus einer Zufallszahl: Pixelgrafik kennt nur wenige Töne
+  float tone(float h, float n, float amt) { return 1.0 + (floor(h * n) / (n - 1.0) - 0.5) * 2.0 * amt; }
+  vec2 faceUv(vec3 p, vec3 n) {
+    vec3 a = abs(n);
+    return a.y > 0.6 ? p.xz : (a.x > a.z ? p.zy : p.xy);
+  }
+  vec3 surfPattern(vec3 col, float code, vec3 p, vec3 n, vec2 uv) {
+    float mpp = max(length(dFdx(p)), length(dFdy(p)));
+    float k = 1.0 - smoothstep(0.28, 0.7, mpp);   // aus der Ferne ruhige Flächen
+    float m = 1.0;
+    vec3 add = vec3(0.0);
+    int c = int(code + 0.5);
+    if (c == 0) {
+      m = tone(h21(p.xz * 2.0 + p.y * 3.0), 3.0, 0.04);
+    } else if (c == 1) {
+      // Gehweg: Granitplatten in der Mitte, Kleinpflaster am Rand
+      float e = abs(uv.y);
+      vec2 g = vec2(uv.x / 1.1, uv.y / 1.1);
+      float row = floor(g.y); g.x += mod(row, 2.0) * 0.5;
+      vec2 f = fract(g);
+      m = tone(h21(floor(g)), 4.0, 0.09);
+      m *= (f.x < 0.12 || f.y < 0.12) ? 0.7 : 1.0;
+      m *= h21(uv * 5.0) > 0.96 ? 0.82 : 1.0;
+    } else if (c == 2) {
+      // Asphalt: Körnung, Flicken, Risse
+      m = tone(h21(p.xz * 4.0), 4.0, 0.05);
+      vec2 b = floor(uv / vec2(5.0, 2.4));
+      float hb = h21(b + 11.0);
+      vec2 bf = fract(uv / vec2(5.0, 2.4));
+      if (hb > 0.82 && bf.x > 0.12 && bf.x < 0.8 && bf.y > 0.1 && bf.y < 0.86) {
+        m *= 0.84;
+        if (bf.x < 0.15 || bf.x > 0.775 || bf.y < 0.16 || bf.y > 0.8) m *= 0.78;
+      }
+      float crack = abs(fract(uv.x / 9.0 + 0.12 * sin(floor(uv.y * 4.0) * 1.7)) - 0.5);
+      if (crack < 0.012 && h21(floor(uv / 9.0)) > 0.45) m *= 0.7;
+      // ausgefahrene, hellere Spuren
+      m *= 1.0 + 0.05 * step(0.5, fract(abs(uv.y) / 1.9));
+    } else if (c == 3) {
+      float h = h21(p.xz * 4.0), l = h21(p.xz * 0.45);
+      m = tone(h, 4.0, 0.17) * tone(l, 3.0, 0.1);
+      if (h > 0.985) add = vec3(0.35, 0.28, 0.06);
+      if (h21(p.xz * vec2(4.0, 1.6)) > 0.88) m *= 0.68;   // Halme
+    } else if (c == 4) {
+      float w = h21(vec2(p.x * 0.8 + floor(p.z * 2.2) * 3.7 + uWave, p.z * 2.2));
+      m = w > 0.86 ? 1.55 : (w < 0.25 ? 0.8 : 1.0);
+    } else if (c == 5) {
+      m = tone(h21(p.xz * 5.0), 4.0, 0.3);
+    } else if (c == 6) {
+      // Hof- und Wegepflaster
+      vec2 g = uv / vec2(0.62, 0.5); g.x += mod(floor(g.y), 2.0) * 0.5;
+      vec2 f = fract(g);
+      m = tone(h21(floor(g)), 4.0, 0.12) * tone(h21(uv * 0.22), 3.0, 0.07);
+      m *= (f.x < 0.2 || f.y < 0.24) ? 0.8 : 1.0;
+      if (h21(floor(g) + 5.0) > 0.975) { m *= 0.8; add = vec3(0.0, 0.03, 0.0); }
+    } else if (c == 7) {
+      m = h21(p.xz * 5.0) > 0.8 ? 0.55 : 1.0;
+    } else if (c == 8) {
+      vec3 tn = normalize(vec3(n.z, 0.0, -n.x) + 1e-5);
+      float s = p.y / max(0.3, sqrt(max(0.0, 1.0 - n.y * n.y)));
+      vec2 g = vec2(dot(p, tn) / 0.5, s / 0.5); g.x += mod(floor(g.y), 2.0) * 0.5;
+      vec2 f = fract(g);
+      m = tone(h21(floor(g)), 4.0, 0.15);
+      m *= f.y < 0.28 ? 0.62 : (f.y > 0.76 ? 1.14 : 1.0);
+      m *= f.x < 0.2 ? 0.84 : 1.0;
+    } else if (c == 9) {
+      // Dachpappe: Bahnen mit Nähten, Kies, geflickte Stellen
+      vec2 g = uv / vec2(6.0, 1.5); g.x += h21(vec2(floor(g.y), 3.0));
+      vec2 f = fract(g);
+      m = tone(h21(floor(g)), 4.0, 0.08) * tone(h21(uv * 4.0), 3.0, 0.05);
+      m *= f.y < 0.1 ? 0.7 : (f.y < 0.19 ? 1.1 : 1.0);
+      m *= f.x < 0.03 ? 0.76 : 1.0;
+      if (h21(uv * 0.5) > 0.9) m *= 0.86;
+    } else if (c == 10) {
+      vec2 q = faceUv(p, n);
+      vec2 g = vec2(q.x / 1.7, q.y / 0.27); g.x += h21(vec2(floor(g.y), 9.0));
+      vec2 f = fract(g);
+      m = tone(h21(floor(g)), 4.0, 0.13);
+      m *= f.y < 0.26 ? 0.62 : (f.y > 0.78 ? 1.12 : 1.0);
+      m *= f.x < 0.05 ? 0.66 : 1.0;
+      m *= h21(vec2(q.x * 2.4, q.y * 9.0)) > 0.86 ? 0.84 : 1.0;
+    } else if (c == 11) {
+      vec2 q = faceUv(p, n);
+      vec2 g = q / vec2(0.62, 0.3); g.x += mod(floor(g.y), 2.0) * 0.5;
+      vec2 f = fract(g);
+      m = tone(h21(floor(g)), 4.0, 0.14);
+      if (f.y < 0.26 || f.x < 0.13) m *= 0.68;
+    } else if (c == 12) {
+      vec2 q = faceUv(p, n);
+      m = tone(h21(q * vec2(1.4, 5.0)), 3.0, 0.07);
+      if (h21(q * 5.0) > 0.965) { m *= 0.75; add = vec3(0.05, 0.015, 0.0); }  // Rost
+    } else if (c == 13) {
+      // Laub: Büschel in vier Tönen, oben heller
+      float h = h31(p * 3.4), h2 = h31(p * 1.5 + 7.0);
+      float l = dot(normalize(n), vec3(0.42, 0.80, 0.42)) * 0.5 + 0.5;
+      float s = floor(clamp(l + (h - 0.5) * 0.42 + (h2 - 0.5) * 0.3, 0.0, 0.99) * 4.0) / 3.0;
+      m = mix(0.42, 1.42, s);
+      add = vec3(0.05, 0.035, 0.0) * step(0.9, s);
+      return col * m + add;
+    } else if (c == 15) {
+      vec2 g = p.xz / vec2(1.15, 0.52); g.x += mod(floor(g.y), 2.0) * 0.5;
+      vec2 f = fract(g);
+      m = tone(h21(floor(g)), 4.0, 0.15);
+      if (f.x < 0.085 || f.y < 0.17) m *= 0.55;
+      else if (f.y > 0.84) m *= 1.12;
+      if (h21(p.xz * 6.0) > 0.95) m *= 0.8;
+    } else if (c == 16) {
+      vec2 q = faceUv(p, n);
+      m = tone(h21(q * 1.1), 3.0, 0.045) * tone(h21(q * 4.0), 3.0, 0.03);
+      float drip = h21(vec2(q.x * 2.2, 4.0));
+      if (drip > 0.86 && fract(q.y * 0.17 + drip * 7.0) > 0.45) m *= 0.86;
+    }
+    return mix(col, col * m + add, k);
+  }
+`;
+
+// Durchblick: Fragmente im Zylinder zwischen Figur und Kamera verwerfen
+export function cutawayShader(shader, cut) {
+  Object.assign(shader.uniforms, cut);
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 cutP = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        cutP = instanceMatrix * cutP;
+      #endif
+      vCutW = (modelMatrix * cutP).xyz;`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;\nuniform vec3 uCutPos; uniform vec3 uCutDir; uniform float uCutOn; uniform float uCutR;')
+    .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      float cutRim = 0.0;
+      if (uCutOn > 0.5 && uCutR > 0.05) {
+        vec3 d = vCutW - uCutPos;
+        float t = dot(d, uCutDir);
+        float perp = length(d - t * uCutDir);
+        if (t > 1.5 && vCutW.y > 2.2) {
+          if (perp < uCutR) discard;
+          cutRim = step(perp, uCutR + 0.45);
+        }
+      }`)
+    .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 - 0.7 * cutRim;');
+}
+
+function surfaceShader(shader) {
+  Object.assign(shader.uniforms, surfaceUniforms);
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float aCell;\nvarying float vSurf;\nvarying vec3 vSurfP;\nvarying vec3 vSurfN;\nvarying vec2 vSurfUv;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = aCell; vSurfP = position; vSurfN = normal; vSurfUv = uv;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>\nvarying float vSurf;\nvarying vec3 vSurfP;\nvarying vec3 vSurfN;\nvarying vec2 vSurfUv;\nuniform float uNight; uniform float uWave;\n${HASH}\n${PATTERN}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      // Laub: ausgefranster Umriss statt glatter Kugelkante
+      if (vSurf > 12.5 && vSurf < 13.5 && normalize(vNormal).z < 0.16 + 0.34 * h31(vSurfP * 3.4)) discard;
+      diffuseColor.rgb = surfPattern(diffuseColor.rgb, vSurf, vSurfP, vSurfN, vSurfUv);`)
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if (vSurf > 13.5 && vSurf < 14.5) totalEmissiveRadiance += diffuseColor.rgb * (0.15 + 1.9 * uNight);`);
+}
+
+// cut: Uniforms des Durchblicks oder null (Boden, Innenraum)
+export function makeSurfaceMaterial(cut = null, opts = {}) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, ...opts });
+  mat.onBeforeCompile = (shader) => { if (cut) cutawayShader(shader, cut); surfaceShader(shader); };
+  mat.customProgramCacheKey = () => `iso-surface-${cut ? 'cut' : 'plain'}`;
+  return mat;
+}
+
+// Fassaden: Atlas mit 16 Stilen, Putzfarbe je Gebäude, nachts beleuchtete Fenster
+export function makeFacadeMaterial(cut) {
+  const mat = new THREE.MeshStandardMaterial({ map: getFacadeAtlasTexture(), vertexColors: true, roughness: 0.9 });
+  mat.onBeforeCompile = (shader) => {
+    cutawayShader(shader, cut);
+    shader.uniforms.uNight = surfaceUniforms.uNight;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aCell;\nvarying float vCell;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvCell = aCell;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying float vCell;\nuniform float uNight;\n${HASH}`)
+      .replace('#include <map_fragment>', `
+        float winGlow = 0.0;
+        vec3 winCol = vec3(1.0, 0.70, 0.30);
+        {
+          vec2 f = fract(vMapUv);
+          float row = floor(vCell / 4.0 + 0.01);
+          float col = vCell - row * 4.0;
+          vec2 cuv = vec2((col + 0.016 + f.x * 0.968) / 4.0, (3.0 - row + 0.016 + f.y * 0.968) / 4.0);
+          // halbierte Ableitung: eine Mipstufe schärfer, damit Fensterkreuze hart bleiben
+          vec4 tx = textureGrad(map, cuv, dFdx(vMapUv) * 0.121, dFdy(vMapUv) * 0.121);
+          float tint = clamp((tx.a - 0.75) * 4.0, 0.0, 1.0);
+          float glass = clamp((0.75 - tx.a) * 4.0, 0.0, 1.0);
+          float mpp = max(length(dFdx(vCutW)), length(dFdy(vCutW)));
+          float k = 1.0 - smoothstep(0.28, 0.7, mpp);
+          vec3 wall = tx.rgb * mix(vec3(1.0), vColor, tint);
+          // Putz: Flecken, abgeplatzte Stellen mit Ziegel, dunkler Sockel
+          vec2 hp = vec2(vMapUv.x * 3.4 + floor(vColor.r * 97.0) * 7.0, vCutW.y);
+          float blot = h21(hp * 0.55), grain = h21(hp * 3.2);
+          float wm = 1.0 + (floor(blot * 3.0) - 1.0) * 0.05 + (floor(grain * 3.0) - 1.0) * 0.035;
+          wm *= 1.0 - 0.26 * step(vCutW.y + grain * 0.8, 1.3);
+          wall = mix(wall, wall * wm, tint * k);
+          vec2 pc = floor(hp / vec2(2.3, 1.7));
+          vec2 pf = fract(hp / vec2(2.3, 1.7)) - 0.5;
+          if (tint * k > 0.5 && h21(pc + 31.0) > 0.93 && dot(pf, pf) < 0.09 + 0.07 * grain) {
+            vec2 bg = hp / vec2(0.6, 0.3); bg.x += mod(floor(bg.y), 2.0) * 0.5;
+            vec2 bf = fract(bg);
+            wall = vec3(0.30, 0.10, 0.06) * ((bf.y < 0.3 || bf.x < 0.15) ? 0.6 : 1.0);
+          }
+          diffuseColor.rgb *= wall;
+          vec2 cellId = floor(vMapUv) + vec2(vColor.r * 97.0, vColor.g * 131.0 + vCell * 7.0);
+          float hw = h21(cellId * 13.0);
+          winGlow = glass * step(hw, 0.36) * uNight;
+          if (hw < 0.05) winCol = vec3(0.42, 0.62, 0.85);      // Fernseher
+          else if (hw < 0.16) winCol = vec3(1.0, 0.52, 0.18);
+        }
+      `)
+      .replace('#include <color_fragment>', '')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += winCol * winGlow * 0.7;');
+  };
+  mat.customProgramCacheKey = () => 'iso-facade';
+  return mat;
+}
