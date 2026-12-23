@@ -3,6 +3,8 @@ import { buildLut, LUT_SIZE } from './palette.js';
 
 export const MAX_LAMPS = 40;
 
+let lutData = null;   // die Tabelle ist für alle Bildketten gleich
+
 // Nachbearbeitung: Lichtinseln, Tonwerte, Konturen, dann feste Palette mit geordnetem Dithering
 export class PixelPost {
   constructor(renderer) {
@@ -17,7 +19,7 @@ export class PixelPost {
     this.target.depthTexture = new THREE.DepthTexture(800, 500);
     this.target.depthTexture.type = THREE.UnsignedIntType;
 
-    const lut = new THREE.Data3DTexture(buildLut(), LUT_SIZE, LUT_SIZE, LUT_SIZE);
+    const lut = new THREE.Data3DTexture(lutData || (lutData = buildLut()), LUT_SIZE, LUT_SIZE, LUT_SIZE);
     lut.format = THREE.RGBAFormat;
     lut.type = THREE.UnsignedByteType;
     lut.minFilter = lut.magFilter = THREE.NearestFilter;
@@ -139,6 +141,13 @@ export class PixelPost {
     this.scene = new THREE.Scene();
     this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material));
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  }
+
+  dispose() {
+    this.target.depthTexture.dispose();
+    this.target.dispose();
+    this.uniforms.tLut.value.dispose();
+    this.material.dispose();
   }
 
   get uniforms() { return this.material.uniforms; }

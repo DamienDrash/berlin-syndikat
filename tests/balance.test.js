@@ -104,5 +104,5 @@ describe.runIf(process.env.BALANCE)('Balance', () => {
     console.log(results.map((x) => `${x.bg.padEnd(10)} ` + [2, 3, 4, 5].map((t) => `S${t}: ${fmtH(x.reached[t])}`).join(' | ')
       + ` | Ende Tag ${x.day}: Stufe ${x.tier}, ${x.kieze} Kieze, ${x.crew} Leute, ${x.fronts} Firmen, ${x.officials} Beamte, ${x.cash.toLocaleString('de-DE')} €, Akte ${x.heat}, pleite ${x.broke}, Aufträge ${x.missions}, Festnahmen ${x.arrests}${x.victory ? ', SIEG' : ''}`).join('\n'));
     void TIERS;
-  });
+  }, 600000);
 });

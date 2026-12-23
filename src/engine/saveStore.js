@@ -2,8 +2,9 @@
 // Export/Import als Datei. Reines localStorage – nichts verlässt den Rechner.
 
 import { t } from '../i18n/index.js';
+import { clockMinutes, dayOf, minuteOfDay, offsetFor } from './gameClock.js';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export const SLOTS = ['auto', '1', '2', '3'];
 const PREFIX = 'berlin_syndikat_slot_';
 const META_KEY = 'berlin_syndikat_slots';
@@ -48,6 +49,14 @@ const MIGRATIONS = {
     if (s.day > 2 || (s.stats && s.stats.missions > 1)) s.tutorial.done = true;
     s.version = 5;
     return s;
+  },
+  // v5 → v6: eigene Uhr neben dem Wirtschaftstakt. Tag und Uhrzeit bleiben, wie sie zuletzt angezeigt wurden;
+  // laufende Fristen (Haft, Verletzungen, Einsätze) zählen weiter in Schritten und dauern gleich lang.
+  5: (s) => {
+    if (!Number.isFinite(s.hour)) s.hour = 0;
+    s.clockOffset = offsetFor(s, s.day, s.hour * 60);
+    s.version = 6;
+    return s;
   }
 };
 
@@ -86,8 +95,10 @@ export class SaveStore {
   }
 
   _describe(state, bytes) {
+    const old = state.clockOffset === undefined;   // Altbestand ohne eigene Uhr
+    const min = old ? 0 : clockMinutes(state);
     return {
-      orgName: state.orgName, bossName: state.bossName, day: state.day, hour: state.hour, tier: state.tier,
+      orgName: state.orgName, bossName: state.bossName, day: old ? state.day : dayOf(min), hour: old ? state.hour : Math.floor(minuteOfDay(min) / 60), tier: state.tier,
       cash: Math.round((state.dirtyCash || 0) + (state.cleanCash || 0)), version: state.version, savedAt: Date.now(), bytes
     };
   }

@@ -27,6 +27,8 @@ import { GamepadInput } from './gamepad.js';
 import { TouchControls, isTouchDevice } from '../ui/touchControls.js';
 import { t } from '../i18n/index.js';
 import { ISO_PITCH, ISO_ZOOM, yawForStreet, dominantStreet, snapToTexel } from './iso/isoCamera.js';
+import { daylight } from './iso/daylight.js';
+import { input } from './inputGlyphs.js';
 import { PixelPost } from './iso/pixelPost.js';
 import { makeSurfaceMaterial, makeFacadeMaterial, surfaceUniforms } from './iso/surface.js';
 import { S } from './iso/surfaceCodes.js';
@@ -700,45 +702,21 @@ export class BerlinWorld {
     this.shakeT = 0.4;
   }
 
+  // Uhrzeit in Stunden mit Nachkommateil; jedes Bild aufgerufen, gerechnet wird nur bei Änderung
   updateTimeOfDay(hour) {
-    const isDay = hour >= 7 && hour <= 17;
-    const isDusk = (hour >= 18 && hour <= 20) || (hour >= 5 && hour < 7);
-
-    // Warmes Licht über den Tag: goldene Sonne, rosa-oranger Abend, tiefblaue (nicht schwarze) Nacht
-    if (isDay) {
-      this.scene.background.set('#a9c8d6');
-      this.scene.fog.color.set('#c0b29d');
-      this.sunLight.color.set('#ffe2b0');
-      this.sunLight.intensity = 2.2;
-      this.hemiLight.color.set('#f4e8d4');
-      this.hemiLight.groundColor.set('#8f7a64');
-      this.hemiLight.intensity = 1.55;
-      this.fillLight.color.set('#c4cbd0');
-      this.fillLight.intensity = 0.8;
-      this.nightUniform.value = 0;
-    } else if (isDusk) {
-      this.scene.background.set('#c98a9c');
-      this.scene.fog.color.set('#875180');
-      this.sunLight.color.set('#ffb27a');
-      this.sunLight.intensity = 1.7;
-      this.hemiLight.color.set('#d8b7b4');
-      this.hemiLight.groundColor.set('#54405a');
-      this.hemiLight.intensity = 0.85;
-      this.fillLight.color.set('#8a86c0');
-      this.fillLight.intensity = 0.55;
-      this.nightUniform.value = 0.55;
-    } else {
-      this.scene.background.set('#1f2033');
-      this.scene.fog.color.set('#1f2033');
-      this.sunLight.color.set('#93a4e0');
-      this.sunLight.intensity = 0.95;
-      this.hemiLight.color.set('#7c86c4');
-      this.hemiLight.groundColor.set('#4a3f66');
-      this.hemiLight.intensity = 1.15;
-      this.fillLight.color.set('#5f6cb0');
-      this.fillLight.intensity = 0.4;
-      this.nightUniform.value = 1;
-    }
+    if (this._hour !== undefined && Math.abs(hour - this._hour) < 0.004) return;
+    this._hour = hour;
+    const d = daylight(hour);
+    this.scene.background.copy(d.bg);
+    this.scene.fog.color.copy(d.fog);
+    this.sunLight.color.copy(d.sun);
+    this.sunLight.intensity = d.sunI;
+    this.hemiLight.color.copy(d.sky);
+    this.hemiLight.groundColor.copy(d.ground);
+    this.hemiLight.intensity = d.hemi;
+    this.fillLight.color.copy(d.fill);
+    this.fillLight.intensity = d.fillI;
+    this.nightUniform.value = d.night;
     this._applyNight();
   }
 
@@ -849,6 +827,7 @@ export class BerlinWorld {
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       const k = e.key.toLowerCase();
+      input.use('keys');
       if (settings.actionsFor(k).includes('pause')) {
         e.preventDefault();
         if (this.cb.onPause) this.cb.onPause();
@@ -939,6 +918,7 @@ export class BerlinWorld {
   _pollPad(dt) {
     const pad = this.pad;
     const pressed = pad.poll();
+    if (pressed.length || Math.abs(pad.axes.lx) + Math.abs(pad.axes.ly) + pad.axes.rt + pad.axes.lt > 0.5) input.use('pad', pad.id);
     if (this.touch) this.touch.update();
     if (this.paused) {
       // Pausiert: nur Start (Pause beenden) zählt
@@ -1037,6 +1017,16 @@ export class BerlinWorld {
     _projV.set(x, y, z).project(this.camera);
     if (_projV.z > 1 || Math.abs(_projV.x) > 1.05 || Math.abs(_projV.y) > 1.05) return null;
     return { x: (_projV.x * 0.5 + 0.5) * w, y: (-_projV.y * 0.5 + 0.5) * h };
+  }
+
+  // Wie projectPoint, aber mit der Kamera, die gerade zeichnet (Innenraum); im Cockpit null
+  projectHint(a) {
+    if (this.cockpitActive) return null;
+    const cam = this.camera;
+    if (this.hideout.active) this.camera = this.hideout.cam;
+    const p = this.projectPoint(a.x, a.y, a.z);
+    this.camera = cam;
+    return p;
   }
 
   _canStandAt(x, z) {

@@ -3,6 +3,7 @@ import { Crowd } from './models.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
 import { MISSION_CATS, WEAPONS, VEHICLE_STATS, VEHICLE_CLASSES } from '../data/streetCatalog.js';
 import { sfx } from './sound.js';
+import { withKeys } from './inputGlyphs.js';
 import { t } from '../i18n/index.js';
 
 // ---------------------------------------------------------------------------
@@ -649,7 +650,7 @@ export class MissionRunner {
       const frac = pl.vehicleHp / pl.vehicleMaxHp;
       if (frac < 0.25 && !pl.vehicleBurn) {
         pl.vehicleBurn = 5;
-        if (!this.burnWarned && this.cb.onToast) { this.burnWarned = true; this.cb.onToast(t('Dein Fahrzeug brennt! Raus da (F)!'), 'error'); }
+        if (!this.burnWarned && this.cb.onToast) { this.burnWarned = true; this.cb.onToast(withKeys(t('Dein Fahrzeug brennt! Raus da ({vehicle})!')), 'error'); }
       }
       if (pl.vehicleBurn > 0) {
         pl.vehicleBurn -= dt;
@@ -721,6 +722,20 @@ export class MissionRunner {
     return null;
   }
 
+  // Hinweis, wenn die Fahrzeugtaste gerade etwas tun würde
+  vehicleHint() {
+    const pl = this.player, p = pl.pos;
+    if (pl.inVehicle) return pl.speed < 0.6 ? { action: 'vehicle', text: t('Aussteigen'), wait: 1 } : null;
+    if (pl.parked && Math.hypot(pl.parked.x - p.x, pl.parked.z - p.z) < 4.5) return { action: 'vehicle', text: t('Einsteigen') };
+    const traffic = this.world.traffic;
+    const pol = traffic.findNearestPolice(p.x, p.z, 4);
+    const veh = pol ? null : traffic.findNearestVehicle(p.x, p.z, 4);
+    if (!pol && !veh) return null;
+    const type = pol ? (pol.sek ? 'van' : 'police') : veh.model;
+    // Vorbeifahrende Wagen sollen nicht bei jedem Meter einen Hinweis auslösen
+    return { action: 'vehicle', text: t('{name} knacken', { name: VEHICLE_STATS[type]?.name || t('Fahrzeug') }), wait: 0.4 };
+  }
+
   _cancelCrack(msg) {
     if (!this.crack) return;
     if (this.crack.agent) this.crack.agent.frozen = false;
@@ -769,8 +784,8 @@ export class MissionRunner {
   }
 
   // -------------------------------------------------------------------------
-  update(dt, t) {
-    this.time = t;
+  update(dt, now) {
+    this.time = now;
     this.attackCd = Math.max(0, this.attackCd - dt);
     const street = this.world.mode === 'street';
     const p = this.player.pos;
@@ -787,7 +802,7 @@ export class MissionRunner {
     }
 
     // Lebensenergie regeneriert außerhalb von Kämpfen
-    if (t - this.lastHurt > 5 && this.health < this.maxHp) this.health = Math.min(this.maxHp, this.health + dt * (3 + (stats.ausdauer || 3) * 0.4));
+    if (now - this.lastHurt > 5 && this.health < this.maxHp) this.health = Math.min(this.maxHp, this.health + dt * (3 + (stats.ausdauer || 3) * 0.4));
     if (this.health > this.maxHp) this.health = this.maxHp;
 
     if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.hitFlash.visible = false; }
@@ -801,8 +816,8 @@ export class MissionRunner {
     const a = this.active;
     if (!a) { if (street && this.health <= 0) this._knockout(); return; }
     this.marker.visible = street && (a.step.type === 'goto' || a.step.type === 'drive' || a.step.type === 'hold');
-    this.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
-    this.markerMat.opacity = 0.25 + Math.sin(t * 3) * 0.08;
+    this.ring.scale.setScalar(1 + Math.sin(now * 4) * 0.08);
+    this.markerMat.opacity = 0.25 + Math.sin(now * 3) * 0.08;
 
     if (!street) return;
 
@@ -862,7 +877,7 @@ export class MissionRunner {
     }
 
     if (this.active && this.escorts.length && st.type !== 'fight') this._updateEscortsFollow(dt);
-    this._writeCrowds(t);
+    this._writeCrowds(now);
 
     if (this.active && this.health <= 0) this._knockout();
   }
@@ -1119,14 +1134,14 @@ export class MissionRunner {
       const left = this.enemies.filter((e) => e.hp > 0).length;
       text = t('{text} – noch {n}', { text: st.text, n: left });
     }
-    if (st.type === 'drive' && !this.player.inVehicle) text = t('{text} (Fahrzeug knacken: F)', { text: st.text });
+    if (st.type === 'drive' && !this.player.inVehicle) text = t('{text} (Fahrzeug knacken: {vehicle})', { text: st.text });
     if (st.type === 'hold' && st.inVehicle && !this.player.inVehicle) text = t('{text} (im Fahrzeug)', { text: st.text });
     return {
       title: a.job.name,
       cat: a.job.cat,
       step: a.stepIdx + 1,
       steps: a.job.steps.length,
-      text,
+      text: withKeys(text),
       dist: (st.type === 'goto' || st.type === 'drive') ? Math.round(a.dist || 0) : null,
       progress,
       timeLeft: a.job.timeLimit ? Math.max(0, Math.ceil(a.timeLeft)) : null

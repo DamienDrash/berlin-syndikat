@@ -317,7 +317,7 @@ export function makeFacadeMaterial(cut) {
           diffuseColor.rgb *= wall;
           vec2 cellId = floor(vMapUv) + vec2(vColor.r * 97.0, vColor.g * 131.0 + vCell * 7.0);
           float hw = h21(cellId * 13.0);
-          winGlow = glass * step(hw, 0.36) * uNight;
+          winGlow = glass * step(hw, 0.36) * smoothstep(hw * 1.7, hw * 1.7 + 0.3, uNight);   // jedes Fenster geht für sich an
           if (hw < 0.05) winCol = vec3(0.42, 0.62, 0.85);      // Fernseher
           else if (hw < 0.16) winCol = vec3(1.0, 0.52, 0.18);
         }

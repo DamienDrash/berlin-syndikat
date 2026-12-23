@@ -8,6 +8,7 @@ import {
 } from '../data/streetCatalog.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
 import { SaveStore, SAVE_VERSION } from './saveStore.js';
+import { STEP_SECONDS, STEPS_PER_ROUND, stepsOf, clockMinutes, dayOf, minuteOfDay, timeText, spanText, offsetFor } from './gameClock.js';
 import { t, eur } from '../i18n/index.js';
 
 const TIER_UPKEEP = [0, 80, 350, 1400, 4500];   // Unterschlupf, Fahrzeuge, Handys, Anwälte pro Tag
@@ -84,8 +85,10 @@ export class GameEngine {
       orgName,
       bossName,
       tier: 1,
+      // Wirtschaftstakt (Runde und Schritt), nicht die Uhr: siehe gameClock.js
       day: 1,
       hour: 14,
+      clockOffset: 0,
       dirtyCash: bg.cash,
       cleanCash: 0,
       respect: 0,
@@ -134,6 +137,7 @@ export class GameEngine {
       victory: false,
       logs: [t('{boss}, {bg}, steht allein an der {kiez}. Wenig Geld, keine Leute – nur ein Ziel: Berlin.', { boss: bossName, bg: bg.name, kiez: home.name })]
     };
+    state.clockOffset = offsetFor(state, 1, 14 * 60);   // Beginn: Tag 1, 14:00 Uhr
     this._recalcControl(state);
     return state;
   }
@@ -184,7 +188,15 @@ export class GameEngine {
   // -------------------------------------------------------------------------
   // Abfragen
   // -------------------------------------------------------------------------
-  get now() { return (this.state.day - 1) * 24 + this.state.hour; }
+  get now() { return stepsOf(this.state); }
+  // Sichtbare Uhr: Minuten seit Tag 1, 00:00 (läuft zwischen den Schritten weiter)
+  get clock() { return clockMinutes(this.state, this.hourAccumulator / STEP_SECONDS); }
+  get clockDay() { return dayOf(this.clock); }
+  get clockHour() { return minuteOfDay(this.clock) / 60; }
+  clockText() { return timeText(this.clock); }
+  clockAt(step) { return timeText(clockMinutes(this.state, 0, step)); }
+  nextPayday() { return this.clockAt((Math.floor(this.now / STEPS_PER_ROUND) + 1) * STEPS_PER_ROUND); }
+  setClock(hour) { this.state.clockOffset = offsetFor(this.state, this.clockDay, hour * 60); }
   tier() { return TIERS[this.state.tier - 1]; }
   nextTier() { return TIERS[this.state.tier] || null; }
   kiezDef(id) { return KIEZ_DEF.get(id); }
@@ -320,10 +332,10 @@ export class GameEngine {
   // -------------------------------------------------------------------------
   // Aufstieg
   // -------------------------------------------------------------------------
-  tierChecklist(t = this.nextTier()) {
-    if (!t) return [];
+  tierChecklist(next = this.nextTier()) {
+    if (!next) return [];
     const s = this.state;
-    const r = t.req;
+    const r = next.req;
     const list = [];
     if (r.respect) list.push({ label: t('{n} Respekt', { n: r.respect }), ok: s.respect >= r.respect, have: Math.round(s.respect) });
     if (r.dirty) list.push({ label: t('{sum} Schwarzgeld', { sum: fmt(r.dirty) }), ok: s.dirtyCash >= r.dirty, have: fmt(s.dirtyCash) });
@@ -654,11 +666,11 @@ export class GameEngine {
   ambushJob(rivalId) {
     const r = this.rival(rivalId);
     if (!r || this.activeJob || this.isJailed()) return null;
-    const t = this.state.tier;
+    const tier = this.state.tier;
     const job = {
       id: 'ambush', uid: 'ambush', cat: 'gewalt', name: t('Überfall: {gang}', { gang: r.name }), desc: '',
-      steps: [{ type: 'fight', enemies: { count: 1 + t, hp: 55 + t * 12, weapon: t >= 3 ? 'pistole' : (t >= 2 ? 'messer' : 'faust') }, rival: true, text: t('Leute von {gang} greifen dich an!', { gang: r.name }) }],
-      reward: { dirty: 250 * t, respect: 12, rivalHit: 3 }
+      steps: [{ type: 'fight', enemies: { count: 1 + tier, hp: 55 + tier * 12, weapon: tier >= 3 ? 'pistole' : (tier >= 2 ? 'messer' : 'faust') }, rival: true, text: t('Leute von {gang} greifen dich an!', { gang: r.name }) }],
+      reward: { dirty: 250 * tier, respect: 12, rivalHit: 3 }
     };
     this.activeJob = { uid: 'ambush', job, rivalId, started: performance.now() };
     return job;
@@ -835,7 +847,7 @@ export class GameEngine {
     }
     s.player.armor = 0;
     if (this.activeJob) this.failMission(this.activeJob.uid, t('Festnahme'));
-    const msg = t('FESTNAHME! {sum} Schwarzgeld beschlagnahmt{lost}, {h} h U-Haft.', { sum: fmt(seized), lost, h: hours });
+    const msg = t('FESTNAHME! {sum} Schwarzgeld beschlagnahmt{lost}, {span} U-Haft.', { sum: fmt(seized), lost, span: spanText(hours) });
     this.log(msg);
     this._emit();
     return msg;
@@ -846,7 +858,7 @@ export class GameEngine {
     s.weakUntil = this.now + 36;
     s.watchUntil = this.now + 72;
     s.wanted = 0;
-    this.log(t('{boss} ist wieder draußen – ausgezehrt und unter Beobachtung (3 Tage).', { boss: s.bossName }));
+    this.log(t('{boss} ist wieder draußen – ausgezehrt und unter Beobachtung ({span}).', { boss: s.bossName, span: spanText(72) }));
     if (this.cb.onBossReleased) this.cb.onBossReleased();
   }
 
@@ -933,7 +945,7 @@ export class GameEngine {
     const m = this._addMember(roleId, { type: 'soeldner', loyal: 40, boost: 6 + s.tier * 2 });
     m.wage = c.wage;
     m.name = t('{name} „Söldner“', { name: m.name.split(' ')[0] });
-    const msg = t('{name} ({role}) arbeitet für dich – solange das Geld stimmt ({sum}/Tag).', { name: m.name, role: role.name, sum: fmt(c.wage) });
+    const msg = t('{name} ({role}) arbeitet für dich – solange das Geld stimmt ({sum}/Runde).', { name: m.name, role: role.name, sum: fmt(c.wage) });
     this.log(msg);
     this._emit();
     return { ok: true, msg };
@@ -1260,7 +1272,7 @@ export class GameEngine {
     const chance = this.opChance(opId, uids);
     uids.forEach((u) => { const m = this.member(u); m.status = 'einsatz'; });
     s.ops.push({ uid: `op_${Date.now()}`, opId, kiezId, members: uids, endsAt: this.now + op.hours, chance });
-    const msg = t('{op} gestartet ({n} % Erfolgschance, {h} h).', { op: op.name, n: Math.round(chance * 100), h: op.hours });
+    const msg = t('{op} gestartet ({n} % Erfolgschance, {span}).', { op: op.name, n: Math.round(chance * 100), span: spanText(op.hours) });
     this.log(msg);
     this._emit();
     return { ok: true, msg };
@@ -1647,7 +1659,7 @@ export class GameEngine {
     });
   }
 
-  // daily: Wachstum & Ausbreitung (Mitternacht), sonst Angriffe (Mittag)
+  // daily: Wachstum & Ausbreitung (Ende der Runde), sonst Angriffe (Mitte der Runde)
   _rivalAI(daily = false) {
     const s = this.state;
     s.rivals.forEach((r) => {
@@ -1879,7 +1891,7 @@ export class GameEngine {
     const cost = 1500 * this.state.tier;
     this._openEvent({
       id: 'razzia_warnung', title: t('Tipp vom Maulwurf: Razzia steht bevor'), tag: t('WARNUNG'),
-      desc: t('Dein Kontakt bei der Polizei warnt dich: Morgen früh geht eine Hundertschaft in {kiez} rein.', { kiez: kd.name }),
+      desc: t('Dein Kontakt bei der Polizei warnt dich: Gleich geht eine Hundertschaft in {kiez} rein.', { kiez: kd.name }),
       choices: [
         { label: t('Ware und Kasse wegschaffen ({sum})', { sum: fmt(cost) }), canUse: (e) => e.state.dirtyCash >= cost, effect: (e) => { e.state.dirtyCash -= cost; e.addHeat(-6); return t('Die Beamten finden in {kiez} nur leere Räume.', { kiez: kd.name }); } },
         { label: t('Riskieren'), effect: (e) => { if (Math.random() < 0.5) { e._executeRaid(k); return t('Die Razzia in {kiez} trifft dich.', { kiez: kd.name }); } return t('Die Razzia wurde kurzfristig abgesagt. Glück gehabt.'); } }
@@ -1896,7 +1908,7 @@ export class GameEngine {
       choices: [
         { label: t('Top-Kanzlei beauftragen ({sum} sauber, Akte –35)', { sum: fmt(lawyer) }), canUse: (e) => e.state.cleanCash >= lawyer, effect: (e) => { e.state.cleanCash -= lawyer; e.addHeat(-35); return t('Formfehler, Beweisverwertungsverbot – der Haftbefehl wird aufgehoben.'); } },
         { label: t('Untertauchen (–25 % Schwarzgeld, –40 Respekt, Akte –25)'), effect: (e) => { e.state.dirtyCash = Math.round(e.state.dirtyCash * 0.75); e.state.respect = Math.max(0, e.state.respect - 40); e.addHeat(-25); return t('Du verschwindest für eine Weile ins Ausland. Deine Leute halten die Stellung.'); } },
-        { label: t('Stellen (72 h Haft, –40 % Schwarzgeld, Akte auf 25)'), effect: (e) => { e.state.dirtyCash = Math.round(e.state.dirtyCash * 0.6); e.state.heat = 25; e.state.jailUntil = e.now + 72; e.state.crew.forEach((c) => { c.loyal = Math.max(0, c.loyal - 15); }); return t('Du sitzt in Moabit ein. Draußen läuft das Geschäft ohne dich weiter.'); } }
+        { label: t('Stellen ({span} Haft, –40 % Schwarzgeld, Akte auf 25)', { span: spanText(72) }), effect: (e) => { e.state.dirtyCash = Math.round(e.state.dirtyCash * 0.6); e.state.heat = 25; e.state.jailUntil = e.now + 72; e.state.crew.forEach((c) => { c.loyal = Math.max(0, c.loyal - 15); }); return t('Du sitzt in Moabit ein. Draußen läuft das Geschäft ohne dich weiter.'); } }
       ]
     });
   }
@@ -1907,13 +1919,13 @@ export class GameEngine {
   tick(dt) {
     if (this.paused || this.speed === 0) return;
     this.state.playMinutes = (this.state.playMinutes || 0) + dt / 60;
-    // Autosave alle 90 s Spielzeit (zusätzlich zum täglichen Speichern)
+    // Autosave alle 90 s Spielzeit (zusätzlich zum Speichern je Runde)
     this.autosaveT = (this.autosaveT || 0) + dt;
     if (this.autosaveT >= 90) { this.autosaveT = 0; this.save('auto'); }
     if (this.activeEvent) return;
     this.hourAccumulator += dt * this.speed;
-    while (this.hourAccumulator >= 1.6) {
-      this.hourAccumulator -= 1.6;
+    while (this.hourAccumulator >= STEP_SECONDS) {
+      this.hourAccumulator -= STEP_SECONDS;
       this._advanceHour();
     }
     this.eventTimer -= dt * this.speed;
@@ -2022,7 +2034,7 @@ export class GameEngine {
     const paid = Math.max(0, s.dirtyCash + s.cleanCash);
     s.dirtyCash = 0;
     s.cleanCash = 0;
-    this.log(t('KASSE LEER! Nur {sum} für Löhne und Kosten da ({n}. Tag in Folge).', { sum: fmt(paid), n: s.unpaidDays }));
+    this.log(t('KASSE LEER! Nur {sum} für Löhne und Kosten da ({n}. Runde in Folge).', { sum: fmt(paid), n: s.unpaidDays }));
     if (this.cb.onToast) this.cb.onToast(t('Die Kasse ist leer – deine Leute bekommen keinen Lohn!'), 'error');
     // Söldner gehen sofort
     s.crew.filter((m) => m.type === 'soeldner' && m.status !== 'einsatz').forEach((m) => {
@@ -2141,7 +2153,7 @@ export class GameEngine {
 
   // -------------------------------------------------------------------------
   log(msg) {
-    this.state.logs.unshift(`[${t('Tag {day}', { day: this.state.day })} · ${String(this.state.hour).padStart(2, '0')}:00] ${msg}`);
+    this.state.logs.unshift(`[${t('Tag {day}', { day: this.clockDay })} · ${this.clockText()}] ${msg}`);
     if (this.state.logs.length > 60) this.state.logs.pop();
     if (this.cb.onTicker) this.cb.onTicker(msg);
   }

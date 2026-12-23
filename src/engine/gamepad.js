@@ -45,6 +45,7 @@ export class GamepadInput {
     const p = this._pad();
     if (!p) { this.connected = false; this.axes = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0 }; this.prev = []; return []; }
     this.connected = true;
+    this.id = p.id || '';
     const b = (i) => (p.buttons[i] ? p.buttons[i].value || (p.buttons[i].pressed ? 1 : 0) : 0);
     this.axes = {
       lx: dz(p.axes[0] || 0), ly: dz(p.axes[1] || 0),
