@@ -71,7 +71,7 @@ export default {
           ICH('Ich geh hinterher.', 'I\'ll follow him.'),
           H('Hinterher, nicht drauf! Ich will wissen, wo er hingeht, nicht wo er blutet.', 'Follow him, don\'t flatten him! I want to know where he goes, not where he bleeds.')
         ] },
-        { type: 'tail', from: 'karl_marx_str', to: 'hermannplatz', who: 'moewes', text: ['Folge Möwes unauffällig', 'Follow Möwes without being noticed'] },
+        { type: 'tail', from: 'karl_marx_nord', to: 'hermannplatz', who: 'moewes', text: ['Folge Möwes unauffällig', 'Follow Möwes without being noticed'] },
         { type: 'talk', at: 'hermannplatz', who: 'yusuf', text: ['Sieh dir das Klingelschild an', 'Have a look at the doorbell'], lines: [
           ERZ('Drittes Schild von oben. Kein Name, nur ein Aufkleber: Forderungen aller Art.', 'Third plate from the top. No name, just a sticker: Claims of all kinds.'),
           Y('Psst. Ich bin dir gefolgt, wie du ihm gefolgt bist. Du bist besser geworden, glaub ich.', 'Psst. I followed you following him. You\'re getting better, I think.'),

@@ -19,7 +19,34 @@ const netOf = (r, car) => r.world.traffic.nets[car ? 'car' : 'foot'];
 const revOf = (r) => r.world.traffic.netRev || 0;
 const arrivedOnFoot = (r, a, d = 4.2) => a.target && a.target.snapped && a.dist < d && !r.player.inVehicle;
 
-// Punkt neben der Straße, an dem jemand stehen kann
+// Platz auf dem Gehweg an einem Straßenpunkt: frei begehbar, auf keiner Fahrbahn und möglichst gut zu sehen
+export function besideRoad(world, x, z, w = 6) {
+  const segs = [];
+  world.tiles.roadsNear(x, z, 40, (r) => r.c <= 6).forEach((r) => {
+    const p = r.pts;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      if (Math.min(Math.hypot(p[i] - x, p[i + 1] - z), Math.hypot(p[i + 2] - x, p[i + 3] - z)) < 120) segs.push([p[i], p[i + 1], p[i + 2] - p[i], p[i + 3] - p[i + 1], r.w / 2]);
+    }
+  });
+  const onRoad = (a, b) => segs.some(([sx, sz, dx, dz, h]) => {
+    const u = Math.max(0, Math.min(1, ((a - sx) * dx + (b - sz) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(sx + dx * u - a, sz + dz * u - b) < h + 0.5;
+  });
+  const yaw = world.footYawAt(x, z) || 0;
+  let best = null, low = Infinity;
+  for (let d = w / 2 + 1.3; d < w / 2 + 14 && low > 0.6; d += 1.4) {
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2 + 0.2, nx = x + Math.sin(ang) * d, nz = z + Math.cos(ang) * d;
+      if (!onRoad(nx, nz) && [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].every(([ox, oz]) => world._canStandAt(nx + ox, nz + oz))) {
+        const cover = world.tiles.coverAt(nx, nz, yaw) + (d - w / 2) * 0.03;
+        if (cover < low) { low = cover; best = { x: nx, z: nz }; }
+      }
+    }
+  }
+  return best || standNear(world, x, z);
+}
+
+// Punkt in der Nähe, an dem jemand stehen kann
 export function standNear(world, x, z, dist = 3.4) {
   for (let ring = 0; ring < 4; ring++) {
     for (let i = 0; i < 8; i++) {
@@ -34,8 +61,12 @@ export function standNear(world, x, z, dist = 3.4) {
 // Gesprächspartner steht am Ziel, sobald die Umgebung geladen ist
 function placeActor(r, a, st) {
   if (a.actor || !a.target || !a.target.snapped || !st.who) return;
-  const s = standNear(r.world, a.target.x, a.target.z, 2.6);
+  const s = besideRoad(r.world, a.target.x, a.target.z, a.target.w);
   a.actor = r.addActor(st.who, s.x, s.z);
+  a.actor.heading = Math.atan2(a.target.x - s.x, a.target.z - s.z);
+  Object.assign(a.target, s);
+  r.marker.position.set(s.x, 0, s.z);
+  a.dist = near2(s, r.player.pos);
 }
 
 function openTalk(r, a, st, lines) {

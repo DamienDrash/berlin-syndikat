@@ -14,6 +14,7 @@ export const PLACES = {
   reuterplatz: p(52.4893, 13.4302, 'Reuterplatz'),
   maybachufer: p(52.4926, 13.4300, 'Maybachufer'),
   karl_marx_str: p(52.4770, 13.4395, 'Karl-Marx-Straße'),
+  karl_marx_nord: p(52.4843, 13.4283, 'Karl-Marx-Straße, Ecke Hermannplatz', 'Karl-Marx-Straße, near Hermannplatz'),
   werkstatt: p(52.4690, 13.4320, 'Werkstatt, Hermannstraße', 'Garage, Hermannstraße'),
   oranienplatz: p(52.5023, 13.4157, 'Oranienplatz'),
   aziz_lokal: p(52.4990, 13.4262, 'Restaurant von Onkel Aziz', 'Uncle Aziz\'s restaurant'),

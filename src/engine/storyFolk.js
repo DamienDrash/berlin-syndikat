@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Crowd } from './models.js';
 import { CAST } from '../data/story/cast.js';
-import { standNear } from './storySteps.js';
+import { besideRoad } from './storySteps.js';
 import { settings } from './settings.js';
 
 // ---------------------------------------------------------------------------
@@ -13,7 +13,7 @@ const SEE = 150;           // ab dieser Entfernung steht die Figur da
 const TALK = 3.2;
 
 export class StoryFolk {
-  // cb: { book, clockDay(), hour(), say(at, text), storyFor(contact) → Geschichte mit offenem Kapitel, start(arcId), met(folk) }
+  // cb: { book, clockDay(), hour(), say(at, text), storyFor(folk) → Geschichte mit offenem Kapitel, waitsAt(folk) → Ort, an dem sie beginnt, start(arcId), met(folk) }
   constructor(world) {
     this.world = world;
     this.cb = null;
@@ -35,6 +35,9 @@ export class StoryFolk {
   // Wo ist die Person gerade? null = nicht unterwegs
   spotOf(f) {
     const b = this.cb.book;
+    // Wer etwas von dir will, wartet dort, wo die Geschichte beginnt
+    const wait = this.cb.waitsAt(f);
+    if (wait) { if (!f._wait || f._wait.at !== wait) f._wait = { at: wait }; return f._wait; }
     if (f.if && !b.test(f.if)) return null;
     return f.spots.find((s) => b.test({ hours: s.hours }) && (!s.if || b.test(s.if))) || null;
   }
@@ -61,7 +64,7 @@ export class StoryFolk {
       if (this.near.some((n) => n.f === w.f)) return;
       if (!this.world.tiles.isLoadedAt(w.q.x, w.q.z)) return;
       const road = this.world.tiles.nearestRoadPoint(w.q.x, w.q.z, 6) || w.q;
-      const at = standNear(this.world, road.x, road.z, 4.2);
+      const at = besideRoad(this.world, road.x, road.z, road.w);
       const slot = Array.from({ length: MAX }, (_, i) => i).find((i) => !this.near.some((n) => n.slot === i));
       if (slot === undefined) return;
       this.crowd.setLook(slot, CAST[w.f.who].look);

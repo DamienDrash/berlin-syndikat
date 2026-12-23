@@ -24,14 +24,15 @@ export class Speech {
 
   clear() { this.list.forEach((b) => b.el.remove()); this.list = []; }
 
-  update(dt, visible) {
+  // lift: Platz lassen für den Tastenhinweis über derselben Figur
+  update(dt, visible, lift = 0) {
     if (!this.list.length) return;
     this.list = this.list.filter((b) => {
       b.left -= dt;
       if (b.left <= 0) { b.el.remove(); return false; }
       const p = visible ? this.world.projectPoint(b.at.x, 3.7, b.at.z) : null;
       b.el.classList.toggle('hidden', !p);
-      if (p) b.el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
+      if (p) b.el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y - lift)}px) translate(-50%, -100%)`;
       return true;
     });
   }

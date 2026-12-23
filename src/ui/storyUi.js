@@ -1,6 +1,7 @@
 import { Dialog } from './dialog.js';
 import { Speech } from './speech.js';
-import { portraitImg } from './portrait.js';
+import { portraitImg, FACES } from './portrait.js';
+import { CONTACTS } from '../data/streetCatalog.js';
 import { StoryFolk } from '../engine/storyFolk.js';
 import { tx, ask, opt, ERZ } from '../data/story/dsl.js';
 import { CAST, CONTACT_CAST } from '../data/story/cast.js';
@@ -14,6 +15,9 @@ import { t, eur } from '../i18n/index.js';
 // Verbindet Geschichten mit Oberfläche und Welt: Gespräche, Start und Unterbrechung,
 // Akte-Kapitel, Taxi zu fernen Orten, Warten im Hinterzimmer, Kontakte auf der Straße.
 // ---------------------------------------------------------------------------
+// Lena zeigt sich erst im Lauf ihrer Geschichte
+CONTACTS.forEach((c) => { const who = CONTACT_CAST[c.id]; if (who) FACES.set(c.name.split(' (')[0], CAST[who === 'lena' ? 'lena_stimme' : who].face); });
+
 const TAXI = 40;
 const TAXI_FROM = 1300;       // ab dieser Entfernung (Meter) bietet sich ein Taxi an
 const OWN_WAY = ['escort', 'deliver', 'race'];
@@ -34,7 +38,7 @@ export class StoryUi {
     this.book = engine.story;
     this.dialog = new Dialog({
       boss: () => ({ name: engine.state.bossName, face: bossFace() }),
-      onToggle: () => { world.keys.clear(); world.fireHeld = false; if (ui.shell) ui.shell._syncPause(); }
+      onToggle: (open) => { if (open) this.speech.clear(); world.keys.clear(); world.fireHeld = false; if (ui.shell) ui.shell._syncPause(); }
     });
     this.speech = new Speech(world);
     this.folk = new StoryFolk(world);
@@ -53,7 +57,12 @@ export class StoryUi {
     this.folk.attach(data.FOLK, {
       book: this.book,
       say: (at, pair) => this.speech.say(at, tx(pair)),
-      storyFor: (f) => (this.engine.isJailed() ? null : this.book.arcs.find((a) => a.contact === f.contact && f.contact && this.book.status(a) === 'offen' && !a.away)?.id || null),
+      storyFor: (f) => (this.engine.isJailed() ? null : this.book.arcs.find((a) => a.contact === f.contact && f.contact && this.book.status(a) === 'offen')?.id || null),
+      waitsAt: (f) => {
+        const a = f.contact && this.book.arcs.find((x) => x.contact === f.contact && this.book.status(x) === 'offen');
+        const st = a && this.book.currentStep(a);
+        return st && st.who === f.who ? st.at : null;
+      },
       start: (id) => this.start(id),
       met: (f, s) => this._met(f, s)
     });
@@ -115,7 +124,7 @@ export class StoryUi {
   // --- jedes Bild ---------------------------------------------------------------
   update(dt, elapsed) {
     const w = this.world, street = w.mode === 'street' && !w.hideout.active;
-    this.speech.update(this.open ? 0 : dt, street && !this.ui.journalOpen);
+    this.speech.update(this.open ? 0 : dt, street && !this.ui.journalOpen, this.ui._hint ? 62 : 0);
     this.folk.update(w.paused ? 0 : dt, elapsed, street);
     if (street && !this.open && !w.paused) this._offerTaxi();
   }
@@ -223,7 +232,8 @@ export class StoryUi {
   }
 
   _face(arc, size) {
-    const who = CONTACT_CAST[arc.contact] || arc.who;
+    const known = CONTACT_CAST[arc.contact] || arc.who;
+    const who = arc.hidden && !this.book.test(arc.hidden.until) ? arc.hidden.who : known;
     return portraitImg(`cast:${who}`, CAST[who] ? CAST[who].face : {}, size);
   }
 

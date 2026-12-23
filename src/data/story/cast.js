@@ -18,6 +18,7 @@ export const CAST = {
   dragan: f('Dragan', '#e0b08a', '#8a8a8a', '#3a659a', '#2c4650', [K.GLATZE, O.STREIFEN, G.NICHTS], { hairStyle: 'glatze', beard: true, brille: true, bg: '#bfdbe6', accent: '#c2352a' }),
   kalle: f('Kalle', '#e8b996', '#d6b370', '#16181c', '#26292e', [K.KURZ, O.JACKE, G.NICHTS], { hairStyle: 'kurz', scar: true, bg: '#e2cbe6' }),
   lena: f('Lena', '#eab98b', '#9b3b23', '#d79a2c', '#3f3f46', [K.DUTT, O.MANTEL, G.TASCHE], { hairStyle: 'lang', female: true, bg: '#d7e7b5' }),
+  lena_stimme: f('Lena', '#4a3c34', '#2a211c', '#332a25', '#332a25', [K.KURZ, O.MANTEL, G.NICHTS], { hairStyle: 'lang', female: true, bg: '#b8ab94' }),   // nur am Telefon
   ivo: f('Ivo', '#dcb18c', '#6b6b6b', '#56603a', '#3b3f2c', [K.MUETZE, O.JACKE, G.NICHTS], { hairStyle: 'kurz', beard: true, alt: true, bg: '#d9d2bd' }),
   sommerfeld: f('Dr. Sommerfeld', '#f1d1b5', '#8a8a8a', '#2f3a4f', '#22283a', [K.KURZ, O.MANTEL, G.TASCHE], { hairStyle: 'kurz', brille: true, alt: true, bg: '#bfdbe6' }),
   aziz: fig('Onkel Aziz', 'Uncle Aziz', '#c08a5a', '#d8d4ca', '#5c3822', '#3b2f26', [K.MUETZE, O.MANTEL, G.NICHTS], { hairStyle: 'kurz', beard: true, alt: true, bg: '#f3d9a4' }),

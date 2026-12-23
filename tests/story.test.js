@@ -135,6 +135,16 @@ describe('Geschichten: Orte', () => {
     return best;
   };
 
+  it('Beschattungen und Verfolgungen haben eine spielbare Länge', () => {
+    const pos = (id) => geoToWorld(PLACES[id].lat, PLACES[id].lon);
+    const bad = steps.filter(({ s }) => ['tail', 'chase'].includes(s.type) && s.from).map(({ s, where }) => {
+      const a = pos(s.from), b = pos(s.to), d = Math.round(Math.hypot(a.x - b.x, a.z - b.z));
+      const [min, max] = s.car ? [900, 5000] : s.type === 'chase' ? [400, 1600] : [180, 560];
+      return d < min || d > max ? `${where}: ${d} m` : null;
+    }).filter(Boolean);
+    expect(bad).toEqual([]);
+  });
+
   it('jeder Ort liegt höchstens 80 m von einer Straße der echten Karte', () => {
     const far = Object.entries(PLACES).map(([id, p]) => [id, Math.round(roadDist(geoToWorld(p.lat, p.lon)))]).filter(([, d]) => d > 80);
     expect(far).toEqual([]);

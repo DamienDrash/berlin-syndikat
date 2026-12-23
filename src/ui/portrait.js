@@ -28,7 +28,11 @@ const cache = new Map();
 let canvas = null;
 
 // opts: { skin, hair, shirt, hairStyle: 'kurz'|'glatze'|'lang'|'kappe'|'locken', beard, female, scar, shades, brille, alt (Falten): bool, bg }
+// Bekannte Personen sehen überall gleich aus: Name → Merkmale (gefüllt von ui/storyUi.js)
+export const FACES = new Map();
+
 export function portraitFor(key, opts = {}) {
+  opts = FACES.get(String(key).split(' (')[0]) || opts;
   const ck = key + JSON.stringify(opts);
   if (cache.has(ck)) return cache.get(ck);
   const r = rng(hash(key));

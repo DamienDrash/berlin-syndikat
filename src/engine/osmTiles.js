@@ -149,7 +149,8 @@ export class OsmTileManager {
       collision: res.collision,
       roads: res.roads,
       rails: res.rails,
-      props: res.props
+      props: res.props,
+      trees: res.treeAt
     };
     this.tiles.set(res.key, tile);
     this.version++;
@@ -259,11 +260,26 @@ export class OsmTileManager {
         const p = r.pts;
         for (let i = 0; i < p.length; i += 2) {
           const d = Math.hypot(p[i] - x, p[i + 1] - z);
-          if (d < bestD) { bestD = d; best = { x: p[i], z: p[i + 1] }; }
+          if (d < bestD) { bestD = d; best = { x: p[i], z: p[i + 1], w: r.w }; }
         }
       });
     });
     return best;
+  }
+
+  // Stehen aus Blickrichtung yaw (Figur → Kamera) Bäume oder Häuser vor dem Punkt? 0 = frei sichtbar
+  coverAt(x, z, yaw) {
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    let n = 0;
+    this._nearTiles(x, z).forEach((t) => {
+      const p = t.trees || [];
+      for (let i = 0; i < p.length; i += 2) {
+        const ax = p[i] - x, az = p[i + 1] - z, along = ax * dx + az * dz;
+        if (along > -2 && along < 13 && Math.abs(ax * dz - az * dx) < 3) n += 1;
+      }
+    });
+    for (let d = 2; d <= 26; d += 4) if (this.insideBuilding(x + dx * d, z + dz * d)) n += 0.6;
+    return n;
   }
 
   // Alle geladenen Straßen/Gleise innerhalb eines Radius

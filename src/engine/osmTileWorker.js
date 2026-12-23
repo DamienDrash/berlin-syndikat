@@ -1009,10 +1009,12 @@ function buildTile(key, data) {
 
   // Bäume: echte Einzelbäume + zufällige Bäume in Parks/Wäldern
   const trees = new Buf(false, true, true);
+  const treeAt = [];                       // Standorte [x, z, …], damit Figuren nicht unter Kronen verschwinden
   const tr = data.t || [];
   for (let i = 0; i < tr.length; i += 3) {
     const x = ox + tr[i] / 10, z = oz + tr[i + 1] / 10;
     addTree(trees, x, z, tr[i + 2], hash(x, z));
+    treeAt.push(x, z);
   }
   let budget = 1800;
   (data.g || []).forEach(([kind, ringsF]) => {
@@ -1035,6 +1037,7 @@ function buildTile(key, data) {
       for (let hI = 1; hI < rings.length; hI++) if (pointInRing2(x, z, rings[hI])) { inHole = true; break; }
       if (inHole) continue;
       addTree(trees, x, z, kind === 1 ? 16 + rnd() * 10 : 0, rnd());
+      treeAt.push(x, z);
       n--; budget--;
     }
   });
@@ -1048,6 +1051,7 @@ function buildTile(key, data) {
     key,
     props,
     trees: trees.out(),
+    treeAt: new Float32Array(treeAt),
     walls: walls.out(),
     roofs: roofs.out(),
     flat: flat.out(),
@@ -1066,7 +1070,7 @@ function pointInFlat(x, z, r) {
 }
 
 function transferables(res) {
-  const list = [res.props.buffer];
+  const list = [res.props.buffer, res.treeAt.buffer];
   ['walls', 'roofs', 'flat', 'trees'].forEach((k) => {
     const b = res[k];
     [b.pos, b.nrm, b.uv, b.col, b.cell, b.bld, b.idx].forEach((a) => { if (a) list.push(a.buffer); });

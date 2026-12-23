@@ -965,7 +965,7 @@ export class MissionRunner {
     // Weit entfernte Ziele nachträglich auf eine Straße setzen, sobald die Kachel geladen ist
     if (a.target && !a.target.snapped && this.world.tiles.isLoadedAt(a.target.x, a.target.z)) {
       const r = this.world.tiles.nearestRoadPoint(a.target.x, a.target.z, 6);
-      if (r) { a.target.x = r.x; a.target.z = r.z; this.marker.position.set(r.x, 0, r.z); }
+      if (r) { a.target.x = r.x; a.target.z = r.z; a.target.w = r.w; this.marker.position.set(r.x, 0, r.z); }
       a.target.snapped = true;
     }
 
