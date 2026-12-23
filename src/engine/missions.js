@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { Crowd } from './models.js';
+import { Crowd, makeVehicleGroup } from './models.js';
+import { STEP_KINDS, Stage, standNear } from './storySteps.js';
+import { CAST } from '../data/story/cast.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
 import { MISSION_CATS, WEAPONS, VEHICLE_STATS, VEHICLE_CLASSES } from '../data/streetCatalog.js';
 import { sfx } from './sound.js';
@@ -13,7 +15,9 @@ import { t } from '../i18n/index.js';
 // ---------------------------------------------------------------------------
 
 const MAX_ENEMIES = 10;
-const MAX_ESCORTS = 4;
+const MAX_ESCORTS = 6;
+const MAX_ACTORS = 8;
+const CONE_Y = 0.34;
 const MAX_TRACERS = 16;
 const HOSPITAL = geoToWorld(52.5262, 13.3770);   // Charité
 const PRECINCT = geoToWorld(52.4766, 13.3853);   // Polizeigewahrsam Tempelhofer Damm
@@ -69,6 +73,11 @@ export class MissionRunner {
     // Gegner und Begleiter als instanzierte Figuren
     this.enemyCrowd = new Crowd(this.root, MAX_ENEMIES);
     this.escortCrowd = new Crowd(this.root, MAX_ESCORTS);
+    // Figuren der Geschichten: Gesprächspartner, Verfolgte, Wachen
+    this.castCrowd = new Crowd(this.root, MAX_ACTORS);
+    this.castCrowd.scaleVar.fill(1);
+    this.actors = [];
+    this.stage = new Stage(this.root);
     this.enemies = [];
     this.escorts = [];
     this.enemyRings = [];
@@ -122,7 +131,7 @@ export class MissionRunner {
     this.ringMat.color.set(color);
     this.active = {
       job,
-      stepIdx: -1,
+      stepIdx: (ctx.from || 0) - 1,
       step: null,
       target: null,
       holdT: 0,
@@ -145,6 +154,7 @@ export class MissionRunner {
   _endMission(reportEscorts = false) {
     this._clearEnemies();
     this._clearEscorts(reportEscorts);
+    this._clearStage();
     this.marker.visible = false;
     this.active = null;
     this.tempWeapon = null;
@@ -160,7 +170,7 @@ export class MissionRunner {
 
   _complete() {
     const a = this.active;
-    const escorts = this.escorts.map((e) => ({ uid: e.uid, down: e.hp <= 0 }));
+    const escorts = this.escorts.filter((e) => e.uid).map((e) => ({ uid: e.uid, down: e.hp <= 0 }));
     this._endMission(true);
     sfx.levelUp();
     if (this.cb.onComplete) this.cb.onComplete(a.job.uid, a.kiezId, escorts);
@@ -168,22 +178,41 @@ export class MissionRunner {
 
   _nextStep() {
     const a = this.active;
+    const before = a.step;
     a.stepIdx += 1;
+    // Schritte, die auf diesem Zweig der Geschichte nicht vorkommen, werden übersprungen
+    while (a.job.steps[a.stepIdx]?.if && !this.cb.test(a.job.steps[a.stepIdx].if)) a.stepIdx += 1;
     if (a.stepIdx >= a.job.steps.length) { this._complete(); return; }
     const step = a.job.steps[a.stepIdx];
+    if (a.job.story) {
+      // Nach Gesprächen und Entscheidungen beginnt ein neuer Abschnitt
+      const talked = before && (before.type === 'talk' || before.type === 'choice');
+      const late = step.need && !this.cb.needMet(step.need);
+      if (talked || step.save || late) this.cb.onCheckpoint(a.stepIdx);
+      if (late) { this._endMission(true); this.cb.onPauseStory(step); return; }
+    }
+    this._clearStage();
     a.step = step;
     a.holdT = 0;
+    a.actor = a.walker = a.spots = null;
+    a.talking = a.blocked = false;
     if (step.wantedOnStart && this.cb.addWanted) this.cb.addWanted(step.wantedOnStart);
     if (step.giveWeapon && !(this.cb.hasWeapon && this.cb.hasWeapon(step.giveWeapon))) {
       this.tempWeapon = { id: step.giveWeapon, ammo: 60 };
       this.mag[step.giveWeapon] = W[step.giveWeapon].mag;
     }
 
-    if (step.type === 'goto' || step.type === 'drive') {
+    const kind = STEP_KINDS[step.type];
+    if (kind) {
+      this.marker.visible = false;
+      kind.enter(this, a, step);
+    } else if (step.type === 'goto' || step.type === 'drive') {
+      if (step.ride) this.giveRide(step.ride);
       a.target = this._pickTarget(step);
       this.marker.visible = true;
       this.marker.position.set(a.target.x, 0, a.target.z);
     } else if (step.type === 'hold') {
+      if (step.at) this._setTarget(step.at);
       this.marker.visible = true;
     } else if (step.type === 'fight') {
       this.marker.visible = false;
@@ -205,8 +234,109 @@ export class MissionRunner {
     return (VEHICLE_CLASSES[vclass] || []).includes(type);
   }
 
+  // Festes Ziel aus der Ortsliste der Geschichten; rückt nach dem Laden auf die Straße
+  _setTarget(id) {
+    const q = this.cb.place(id);
+    this.active.target = { x: q.x, z: q.z, snapped: false, id };
+    this.active.dist = Math.hypot(q.x - this.player.pos.x, q.z - this.player.pos.z);
+    this.marker.visible = true;
+    this.marker.position.set(q.x, 0, q.z);
+  }
+
+  // --- Bühne der Geschichten ---------------------------------------------------
+  addActor(who, x, z, car = null, cone = false) {
+    const used = new Set(this.actors.map((c) => c.slot));
+    const slot = Array.from({ length: MAX_ACTORS }, (_, i) => i).find((i) => !used.has(i)) ?? 0;
+    const ac = { slot, who, x, z, heading: 0, speed: 0, car: car ? this.stage.car(car) : null, cone: cone ? this.stage.cone() : null };
+    if (CAST[who]) this.castCrowd.setLook(slot, CAST[who].look);
+    this.actors.push(ac);
+    return ac;
+  }
+
+  moveActor(ac, x, z, heading, speed) { Object.assign(ac, { x, z, heading, speed }); }
+
+  faceActor(ac, p) { ac.heading = Math.atan2(p.x - ac.x, p.z - ac.z); ac.speed = 0; }
+
+  say(ac, text) { if (this.cb.say) this.cb.say(ac, text); }
+
+  showClues(spots) { this.stage.spots = spots; }
+
+  _clearStage() {
+    this.stage.clear();
+    this.actors = [];
+    for (let i = 0; i < MAX_ACTORS; i++) this.castCrowd.write(i, this._proxy, false);
+    this.castCrowd.commit(this.time);
+  }
+
+  _writeStage(now) {
+    this.actors.forEach((c) => {
+      const px = this._proxy;
+      px.rotation.set(0, c.heading, 0);
+      if (c.car) { c.car.position.set(c.x, 0, c.z); c.car.rotation.y = c.heading; }
+      px.position.set(c.x, 0.28, c.z);
+      this.castCrowd.setAnim(c.slot, c.slot * 1.7, c.speed > 0.2 ? Math.min(1.3, 0.7 + c.speed * 0.1) : 0, 0);
+      this.castCrowd.write(c.slot, px, !c.car);
+      if (c.cone) { c.cone.position.set(c.x, CONE_Y, c.z); c.cone.rotation.y = c.heading; }
+    });
+    if (this.actors.length) this.castCrowd.commit(now);
+    // Bodenring unter der verfolgten Person, damit man sie im Gedränge nicht verwechselt
+    const w = this.active && this.active.walker ? this.active.actor : null;
+    this.stage.ring.visible = Boolean(w);
+    if (w) { this.stage.ring.position.set(w.x, 0.33, w.z); this.stage.ring.scale.setScalar(w.car ? 2.6 : 1); }
+    this.stage.update(now, this.sight || 1);
+  }
+
+  // Person, die man begleitet: läuft wie Leibwachen mit, kämpft aber nicht
+  addVip(who) {
+    if (this.escorts.some((e) => e.vip)) return;
+    const p = this.player.pos, i = MAX_ESCORTS - 1;
+    this.escortCrowd.setLook(i, CAST[who].look);
+    this.escorts.push({ uid: null, vip: true, who, i, x: p.x + 1.5, z: p.z + 1.5, hp: 130, maxHp: 130, dmg: 0, cd: 0, heading: 0 });
+  }
+
+  // Nachbarn, Freunde: kämpfen mit, ohne zur Crew zu gehören
+  addHelpers(n, looks) {
+    const p = this.player.pos;
+    for (let k = 0; k < n; k++) {
+      const i = [4, 3, 2].find((j) => !this.escorts.some((e) => e.i === j));
+      if (i === undefined) return;
+      const who = looks[k % Math.max(1, looks.length)];
+      this.escortCrowd.setLook(i, CAST[who] ? CAST[who].look : CAST.herr_brandt.look);
+      this.escorts.push({ uid: null, i, x: p.x + Math.cos(k * 2) * 3, z: p.z + Math.sin(k * 2) * 3, hp: 85, maxHp: 85, dmg: 13, cd: 0, heading: 0 });
+    }
+  }
+
+  // Bestimmten Wagen neben die Figur stellen (außer man sitzt schon darin)
+  giveRide(ride) {
+    const pl = this.player;
+    if (pl.inVehicle && pl.vehicleType === ride.type && pl.vehicleColor === ride.color) return;
+    if (pl.parked && pl.parked.type === ride.type && pl.parked.color === ride.color && Math.hypot(pl.parked.x - pl.pos.x, pl.parked.z - pl.pos.z) < 60) return;
+    if (pl.inVehicle) pl.exitVehicle();
+    pl.clearParked();
+    pl.anim = null;
+    const s = standNear(this.world, pl.pos.x, pl.pos.z, 5);
+    const mesh = makeVehicleGroup(ride.type, ride.color);
+    mesh.position.set(s.x, 0, s.z);
+    mesh.rotation.y = pl.heading;
+    this.world.scene.add(mesh);
+    pl.parked = { mesh, type: ride.type, color: ride.color, x: s.x, z: s.z, hp: 9999, maxHp: 9999, burn: 0 };
+    pl.stolen = false;
+  }
+
+  // Aktionstaste und Hinweis des laufenden Schritts
+  stepHint() {
+    const a = this.active, k = a && STEP_KINDS[a.step.type];
+    return k && k.hint ? k.hint(this, a, a.step) : null;
+  }
+
+  interact() {
+    const a = this.active, k = a && STEP_KINDS[a.step.type];
+    return Boolean(k && k.interact && k.interact(this, a, a.step));
+  }
+
   _pickTarget(step) {
     const p = this.player.pos;
+    if (step.at) { const q = this.cb.place(step.at); return { x: q.x, z: q.z, snapped: false, id: step.at }; }
     if (step.toKiez === 'rival' && this.active.rivalKiez) {
       const t = this.active.rivalKiez;
       return { x: t.x, z: t.z, snapped: false };
@@ -227,19 +357,23 @@ export class MissionRunner {
   // -------------------------------------------------------------------------
   // Gegner & Begleiter
   // -------------------------------------------------------------------------
-  _spawnEnemies(step) {
-    this._clearEnemies();
-    const p = this.player.pos;
+  // opt.keep: vorhandene Gegner bleiben; opt.at, opt.r: rund um diesen Punkt statt um die Figur
+  _spawnEnemies(step, opt = {}) {
+    if (!opt.keep) this._clearEnemies();
+    else this.enemies = this.enemies.filter((e) => e.hp > 0 || (this.enemyCrowd.write(e.i, this._proxy, false), this.enemyRings[e.i].visible = false));
+    const slots = Array.from({ length: MAX_ENEMIES }, (_, i) => i).filter((i) => !this.enemies.some((e) => e.i === i));
+    const p = opt.at || this.player.pos;
     const spec = step.enemies || { count: step.count || 2, hp: step.hp || 60, weapon: 'faust', boss: step.boss };
     const tier = this.cb.getTier ? this.cb.getTier() : 1;
-    const n = Math.min(MAX_ENEMIES, spec.count + (spec.boss ? 1 : 0));
+    const n = Math.min(slots.length, spec.count + (spec.boss ? 1 : 0));
     const dummy = !!spec.dummy;
-    for (let i = 0; i < n; i++) {
-      const isBoss = spec.boss && i === 0;
+    for (let j = 0; j < n; j++) {
+      const i = slots[j];
+      const isBoss = spec.boss && j === 0;
       let x = p.x, z = p.z;
       for (let t = 0; t < 12; t++) {
-        const ang = dummy ? (i / n) * Math.PI * 1.2 + this.player.heading - 0.6 + t * 0.3 : Math.random() * Math.PI * 2;
-        const r = dummy ? 9 + i * 1.5 : 8 + Math.random() * 9;
+        const ang = dummy ? (j / n) * Math.PI * 1.2 + this.player.heading - 0.6 + t * 0.3 : Math.random() * Math.PI * 2;
+        const r = dummy ? 9 + j * 1.5 : (opt.r || 8) + Math.random() * 9;
         x = p.x + Math.sin(ang) * r;
         z = p.z + Math.cos(ang) * r;
         if (this.world._canStandAt(x, z)) break;
@@ -249,7 +383,8 @@ export class MissionRunner {
       if (step.rival && this.active.rivalColor) look.accent = this.active.rivalColor;
       if (step.rival && this.active.rivalColor && Math.random() < 0.6) look.top = this.active.rivalColor;
       if (isBoss) { look.top = '#111111'; look.accent = '#d4af37'; }
-      this.enemyCrowd.setLook(i, look);
+      const who = isBoss ? spec.bossWho : null;
+      this.enemyCrowd.setLook(i, who && CAST[who] ? CAST[who].look : look);
       this.enemyCrowd.scaleVar[i] = isBoss ? 1.12 : 0.95 + Math.random() * 0.1;
       const hp = isBoss ? spec.boss : spec.hp;
       const wid = isBoss ? (spec.bossWeapon || spec.weapon) : spec.weapon;
@@ -273,9 +408,9 @@ export class MissionRunner {
 
   _spawnEscorts() {
     const a = this.active;
-    if (this.escorts.length || !a.escortsPending.length) return;
+    if (!a.escortsPending.length || this.escorts.some((e) => e.uid)) return;
     const p = this.player.pos;
-    a.escortsPending.slice(0, MAX_ESCORTS).forEach((e, i) => {
+    a.escortsPending.slice(0, 4).filter((_, i) => !this.escorts.some((e) => e.i === i)).forEach((e, i) => {
       const ang = (i / MAX_ESCORTS) * Math.PI * 2;
       this.escortCrowd.setLook(i, {
         skin: ['#c68e5f', '#e0b08a', '#8d5524', '#f1c27d'][i % 4],
@@ -292,7 +427,7 @@ export class MissionRunner {
 
   _clearEscorts(report = false) {
     if (report && this.cb.onEscortDown) {
-      this.escorts.forEach((e) => { if (e.hp <= 0) this.cb.onEscortDown(e.uid); });
+      this.escorts.forEach((e) => { if (e.uid && e.hp <= 0) this.cb.onEscortDown(e.uid); });
     }
     this.escorts = [];
     for (let i = 0; i < MAX_ESCORTS; i++) this.escortCrowd.write(i, this._proxy, false);
@@ -815,7 +950,8 @@ export class MissionRunner {
 
     const a = this.active;
     if (!a) { if (street && this.health <= 0) this._knockout(); return; }
-    this.marker.visible = street && (a.step.type === 'goto' || a.step.type === 'drive' || a.step.type === 'hold');
+    const kind = STEP_KINDS[a.step.type];
+    this.marker.visible = street && Boolean(a.target) && (kind ? !a.walker && !a.spots && a.phase !== 'halten' : ['goto', 'drive', 'hold'].includes(a.step.type));
     this.ring.scale.setScalar(1 + Math.sin(now * 4) * 0.08);
     this.markerMat.opacity = 0.25 + Math.sin(now * 3) * 0.08;
 
@@ -835,9 +971,12 @@ export class MissionRunner {
 
     const st = a.step;
     const dist = a.target ? Math.hypot(a.target.x - p.x, a.target.z - p.z) : 0;
-    a.dist = dist;
 
-    if (st.type === 'goto') {
+    if (!a.walker || a.target) a.dist = dist;
+    if (kind) {
+      kind.update(this, a, st, dt);
+      if (this.active !== a) return;
+    } else if (st.type === 'goto') {
       if (dist < (this.player.inVehicle ? 7 : 4.5)) {
         a.kiezId = this.cb.kiezAt ? this.cb.kiezAt(p.x, p.z) : null;
         sfx.click();
@@ -868,6 +1007,7 @@ export class MissionRunner {
       }
     } else if (st.type === 'fight') {
       this._updateFight(dt);
+      if (st.duel && this._duel(a, st)) return;
       if (this.active && this.enemies.length && this.enemies.every((e) => e.hp <= 0)) {
         if (this.cb.addWanted && a.job.cat === 'gewalt') this.cb.addWanted(0.6);
         this._nextStep();
@@ -876,16 +1016,18 @@ export class MissionRunner {
       if ((this.cb.getWanted ? this.cb.getWanted() : 0) <= 0.01) this._nextStep();
     }
 
-    if (this.active && this.escorts.length && st.type !== 'fight') this._updateEscortsFollow(dt);
+    if (this.active && this.escorts.length && st.type !== 'fight' && !kind) this._updateEscortsFollow(dt);
     this._writeCrowds(now);
+    this._writeStage(now);
 
     if (this.active && this.health <= 0) this._knockout();
   }
 
-  _updateFight(dt) {
+  // spot: Ort mit hp, den die Gegner ebenfalls angreifen (Verteidigung)
+  _updateFight(dt, spot = null) {
     const p = this.player.pos;
     const tier = this.cb.getTier ? this.cb.getTier() : 1;
-    const targets = [{ x: p.x, z: p.z, player: true }].concat(this.escorts.filter((e) => e.hp > 0));
+    const targets = [{ x: p.x, z: p.z, player: true }].concat(this.escorts.filter((e) => e.hp > 0), spot ? [spot] : []);
     // Nahkämpfer: höchstens zwei (+ je Begleiter einer) greifen gleichzeitig an
     const alive = this.enemies.filter((e) => e.hp > 0 && e.weapon && e.weapon.type !== 'gun')
       .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
@@ -948,6 +1090,7 @@ export class MissionRunner {
     // Begleiter greifen den nächsten Gegner an
     this.escorts.forEach((s) => {
       if (s.hp <= 0) return;
+      if (s.vip) { s.moving = false; return; }
       let tgt = null;
       let bd = Infinity;
       this.enemies.forEach((e) => {
@@ -979,6 +1122,22 @@ export class MissionRunner {
         if (tgt.hp <= 0) tgt.down = 0.001;
       }
     });
+  }
+
+  // Zweikampf ohne Krankenhaus: gewonnen, verloren oder abgebrochen (Ring verlassen); alles geht weiter
+  _duel(a, st) {
+    const p = this.player.pos;
+    if (!a.duelAt || a.duelStep !== a.stepIdx) { a.duelAt = { x: p.x, z: p.z }; a.duelStep = a.stepIdx; }
+    let out = null;
+    if (this.health <= this.maxHp * 0.15) out = 'verloren';
+    else if (this.enemies.every((e) => e.hp <= 0)) out = 'gewonnen';
+    else if (Math.hypot(p.x - a.duelAt.x, p.z - a.duelAt.z) > 22) out = 'abgebrochen';
+    if (!out) return false;
+    this.cb.setFlag(st.duel, out);
+    this.health = Math.max(this.health, this.maxHp * 0.4);
+    this._clearEnemies();
+    this._nextStep();
+    return true;
   }
 
   _updateEscortsFollow(dt) {
@@ -1129,6 +1288,14 @@ export class MissionRunner {
     const st = a.step;
     let text = st.text;
     let progress = null;
+    const kind = STEP_KINDS[st.type];
+    if (kind) {
+      const h = kind.hud(this, a, st);
+      return {
+        title: a.job.name, cat: a.job.cat, step: a.stepIdx + 1, steps: a.job.steps.length, text: withKeys(h.text || ''),
+        dist: h.dist === null || h.dist === undefined ? null : Math.round(h.dist), progress: h.progress ?? null, label: h.label || null, timeLeft: null, story: true
+      };
+    }
     if (st.type === 'hold') progress = Math.min(1, a.holdT / st.secs);
     if (st.type === 'fight') {
       const left = this.enemies.filter((e) => e.hp > 0).length;

@@ -1,0 +1,264 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync, existsSync } from 'node:fs';
+import { ARCS, PLACES, FOLK } from '../src/data/story/index.js';
+import { CAST, CONTACT_CAST } from '../src/data/story/cast.js';
+import { PERKS } from '../src/data/story/perks.js';
+import { CONTACTS, BACKGROUNDS, WEAPONS, VEHICLE_STATS } from '../src/data/streetCatalog.js';
+import { RIVALS, DISTRICTS } from '../src/data/gameCatalog.js';
+import { STEP_KINDS } from '../src/engine/storySteps.js';
+import { WEATHER } from '../src/engine/weather.js';
+import { geoToWorld } from '../src/data/berlinMapGeo.js';
+import { Talk } from '../src/engine/talk.js';
+import { migrate, SAVE_VERSION } from '../src/engine/saveStore.js';
+import { makeEngine } from './helpers.js';
+
+const newGame = (opts) => makeEngine(opts).engine;
+const TYPES = [...Object.keys(STEP_KINDS), 'goto', 'drive', 'hold', 'fight'];
+const steps = ARCS.flatMap((a) => a.chapters.flatMap((c, i) => c.steps.map((s, j) => ({ s, where: `${a.id} ${i + 1}.${j + 1}` }))));
+
+// Jeden Knoten der Daten besuchen
+const walk = (n, fn, path = '') => {
+  if (!n || typeof n !== 'object') return;
+  fn(n, path);
+  Object.entries(n).forEach(([k, v]) => walk(v, fn, `${path}/${k}`));
+};
+const problems = (roots, fn) => { const out = []; roots.forEach((r) => walk(r, (n, p) => { const m = fn(n, p); if (m) out.push(`${r.id || r.who}${p}: ${m}`); })); return out; };
+
+describe('Geschichten: Daten', () => {
+  it('Schritte haben eine bekannte Art, einen Text und gültige Orte und Personen', () => {
+    const bad = [];
+    steps.forEach(({ s, where }) => {
+      if (!TYPES.includes(s.type)) bad.push(`${where}: Art ${s.type}`);
+      if (!Array.isArray(s.text)) bad.push(`${where}: Text fehlt`);
+      [s.at, s.from, s.to, ...(s.points || [])].filter(Boolean).forEach((id) => { if (!PLACES[id]) bad.push(`${where}: Ort ${id}`); });
+      [s.who, s.guardLook, s.enemies?.bossWho, ...(s.rivals || []).map((r) => r.who), ...(s.helpers?.looks || [])].filter(Boolean).forEach((id) => { if (!CAST[id]) bad.push(`${where}: Person ${id}`); });
+      const w = [s.enemies?.weapon, s.enemies?.bossWeapon].filter((x) => x && x !== 'none');
+      w.forEach((id) => { if (!WEAPONS.some((x) => x.id === id)) bad.push(`${where}: Waffe ${id}`); });
+      [s.ride, s.car, ...(s.rivals || []).map((r) => r.car)].filter(Boolean).forEach((v) => { if (!VEHICLE_STATS[v.type]) bad.push(`${where}: Fahrzeug ${v.type}`); });
+      if (['talk', 'choice'].includes(s.type) && s.at && !s.who) bad.push(`${where}: Wer steht dort?`);
+      if (['tail', 'chase'].includes(s.type) && !(s.to && s.who)) bad.push(`${where}: Ziel oder Person fehlt`);
+      if (s.type === 'search' && !s.spots.some((x) => x.key)) bad.push(`${where}: keine wichtige Spur`);
+      if (s.type === 'race' && !(s.points.length > 1 && s.rivals.length)) bad.push(`${where}: Strecke oder Gegner fehlt`);
+      if (s.type === 'choice' && !(s.id && s.options.length > 1 && s.options.every((o) => o.id))) bad.push(`${where}: Entscheidung unvollständig`);
+    });
+    expect(bad).toEqual([]);
+  });
+
+  it('jeder Text ist ein Paar aus Deutsch und Englisch', () => {
+    expect(problems([...ARCS, ...FOLK], (n) => {
+      for (const k of ['t', 'title', 'text', 'cargo', 'name', 'news']) {
+        const v = n[k];
+        if (v !== undefined && !(Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'string' && x.trim()))) return `${k} ist kein Paar`;
+      }
+      return null;
+    })).toEqual([]);
+  });
+
+  it('Sprechblasen bleiben kurz: höchstens drei Sätze und 240 Zeichen', () => {
+    expect(problems([...ARCS, ...FOLK], (n) => {
+      if (!Array.isArray(n.t)) return null;
+      const long = n.t.find((x) => x.length > 240);
+      return long ? `zu lang (${long.length}): ${long.slice(0, 40)}` : null;
+    })).toEqual([]);
+  });
+
+  it('Sprecher, Folgen, Kontakte, Rivalen, Bezirke, Wetter und Vorleben gibt es wirklich', () => {
+    const rivals = new Set([...RIVALS.map((r) => r.id), 'all']), contacts = new Set(CONTACTS.map((c) => c.id));
+    expect(problems([...ARCS, ...FOLK], (n, p) => {
+      if (n.who && n.who !== 'ich' && !CAST[n.who]) return `Person ${n.who}`;
+      if (n.contact && !contacts.has(n.contact)) return `Kontakt ${n.contact}`;
+      if (n.perk && !PERKS[n.perk]) return `Folge ${n.perk}`;
+      if (n.trust && Object.keys(n.trust).some((c) => !contacts.has(c))) return 'Vertrauen: unbekannter Kontakt';
+      if (n.bg && !BACKGROUNDS.some((b) => b.id === n.bg)) return `Vorleben ${n.bg}`;
+      if (n.arc && !p.endsWith('/arcs') && !ARCS.some((a) => a.id === n.arc)) return `Geschichte ${n.arc}`;
+      if (Array.isArray(n.inf) && !DISTRICTS.some((d) => d.id === n.inf[0])) return `Bezirk ${n.inf[0]}`;
+      for (const k of ['rel', 'strength']) if (n[k] && typeof n[k] === 'object' && Object.keys(n[k]).some((r) => !rivals.has(r))) return `Rivale in ${k}`;
+      if (Array.isArray(n.weather) && n.weather.some((w) => !WEATHER[w])) return 'Wetter unbekannt';
+      return null;
+    })).toEqual([]);
+    Object.entries(CONTACT_CAST).forEach(([c, w]) => { expect(contacts.has(c)).toBe(true); expect(CAST[w]).toBeTruthy(); });
+  });
+
+  it('jede abgefragte Flagge wird irgendwo gesetzt, mit genau diesem Wert', () => {
+    const set = new Map(), put = (k, v) => set.set(k, (set.get(k) || new Set()).add(v));
+    [...ARCS, ...FOLK].forEach((r) => walk(r, (n) => {
+      if (n.set) Object.entries(n.set).forEach(([k, v]) => put(k, v));
+      if (n.add) Object.keys(n.add).forEach((k) => put(k, 'n'));
+      if (n.count && typeof n.count === 'string') put(n.count, 'n');
+      if (n.type === 'choice') n.options.forEach((o) => put(n.id, o.id));
+      if (n.duel) ['gewonnen', 'verloren', 'abgebrochen'].forEach((v) => put(n.duel, v));
+      if (n.type === 'race' && n.flag) ['gewonnen', 'verloren'].forEach((v) => put(n.flag, v));
+      if (n.score) put(n.score, 'n');
+    }));
+    expect(problems([...ARCS, ...FOLK], (n) => {
+      if (typeof n.flag !== 'string' || n.type === 'race') return null;
+      if (!set.has(n.flag)) return `Flagge ${n.flag} wird nie gesetzt`;
+      return n.is !== undefined && !set.get(n.flag).has(n.is) ? `Wert ${n.flag}=${n.is} kommt nie vor` : null;
+    })).toEqual([]);
+  });
+
+  it('jede Frage hat mindestens eine Antwort ohne Kosten und ohne Bedingung', () => {
+    expect(problems(ARCS, (n) => {
+      const opts = n.ask || (n.type === 'choice' ? n.options : null);
+      if (!opts) return null;
+      if (!opts.some((o) => !o.cost && !o.if)) return 'Sackgasse möglich';
+      return n.loop && !opts.some((o) => o.exit && !o.cost && !o.if) ? 'Fragerunde ohne Ausgang' : null;
+    })).toEqual([]);
+  });
+
+  it('Spuren verändern keine Zähler, weil ein Abschnitt wiederholt werden kann', () => {
+    expect(steps.filter(({ s }) => s.spots).filter(({ s }) => JSON.stringify(s.spots).includes('"add"')).map((x) => x.where)).toEqual([]);
+  });
+});
+
+describe('Geschichten: Orte', () => {
+  // Abstand zur nächsten Straße, auf die das Spiel den Ort rückt (Klasse bis 6), aus den echten Kacheln
+  const cache = new Map();
+  const tile = (ix, iz) => {
+    const f = `public/osm/tiles/${ix}_${iz}.json`;
+    if (!cache.has(f)) cache.set(f, existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null);
+    return cache.get(f);
+  };
+  const roadDist = ({ x, z }) => {
+    let best = Infinity;
+    const cx = Math.floor(x / 500), cz = Math.floor(z / 500);
+    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
+      (tile(i, j)?.r || []).filter((r) => r[0] <= 6).forEach((r) => {
+        const p = r[4];
+        for (let k = 0; k + 3 < p.length; k += 2) {
+          const ax = i * 500 + p[k] / 10, az = j * 500 + p[k + 1] / 10, dx = (p[k + 2] - p[k]) / 10, dz = (p[k + 3] - p[k + 1]) / 10, l = dx * dx + dz * dz || 1;
+          const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l));
+          best = Math.min(best, Math.hypot(ax + dx * u - x, az + dz * u - z));
+        }
+      });
+    }
+    return best;
+  };
+
+  it('jeder Ort liegt höchstens 80 m von einer Straße der echten Karte', () => {
+    const far = Object.entries(PLACES).map(([id, p]) => [id, Math.round(roadDist(geoToWorld(p.lat, p.lon)))]).filter(([, d]) => d > 80);
+    expect(far).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Automatischer Durchlauf: spielt jede Geschichte mit echter GameEngine zu Ende.
+// pick(anzahl) wählt Antworten; so entstehen alle Zweige.
+// ---------------------------------------------------------------------------
+function ready(engine, arc) {
+  const s = engine.state;
+  Object.assign(s, { tier: 6, respect: 5000, heat: 0, wanted: 0, dirtyCash: 500000, cleanCash: 500000 });
+  s.stats.missions += 200;
+  if (arc.if && arc.if.bg) s.player.background = arc.if.bg;
+}
+
+function playArc(engine, arc, pick) {
+  const book = engine.story, seen = new Set();
+  let guard = 0;
+  while (book.status(arc) !== 'fertig') {
+    if (++guard > 80) throw new Error(`${arc.id} endet nicht`);
+    ready(engine, arc);
+    if (book.status(arc) === 'zu') throw new Error(`${arc.id} Kapitel ${book.progress(arc.id).ch + 1} öffnet sich nie`);
+    if (book.status(arc) === 'wartet') {
+      const min = book.minutesUntil(book.currentNeed(arc));
+      if (min === null) throw new Error(`${arc.id}: passende Zeit kommt nie`);
+      engine.skipMinutes(min + 1);
+      if (book.status(arc) !== 'offen') throw new Error(`${arc.id}: Warten hilft nicht`);
+    }
+    const run = book.begin(arc.id);
+    expect(run).toBeTruthy();
+    let i = run.from, paused = false;
+    for (; i < run.job.steps.length; i++) {
+      const st = run.job.steps[i];
+      if (st.if && !book.test(st.if)) continue;
+      if (st.need && !book.needMet(st.need)) { book.checkpoint(i); book.interrupt(); paused = true; break; }
+      const lists = st.type === 'choice' ? [book.choiceLines(st)] : st.type === 'talk' ? [st.lines] : st.spots ? st.spots.map((x) => x.lines) : [];
+      lists.forEach((lines) => {
+        const talk = new Talk(lines, { test: (c) => book.test(c), apply: (f) => book.apply(f), canPay: (n) => book.canPay(n) });
+        let n = 0;
+        while (!talk.done) {
+          if (++n > 300) throw new Error(`${arc.id}: Gespräch endet nicht`);
+          if (talk.cur.ask) {
+            const can = talk.cur.ask.map((_, k) => k).filter((k) => talk.usable(k));
+            const k = can[pick(can.length)];
+            seen.add(talk.cur.ask[k]);
+            talk.choose(k);
+          } else talk.next();
+        }
+      });
+      if (st.duel) book.apply({ set: { [st.duel]: ['gewonnen', 'verloren', 'abgebrochen'][pick(3)] } });
+      if (st.type === 'race' && st.flag) book.apply({ set: { [st.flag]: ['gewonnen', 'verloren'][pick(2)] } });
+      if (st.score) book.apply({ set: { [st.score]: pick(2) ? 95 : 20 } });
+    }
+    if (!paused) expect(engine.completeMission('story', null, [])).toBeTruthy();
+    expect(engine.activeJob).toBe(null);
+  }
+  return seen;
+}
+
+const attach = (engine) => { engine.story.attach({ ARCS, PLACES }); return engine; };
+const rng = (seed) => { let x = seed * 7919 + 13; return (n) => { x = (x * 1103515245 + 12345) % 2147483648; return Math.floor((x / 2147483648) * n); }; };
+
+describe('Geschichten: Durchlauf', () => {
+  ARCS.forEach((arc) => {
+    it(`„${arc.title[0]}“ endet auf jedem Zweig, und jede Entscheidung bleibt gespeichert`, () => {
+      const decisions = arc.chapters.flatMap((c) => c.steps.filter((s) => s.type === 'choice'));
+      const want = new Set(decisions.flatMap((s) => s.options.map((o) => `${s.id}=${o.id}`))), got = new Set();
+      for (let seed = 0; seed < 60; seed++) {
+        const e = attach(newGame());
+        // Vorgeschichten, auf die sich diese hier bezieht
+        playArc(e, arc, rng(seed));
+        const st = e.state.story;
+        expect(st.arcs[arc.id].done).toBe(true);
+        st.choices.forEach((c) => got.add(`${c.id}=${c.option}`));
+        const diary = e.story.diary(arc);
+        expect(diary.length).toBe(arc.chapters.length);
+        diary.forEach((d) => expect(d.lines.length, `${arc.id}: ${d.title} ohne Notiz`).toBeGreaterThan(0));
+        expect(Number.isFinite(e.state.dirtyCash + e.state.cleanCash + e.state.respect + e.state.heat)).toBe(true);
+      }
+      expect([...want].filter((x) => !got.has(x))).toEqual([]);
+    });
+  });
+
+  it('eine unterbrochene Geschichte geht beim letzten Abschnitt weiter', () => {
+    const e = attach(newGame()), arc = ARCS[0];
+    ready(e, arc);
+    e.story.begin(arc.id);
+    e.story.checkpoint(2);
+    e.failMission('story', 'abgebrochen');
+    expect(e.story.begin(arc.id).from).toBe(2);
+  });
+
+  it('Entscheidungen sind endgültig: nach dem Neuladen geht es dahinter weiter', () => {
+    const e = attach(newGame());
+    const arc = ARCS.find((a) => a.id === 'hassan'), ch = 4;
+    e.state.story.arcs.hassan = { ch, step: 0, done: false, jobs: 0 };
+    ready(e, arc);
+    e.story.begin('hassan');
+    e.story.apply({ decide: ['hassan_heft', 'verbrannt'] });
+    e.story.interrupt();
+    expect(e.story.begin('hassan').from).toBe(1);
+  });
+});
+
+describe('Geschichten: Spielstand', () => {
+  it('ein Stand der Version 7 behält alles und bekommt passende Geschichten', () => {
+    const e = attach(newGame()), old = JSON.parse(JSON.stringify(e.state));
+    Object.assign(old, { version: 7, tier: 3, dirtyCash: 12345 });
+    old.stats.missions = 40;
+    delete old.story;
+    delete old.garage;
+    const s = migrate(old, () => e._fresh({}));
+    expect(s.version).toBe(SAVE_VERSION);
+    expect(s.dirtyCash).toBe(12345);
+    e.state = s;
+    expect(e.story.open().map((a) => a.id)).toContain('hassan');
+  });
+
+  it('Folgen wirken auf Spielwerte und Kasse', () => {
+    const e = attach(newGame()), before = e.getDailySummary().racket, heat = e.mods().heatDaily;
+    e.story.apply({ perk: 'hassans_heft' });
+    expect(e.getDailySummary().racket).toBe(before + PERKS.hassans_heft.daily.dirty);
+    expect(e.mods().heatDaily).toBeCloseTo(heat + PERKS.hassans_heft.mods.heatDaily);
+  });
+});

@@ -98,7 +98,7 @@ export class Shell {
   }
 
   _syncPause() {
-    const paused = Boolean(this.view) || this.creatorOpen() || Boolean(this.ui && this.ui.journalOpen);
+    const paused = Boolean(this.view) || this.creatorOpen() || Boolean(this.ui && (this.ui.journalOpen || this.ui.story?.open));
     this.engine.paused = paused;
     this.world.paused = paused;
     if (this.reporter) this.reporter.breadcrumb('menu', this.view || 'spiel');

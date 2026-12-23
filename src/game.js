@@ -8,6 +8,7 @@ import { WEATHER } from './engine/weather.js';
 import { ErrorReporter } from './engine/errorReport.js';
 import { Shell } from './ui/shell.js';
 import { Tutorial } from './ui/tutorial.js';
+import { StoryUi } from './ui/storyUi.js';
 import { t } from './i18n/index.js';
 
 
@@ -172,10 +173,13 @@ export function startGame() {
   world.applyQuality();
   shell = new Shell({ engine, world, ui, reporter });
   const tutorial = new Tutorial({ engine, world });
+  const story = new StoryUi({ engine, world, ui, bossFace: () => ui.bossFace() });
   ui.shell = shell;
+  ui.story = story;
+  world.streetLife.storyHint = () => story.hint();
   ui.tutorial = tutorial;
-  world.cb.onPause = () => { if (ui.journalOpen) ui.closeJournal(); else shell.togglePause(); };
-  world.cb.onJournal = () => { if (shell.inGame && !shell.view) ui.toggleJournal(); };
+  world.cb.onPause = () => { if (story.open) return; if (ui.journalOpen) ui.closeJournal(); else shell.togglePause(); };
+  world.cb.onJournal = () => { if (shell.inGame && !shell.view && !story.open) ui.toggleJournal(); };
   world.cb.onDriveView = (view) => ui.setDriveView(view);
   // Radio: G schaltet weiter; der Sender bleibt gespeichert
   world.cb.onRadio = () => {
@@ -184,7 +188,7 @@ export function startGame() {
     sfx.setStation(next);
     ui.showRadio(RADIO[next].name);
   };
-  world.inputBlocked = () => shell.blocksGame || ui.journalOpen || engine.isJailed();
+  world.inputBlocked = () => shell.blocksGame || story.open || ui.journalOpen || engine.isJailed();
   world.renderer.domElement.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     reporter.capture(new Error('WebGL-Kontext verloren (Grafiktreiber zurückgesetzt)'), { source: 'webgl', fatal: true });
@@ -199,6 +203,7 @@ export function startGame() {
     window.__world = world;
     window.__engine = engine;
     window.__ui = ui;
+    window.__story = story;
   }
 
   // Optionale Vorschau-Presets (?shot=street|city|mitte_car|night|innenraum|spaeti|club|werkstatt|syndikat)
@@ -312,11 +317,12 @@ export function startGame() {
       lastInCar = inCar;
       const st = inCar ? (settings.values.radio || 1) : 0;
       sfx.setStation(st);
-      if (inCar) ui.showRadio(RADIO[st].name);
+      if (inCar) { ui.showRadio(RADIO[st].name); story.radio(); }
     }
     world.updateTimeOfDay(engine.clockHour, engine.weather);
     ui.drawCreator(dt);
     world.render(engine.getWantedStars());
+    story.update(dt, performance.now() / 1000);
     ui.updateCockpit(dt);
     ui.updateFloatingLabels();
     ui.updateFrameHud(dt);
@@ -341,6 +347,7 @@ export function startGame() {
     }
   }
 
+  story.load().catch((err) => reporter.capture(err, { source: 'geschichten' }));
   if (shotPreset) { shell.inGame = true; shell._syncPause(); } else shell.boot();
   requestAnimationFrame(animate);
 }

@@ -268,6 +268,7 @@ export class BerlinTrafficSystem {
     this.nets.tram.build(rails.filter((r) => r.t === 3));
     this.nets.sbahn.build(rails.filter((r) => (r.t === 0 || r.t === 1) && r.e === 0));
     this.nets.ubahn.build(rails.filter((r) => r.t === 2 && r.e > 0));
+    this.netRev = (this.netRev || 0) + 1;   // Wegsuche (pathWalker) plant danach neu
     this._netVersion = this.tiles.version;
     this._netCenter = { x: px, z: pz };
   }

@@ -102,15 +102,22 @@ export class Hideout {
 
   _atRoomDoor() { return Math.hypot(this.pos.x + W / 2, this.pos.z - DOOR_Z) < REACH; }
 
+  // Im Hinterzimmer kann man Zeit absitzen
+  _canWait() { return this.room.id === 'hinterzimmer' && Boolean(this.onWait); }
+
   hint() {
-    if (this.active) return this._atRoomDoor() ? { action: 'interact', text: t('Zurück auf die Straße'), anchor: { x: this.pos.x, y: 4.1, z: this.pos.z } } : null;
+    if (this.active) {
+      const anchor = { x: this.pos.x, y: 4.1, z: this.pos.z };
+      if (this._atRoomDoor()) return { action: 'interact', text: t('Zurück auf die Straße'), anchor };
+      return this._canWait() ? { action: 'interact', text: t('Hinsetzen und warten'), anchor } : null;
+    }
     const r = this._streetRoom();
     return r ? { action: 'interact', text: t(r.enter), anchor: { x: r.door.x, y: 5.4, z: r.door.z } } : null;
   }
 
   // Aktionstaste: hinein oder hinaus. true = Eingabe verbraucht
   interact() {
-    if (this.active) { if (this._atRoomDoor()) this.leave(); return true; }
+    if (this.active) { if (this._atRoomDoor()) this.leave(); else if (this._canWait()) this.onWait(); return true; }
     const r = this._streetRoom();
     if (!r) return false;
     const w = this.world;
@@ -190,7 +197,7 @@ export class Hideout {
   }
 
   update(dt, time, keys) {
-    if (this.world.missions.active || this.world.mode !== 'street') { this.leave(); return; }
+    if ((this.world.missions.active && !this.staged) || this.world.mode !== 'street') { this.leave(); return; }
     let f = (keys.has('up') ? 1 : 0) - (keys.has('down') ? 1 : 0);
     let r = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0);
     if (!f && !r) { r = keys.analog.x; f = -keys.analog.y; }

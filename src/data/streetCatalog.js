@@ -167,7 +167,8 @@ export const MISSION_CATS = {
   fahren: { name: 'FAHREN', color: '#4cc9f0' },
   klau: { name: 'AUTOKLAU', color: '#f4c430' },
   training: { name: 'TRAINING', color: '#b388ff' },
-  crew: { name: 'CREW', color: '#f72585' }
+  crew: { name: 'CREW', color: '#f72585' },
+  geschichte: { name: 'GESCHICHTE', color: '#ffd166' }
 };
 
 export const MISSIONS = [

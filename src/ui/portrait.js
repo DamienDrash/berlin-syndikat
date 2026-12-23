@@ -27,7 +27,7 @@ const shade = (hex, f) => {
 const cache = new Map();
 let canvas = null;
 
-// opts: { skin, hair, shirt, hairStyle: 'kurz'|'glatze'|'lang'|'kappe'|'locken', beard: bool, female: bool, bg }
+// opts: { skin, hair, shirt, hairStyle: 'kurz'|'glatze'|'lang'|'kappe'|'locken', beard, female, scar, shades, brille, alt (Falten): bool, bg }
 export function portraitFor(key, opts = {}) {
   const ck = key + JSON.stringify(opts);
   if (cache.has(ck)) return cache.get(ck);
@@ -39,8 +39,8 @@ export function portraitFor(key, opts = {}) {
   const styles = ['kurz', 'kurz', 'glatze', 'lang', 'kappe', 'locken'];
   const style = opts.hairStyle || pick(r, styles);
   const beard = opts.beard ?? r() < 0.35;
-  const scar = r() < 0.18;
-  const shades = r() < 0.12;
+  const scar = opts.scar ?? r() < 0.18;
+  const shades = opts.shades ?? r() < 0.12;
 
   if (!canvas) { canvas = document.createElement('canvas'); canvas.width = 20; canvas.height = 20; }
   const g = canvas.getContext('2d');
@@ -100,6 +100,8 @@ export function portraitFor(key, opts = {}) {
     px(8, 12, 4, 1, shade(hair, 0.7));
   }
   if (scar) { px(12, 6, 1, 1, '#b05a4a'); px(13, 7, 1, 1, '#b05a4a'); px(12, 8, 1, 1, '#b05a4a'); }
+  if (opts.brille) { px(5, 8, 5, 3, OUT); px(10, 8, 5, 3, OUT); px(6, 9, 3, 1, '#e8f1f2'); px(11, 9, 3, 1, '#e8f1f2'); px(7, 9, 1, 1, OUT); px(12, 9, 1, 1, OUT); px(10, 8, 1, 3, skin); }
+  if (opts.alt) { px(7, 6, 6, 1, shade(skin, 0.9)); px(6, 12, 1, 1, shade(skin, 0.8)); px(13, 12, 1, 1, shade(skin, 0.8)); }
   // Wangenröte
   if (!beard) { px(6, 11, 1, 1, shade(skin, 0.92)); px(13, 11, 1, 1, shade(skin, 0.92)); }
 

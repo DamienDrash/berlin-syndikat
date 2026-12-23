@@ -4,7 +4,7 @@
 import { t } from '../i18n/index.js';
 import { clockMinutes, dayOf, minuteOfDay, offsetFor } from './gameClock.js';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 export const SLOTS = ['auto', '1', '2', '3'];
 const PREFIX = 'berlin_syndikat_slot_';
 const META_KEY = 'berlin_syndikat_slots';
@@ -62,6 +62,13 @@ const MIGRATIONS = {
   6: (s) => {
     s.weatherSeed = [...`${s.orgName}|${s.bossName}`].reduce((h, c) => (Math.imul(h, 31) + c.codePointAt(0)) >>> 0, 7);
     s.version = 7;
+    return s;
+  },
+  // v7 → v8: Geschichten. Wer schon weiter ist, bekommt alle passenden Anfänge angeboten.
+  7: (s, fresh) => {
+    s.story = structuredClone(fresh.story);
+    s.garage = [];
+    s.version = 8;
     return s;
   }
 };

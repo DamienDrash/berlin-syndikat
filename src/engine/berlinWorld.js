@@ -946,6 +946,8 @@ export class BerlinWorld {
     if (pressed.length || Math.abs(pad.axes.lx) + Math.abs(pad.axes.ly) + pad.axes.rt + pad.axes.lt > 0.5) input.use('pad', pad.id);
     if (this.touch) this.touch.update();
     if (this.paused) {
+      // Offenes Gespräch: Knöpfe gehen an das Gesprächsfenster
+      if (pressed.length && this.cb.onPadPaused && this.cb.onPadPaused(pressed)) return;
       // Pausiert: nur Start (Pause beenden) zählt
       if (pressed.includes(9)) this.doActions('pause');
       return;

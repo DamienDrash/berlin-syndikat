@@ -16,7 +16,7 @@ class PixelSound {
     this.siren = null;
     this._hidden = false;
     settings.onChange(() => this._applyVolumes());
-    document.addEventListener('visibilitychange', () => {
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
       this._hidden = document.hidden;
       this._applyVolumes();
     });

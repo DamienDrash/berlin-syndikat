@@ -1,0 +1,277 @@
+import { Dialog } from './dialog.js';
+import { Speech } from './speech.js';
+import { portraitImg } from './portrait.js';
+import { StoryFolk } from '../engine/storyFolk.js';
+import { tx, ask, opt, ERZ } from '../data/story/dsl.js';
+import { CAST, CONTACT_CAST } from '../data/story/cast.js';
+import { PERKS } from '../data/story/perks.js';
+
+import { minuteOfDay } from '../engine/gameClock.js';
+import { sfx } from '../engine/sound.js';
+import { t, eur } from '../i18n/index.js';
+
+// ---------------------------------------------------------------------------
+// Verbindet Geschichten mit Oberfläche und Welt: Gespräche, Start und Unterbrechung,
+// Akte-Kapitel, Taxi zu fernen Orten, Warten im Hinterzimmer, Kontakte auf der Straße.
+// ---------------------------------------------------------------------------
+const TAXI = 40;
+const TAXI_FROM = 1300;       // ab dieser Entfernung (Meter) bietet sich ein Taxi an
+const OWN_WAY = ['escort', 'deliver', 'race'];
+const WEATHER_TXT = { klar: t('klarem Himmel'), bewoelkt: t('bedecktem Himmel'), regen: t('Regen'), gewitter: t('Gewitter'), nebel: t('Nebel'), schnee: t('Schnee') };
+const hh = (h) => `${String(h).padStart(2, '0')}:00`;
+
+export function needText(need) {
+  const parts = [];
+  if (need?.hours) parts.push(t('zwischen {a} und {b} Uhr', { a: hh(need.hours[0]), b: hh(need.hours[1]) }));
+  if (need?.weather) parts.push(t('bei {w}', { w: need.weather.map((w) => WEATHER_TXT[w]).join(` ${t('oder')} `) }));
+  return parts.join(', ');
+}
+
+export class StoryUi {
+  // bossFace(): Porträtmerkmale der eigenen Figur
+  constructor({ engine, world, ui, bossFace }) {
+    Object.assign(this, { engine, world, ui });
+    this.book = engine.story;
+    this.dialog = new Dialog({
+      boss: () => ({ name: engine.state.bossName, face: bossFace() }),
+      onToggle: () => { world.keys.clear(); world.fireHeld = false; if (ui.shell) ui.shell._syncPause(); }
+    });
+    this.speech = new Speech(world);
+    this.folk = new StoryFolk(world);
+    world.streetLife.folk = this.folk;
+    world.cb.onPadPaused = (pressed) => this.dialog.pad(pressed);
+    world.hideout.onWait = () => this.waitMenu();
+    this._runnerCallbacks();
+  }
+
+  get open() { return this.dialog.open; }
+
+  // Texte und Orte nachladen; das Spiel läuft auch ohne sie
+  async load() {
+    const data = await import('../data/story/index.js');
+    this.book.attach(data);
+    this.folk.attach(data.FOLK, {
+      book: this.book,
+      say: (at, pair) => this.speech.say(at, tx(pair)),
+      storyFor: (f) => (this.engine.isJailed() ? null : this.book.arcs.find((a) => a.contact === f.contact && f.contact && this.book.status(a) === 'offen' && !a.away)?.id || null),
+      start: (id) => this.start(id),
+      met: (f, s) => this._met(f, s)
+    });
+    this.ui.renderAll();
+  }
+
+  _talkBook() { return { test: (c) => this.book.test(c), apply: (f) => this.book.apply(f), canPay: (n) => this.book.canPay(n) }; }
+
+  // Freies Gespräch außerhalb eines Auftrags
+  talk(lines, opts = {}) { this.dialog.start(lines, this._talkBook(), opts); }
+
+  _runnerCallbacks() {
+    const cb = this.world.missions.cb, { book } = this;
+    Object.assign(cb, {
+      tx,
+      place: (id) => book.place(id),
+      test: (c) => book.test(c),
+      needMet: (n) => book.needMet(n),
+      setFlag: (k, v) => book.apply({ set: { [k]: v } }),
+      flagValue: (k) => book.s.flags[k],
+      castName: (who) => tx(CAST[who]?.name),
+      say: (at, text) => this.speech.say(at, text, 1.8),
+      choiceLines: (st) => book.choiceLines(st),
+      talk: ({ lines, step, room }, done) => {
+        const h = this.world.hideout;
+        if (room) { h.staged = true; h.enter(room); }
+        this.dialog.start(lines, this._talkBook(), {
+          tag: !step.at && step.phone ? t('Telefon') : '',
+          done: () => { if (room) { h.staged = false; h.leave(); } done(); }
+        });
+      },
+      onCheckpoint: (i) => book.checkpoint(i),
+      onPauseStory: (step) => {
+        book.interrupt();
+        this.ui.toast(t('Weiter geht es {need}. Im Hinterzimmer an der Sonnenallee kannst du die Zeit absitzen.', { need: needText(step.need) }), 'info');
+        this.engine.save('auto');
+        this.ui.renderAll();
+      }
+    });
+  }
+
+  start(id) {
+    const { engine: e, world: w } = this;
+    if (e.isJailed() || w.missions.active || e.activeJob) return;
+    if (e.state.wanted > 0) { sfx.error(); this.ui.toast(t('Erst die Verfolger abhängen'), 'error'); return; }
+    const res = this.book.begin(id);
+    if (!res) return;
+    this._asked = null;
+    this.ui.closeJournal();
+    if (w.mode !== 'street') this.ui.setViewMode('street', true);
+    if (w.hideout.active) w.hideout.leave();
+    this.book.s.tracked = id;
+    sfx.alert();
+    this.ui.toast(`${tx(this.book.arc(id).title)}: ${res.job.name}`, 'info');
+    w.missions.start(res.job, { from: res.from, escorts: e.escortsFor(res.job) });
+    this.ui.renderAll();
+  }
+
+  // --- jedes Bild ---------------------------------------------------------------
+  update(dt, elapsed) {
+    const w = this.world, street = w.mode === 'street' && !w.hideout.active;
+    this.speech.update(this.open ? 0 : dt, street && !this.ui.journalOpen);
+    this.folk.update(w.paused ? 0 : dt, elapsed, street);
+    if (street && !this.open && !w.paused) this._offerTaxi();
+  }
+
+  // Ferne Ziele: einmal je Ziel ein Taxi anbieten
+  _offerTaxi() {
+    const w = this.world, a = w.missions.active;
+    if (!a || !a.job.story || !a.target || !a.target.id || a.talking || this._asked === a.target.id) return;
+    if (w.player.inVehicle || a.dist < TAXI_FROM || OWN_WAY.includes(a.step.type) || this.engine.state.wanted > 0) return;
+    this._asked = a.target.id;
+    const place = this.book.place(a.target.id), km = a.dist / 1000;
+    this.talk([
+      ERZ(`${place.name[0]}. Das sind ${km.toFixed(1).replace('.', ',')} Kilometer.`, `${place.name[1]}. That's ${km.toFixed(1)} kilometres.`),
+      ask(opt('Taxi rufen', 'Call a taxi', [], { cost: TAXI, fx: { ride: a.target.id } }), opt('Ich komm schon hin', 'I\'ll get there myself'))
+    ]);
+    const go = this.dialog.done;
+    this.dialog.done = () => {
+      if (go) go();
+      if (this.book.ride) { this.book.ride = null; this._ride(place, km); }
+    };
+  }
+
+  _ride(place, km) {
+    const w = this.world;
+    // ein paar Schritte vor dem Ziel aussteigen
+    w.player.teleport(place.x + 22, place.z + 14);
+    w.pendingSnap = true;
+    this.engine.skipMinutes(6 + km * 2);
+    sfx.cash();
+  }
+
+  // --- Warten im Hinterzimmer -----------------------------------------------------
+  waitMenu() {
+    const e = this.engine, { book } = this;
+    const waits = book.open().filter((a) => book.status(a) === 'wartet').map((a) => {
+      const need = book.currentNeed(a), min = book.minutesUntil(need);
+      return min === null ? null : { min, de: tx(a.title), need: needText(need) };
+    }).filter(Boolean);
+    const until = (h) => { const now = minuteOfDay(e.clock); const d = h * 60 - now; return d > 20 ? d : d + 1440; };
+    const wait = (label, min) => opt(label, label, [], { fx: { wait: min } });
+    const opts = [
+      ...waits.slice(0, 4).map((x) => wait(t('{story}: warten, {need}', { story: x.de, need: x.need }), x.min)),
+      wait(t('Bis zum Morgen (07:00)'), until(7)), wait(t('Bis zum Mittag (12:00)'), until(12)), wait(t('Bis zum Abend (20:00)'), until(20)), wait(t('Bis in die Nacht (23:00)'), until(23)),
+      opt(t('Doch nicht'), t('Doch nicht'))
+    ];
+    const line = t('Das Sofa hat schon bessere Tage gesehen. Wie lange willst du warten?');
+    this.talk([ERZ(line, line), ask(...opts)], {
+      done: () => {
+        const min = book.wait;
+        book.wait = null;
+        if (!min) return;
+        e.skipMinutes(min);
+        const hours = min / 60;
+        this.ui.toast(hours >= 48 ? t('{n} Tage später.', { n: Math.round(hours / 24) }) : t('{n} Stunden später.', { n: Math.max(1, Math.round(hours)) }), 'info');
+        this.ui.renderAll();
+      }
+    });
+  }
+
+  // Zufällige Begegnungen zählen höchstens einmal je Spieltag
+  _met(f, s) {
+    if (!f.count) return;
+    const flags = this.book.s.flags, key = `${f.count}_${s.at}`;
+    if (flags[key]) return;
+    this.book.apply({ set: { [key]: true }, add: { [f.count]: 1 } });
+  }
+
+  // Nachrichten aus den Geschichten laufen einmal im Autoradio
+  radio() {
+    const n = this.book.s.news.find((x) => !x.heard);
+    if (!n) return;
+    n.heard = true;
+    this.ui.toast(`${t('Radio')}: ${tx(n.t)}`, 'info');
+  }
+
+  // --- Anzeige ------------------------------------------------------------------
+  hint() {
+    const n = this.folk.hint();
+    if (!n) return null;
+    return { action: 'interact', text: t('Mit {name} reden', { name: tx(CAST[n.who].name) }), anchor: { x: n.x, y: 4.4, z: n.z } };
+  }
+
+  nextPlace(arc) {
+    const st = this.book.currentStep(arc);
+    const id = st && (st.at || st.from || (st.points && st.points[0]));
+    const start = arc.contact && !id ? this.folk.folk.find((f) => f.contact === arc.contact) : null;
+    const spot = start && this.folk.spotOf(start);
+    return this.book.place(id || (spot && spot.at));
+  }
+
+  // Punkt für die Minikarte: verfolgte oder erste offene Geschichte
+  marker() {
+    if (this.world.missions.active || !this.book.arcs.length) return null;
+    const arc = this.book.arc(this.book.s.tracked);
+    const a = arc && this.book.status(arc) === 'offen' ? arc : this.book.arcs.find((x) => this.book.status(x) === 'offen');
+    return a ? this.nextPlace(a) : null;
+  }
+
+  quest() {
+    if (!this.book.arcs.length) return '';
+    return this.book.open().slice(0, 2).map((a) => {
+      const c = a.chapters[this.book.progress(a.id).ch];
+      return `<div class="qt-item qt-story" data-quest="story">${this._face(a, 32)}<div><b>${tx(c.title)}</b><small>${tx(a.title)}</small></div></div>`;
+    }).join('');
+  }
+
+  _face(arc, size) {
+    const who = CONTACT_CAST[arc.contact] || arc.who;
+    return portraitImg(`cast:${who}`, CAST[who] ? CAST[who].face : {}, size);
+  }
+
+  tab(card) {
+    const { book, engine: e } = this;
+    if (!book.arcs.length) return `<div class="card-desc">${t('Die Geschichten werden geladen …')}</div>`;
+    const busy = Boolean(this.world.missions.active) || e.isJailed();
+    const by = { offen: [], wartet: [], fertig: [], spaeter: [] };
+    book.arcs.forEach((a) => {
+      const s = book.status(a), p = book.progress(a.id);
+      if (s === 'zu') { if (p.ch > 0) by.spaeter.push(a); } else by[s].push(a);
+    });
+    const diary = (a) => book.diary(a).map((c) => `<div class="story-ch ${c.past ? 'past' : ''}"><b>${c.past ? '✔' : '○'} ${c.title}</b>
+      ${c.lines.map((l) => `<p>${l}</p>`).join('')}${c.picks.map((x) => `<p class="story-pick">${t('Entschieden: {x}', { x })}</p>`).join('')}</div>`).join('');
+    const one = (a, s) => {
+      const p = book.progress(a.id), place = this.nextPlace(a), need = book.currentNeed(a), tracked = book.s.tracked === a.id;
+      const tag = { offen: p.step ? t('LÄUFT') : t('OFFEN'), wartet: t('WARTET'), spaeter: t('SPÄTER') }[s];
+      const info = [];
+      if (place && s !== 'spaeter') info.push(t('Nächster Ort: {place}', { place: tx(place.name) }));
+      if (needText(need)) info.push(t('Geht nur {need}', { need: needText(need) }));
+      if (s === 'spaeter') info.push(t('Meldet sich, wenn du weitergekommen bist.'));
+      return card({
+        title: tx(a.title), tag: `${tag} · ${t('Kapitel {n} von {m}', { n: p.ch + 1, m: a.chapters.length })}`, tagClass: s === 'offen' ? 'gold' : '', cls: `${s === 'offen' ? 'highlight' : ''} story-card`,
+        desc: info.join('<br>'), body: `<div class="story-top">${this._face(a, 48)}<div class="story-diary">${diary(a)}</div></div>`,
+        actions: s === 'spaeter' ? '' : `<button class="px-btn primary" data-act="story" data-id="${a.id}" ${busy || s !== 'offen' ? 'disabled' : ''}>${p.step ? t('WEITERMACHEN') : t('STARTEN')}</button>
+          <button class="px-btn ${tracked ? 'active' : ''}" data-act="track" data-id="${a.id}">${tracked ? t('WIRD VERFOLGT') : t('VERFOLGEN')}</button>`
+      });
+    };
+    let html = `<div class="section-title">${t('GESCHICHTEN')}</div>`;
+    const live = [...by.offen.map((a) => one(a, 'offen')), ...by.wartet.map((a) => one(a, 'wartet')), ...by.spaeter.map((a) => one(a, 'spaeter'))];
+    html += live.join('') || `<div class="card-desc">${t('Gerade will niemand etwas Persönliches von dir. Erledige Aufträge und halte die Augen offen.')}</div>`;
+    const perks = e.state.story.perks.filter((id) => PERKS[id]);
+    if (perks.length) {
+      html += `<div class="section-title">${t('WAS BLEIBT')}</div>`;
+      html += perks.map((id) => {
+        const d = PERKS[id].daily || {}, sum = (d.dirty || 0) + (d.clean || 0) - (d.cost || 0);
+        return card({ title: tx(PERKS[id].name), tag: sum ? t('{v} je Runde', { v: `${sum > 0 ? '+' : ''}${eur(sum)}` }) : '', tagClass: sum > 0 ? 'green' : 'red', cls: 'compact', desc: tx(PERKS[id].desc) });
+      }).join('');
+    }
+    if (by.fertig.length) {
+      html += `<div class="section-title">${t('ABGESCHLOSSEN')}</div>`;
+      html += by.fertig.map((a) => card({ title: tx(a.title), tag: t('ABGESCHLOSSEN'), tagClass: 'green', cls: 'story-card', body: `<div class="story-top">${this._face(a, 48)}<div class="story-diary">${diary(a)}</div></div>` })).join('');
+    }
+    return html;
+  }
+
+  action(act, id) {
+    if (act === 'story') this.start(id);
+    if (act === 'track') { sfx.click(); this.book.s.tracked = this.book.s.tracked === id ? null : id; this.ui.renderRightPanel(true); }
+  }
+}

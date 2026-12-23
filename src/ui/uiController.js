@@ -304,7 +304,7 @@ export class UIController {
     this.elMissionHud = $('mission-hud');
     this.mh = {
       cat: $('mh-cat'), title: $('mh-title'), step: $('mh-step'), text: $('mh-text'),
-      dist: $('mh-dist'), time: $('mh-time'), prog: $('mh-prog')
+      dist: $('mh-dist'), time: $('mh-time'), prog: $('mh-prog'), label: $('mh-label')
     };
   }
 
@@ -471,6 +471,8 @@ export class UIController {
     this.setViewMode('street', true);
     this.renderAll();
   }
+
+  bossFace() { return bossPortraitOpts(this.engine.state.player.look); }
 
   setTab(tab) {
     this.activeTab = tab;
@@ -841,6 +843,7 @@ export class UIController {
     const s = e.state;
     switch (act) {
       case 'mission': this.startMission(d.uid); return;
+      case 'story': case 'track': this.story.action(act, d.id); return;
       case 'accept': this._result(e.acceptOffer(d.uid), 'click'); return;
       case 'decline': this._result(e.declineOffer(d.uid), 'click'); return;
       case 'filter': this.offerFilter = d.f; this.renderRightPanel(true); return;
@@ -995,11 +998,12 @@ export class UIController {
     const e = this.engine;
     const offers = e.state.offers.filter((o) => o.status === 'neu' || o.status === 'angenommen');
     const active = !!this.world.missions.getHud();
-    const sig = `${active}|${offers.map((o) => o.uid + o.status).join(',')}|${e.isJailed()}`;
+    const story = this.story ? this.story.quest() : '';
+    const sig = `${story.length}${story.slice(-90)}|${active}|${offers.map((o) => o.uid + o.status).join(',')}|${e.isJailed()}`;
     if (sig === this._questSig) return;
     this._questSig = sig;
     if (active) { this.elQuestOffers.innerHTML = ''; }
-    else if (!offers.length) {
+    else if (!offers.length && !story) {
       this.elQuestOffers.innerHTML = `<div class="qt-head"><span>${t('Aufträge')}</span></div>
         <div class="qt-more" data-quest="1">${withKeys(t('Gerade nichts. Sprich Leute mit gelbem ! an ({interact}) oder warte auf Anrufe.'))}</div>`;
     } else {
@@ -1009,7 +1013,7 @@ export class UIController {
         return `<div class="qt-item" data-quest="${o.uid}">${portraitImg(o.sourceName || o.sourceId || 'x', {}, 32)}
           <div><b>${tpl ? tpl.name : t('Auftrag')}</b><small>${(o.sourceName || '').split(' (')[0]} · ${kd ? kd.name : ''}</small></div></div>`;
       }).join('');
-      this.elQuestOffers.innerHTML = `<div class="qt-head"><span>${t('Aufträge')}</span><span>${offers.length}</span></div>${items}
+      this.elQuestOffers.innerHTML = `<div class="qt-head"><span>${t('Aufträge')}</span><span>${offers.length || ''}</span></div>${items}${story}
         <div class="qt-more">${withKeys(t('Alle in der Akte ansehen ({journal})'))}</div>`;
     }
   }
@@ -1125,6 +1129,8 @@ export class UIController {
       this.mh.text.textContent = hud.text;
       this.mh.dist.textContent = hud.dist !== null ? t('Ziel: {n} m', { n: hud.dist }) : '';
       this.mh.time.textContent = hud.timeLeft !== null ? t('Zeit: {n} s', { n: hud.timeLeft }) : (stars > 0 ? t('Fahndung: {n} Sterne', { n: stars }) : '');
+      this.mh.label.textContent = hud.label || t('Fortschritt');
+      this.mh.prog.parentElement.parentElement.classList.toggle('noprog', Boolean(hud.story) && hud.progress === null);
       this.mh.prog.style.width = `${Math.round((hud.progress || 0) * 100)}%`;
     }
   }
@@ -1184,6 +1190,7 @@ export class UIController {
     const tab = this.activeTab;
     let html = '';
     if (tab === 'missions') html = this._missionsTab();
+    else if (tab === 'stories') html = this.story ? this.story.tab((o) => this._card(o)) : '';
     else if (tab === 'me') html = this._meTab();
     else if (tab === 'crew') html = this._crewTab();
     else if (tab === 'turf') html = this._turfTab();
@@ -1826,6 +1833,22 @@ export class UIController {
           if (r > maxR) { mx = cx + (dx / r) * maxR; my = cy + (dy / r) * maxR; ctx.fillStyle = '#f4c430'; ctx.fillRect(mx - 3, my - 3, 6, 6); }
         }
       }
+    }
+
+    // Nächster Ort der verfolgten Geschichte: Raute, am Rand, wenn er außerhalb liegt
+    const sm = this.story && mode === 'street' ? this.story.marker() : null;
+    if (sm) {
+      let [mx, my] = toMap(sm.x, sm.z);
+      const dx = mx - cx, dy = my - cy, r = Math.hypot(dx, dy), maxR = w / 2 - 8;
+      if (r > maxR) { mx = cx + (dx / r) * maxR; my = cy + (dy / r) * maxR; }
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#ffd166';
+      ctx.strokeStyle = '#3a2614';
+      ctx.fillRect(-3.5, -3.5, 7, 7);
+      ctx.strokeRect(-3.5, -3.5, 7, 7);
+      ctx.restore();
     }
 
     // Auftragsziel (am Rand, wenn außerhalb) und Gegner

@@ -94,6 +94,7 @@ export class StreetLife {
       if (this.cb.onSellVehicle) this.cb.onSellVehicle(type, chop);
       return true;
     }
+    if (this.world.missions.interact() || (this.folk && this.folk.interact())) return true;
     const npc = this.nearNpc();
     if (npc && !this.player.inVehicle) {
       this.npcs = this.npcs.filter((n) => n !== npc);
@@ -132,6 +133,8 @@ export class StreetLife {
     const room = this.world.hideout && this.world.hideout.hint();
     if (room) return room;
     if (this.player.inVehicle && this.player.stolen && this.nearChop()) return { action: 'interact', text: t('Fahrzeug beim Hehler verkaufen') };
+    const step = this.world.missions.stepHint() || (this.storyHint && this.storyHint());
+    if (step) return step;
     const n = this.nearNpc();
     if (n && !this.player.inVehicle) return { action: 'interact', text: t('{name} ansprechen', { name: n.def.name }), anchor: { x: n.x, y: 4.4, z: n.z } };
     return this.world.missions.vehicleHint();

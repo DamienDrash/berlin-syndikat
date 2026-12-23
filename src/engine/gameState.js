@@ -9,7 +9,9 @@ import {
 import { geoToWorld } from '../data/berlinMapGeo.js';
 import { SaveStore, SAVE_VERSION } from './saveStore.js';
 import { Weather } from './weather.js';
+import { StoryBook, freshStory } from './story.js';
 import { STEP_SECONDS, STEPS_PER_ROUND, stepsOf, clockMinutes, dayOf, minuteOfDay, timeText, spanText, offsetFor } from './gameClock.js';
+import { tx } from '../data/story/dsl.js';
 import { t, eur } from '../i18n/index.js';
 
 const TIER_UPKEEP = [0, 80, 350, 1400, 4500];   // Unterschlupf, Fahrzeuge, Handys, Anwälte pro Tag
@@ -37,6 +39,7 @@ export class GameEngine {
     this.pendingStart = null;
     this.store = callbacks.store || new SaveStore();
     this.state = this._fresh({});
+    this.story = new StoryBook(this);
   }
 
   // -------------------------------------------------------------------------
@@ -136,6 +139,8 @@ export class GameEngine {
       watchUntil: 0,
       tutorial: { step: 0, done: false, skipped: false },
       playMinutes: 0,
+      story: freshStory(),
+      garage: [],
       victory: false,
       logs: [t('{boss}, {bg}, steht allein an der {kiez}. Wenig Geld, keine Leute – nur ein Ziel: Berlin.', { boss: bossName, bg: bg.name, kiez: home.name })]
     };
@@ -205,6 +210,11 @@ export class GameEngine {
   clockText() { return timeText(this.clock); }
   clockAt(step) { return timeText(clockMinutes(this.state, 0, step)); }
   nextPayday() { return this.clockAt((Math.floor(this.now / STEPS_PER_ROUND) + 1) * STEPS_PER_ROUND); }
+  // Zeit vorspulen (Warten im Hinterzimmer): Uhr und Wetter laufen weiter, die Wirtschaft ruht so lange
+  skipMinutes(min) {
+    this.state.clockOffset += Math.max(0, Math.round(min));
+    this._emit();
+  }
   setClock(hour) { this.state.clockOffset = offsetFor(this.state, this.clockDay, hour * 60); }
   tier() { return TIERS[this.state.tier - 1]; }
   nextTier() { return TIERS[this.state.tier] || null; }
@@ -243,7 +253,7 @@ export class GameEngine {
   }
 
   mods() {
-    const m = { wantedDecay: 0, frontHeat: 0, raidWarn: 0, racketMult: 0, launderMult: 0, heatGrowth: 0, heatDaily: 0, jailMult: 0, bailMult: 0, blocksIndictment: false, frontCost: 0, cleanMult: 0, policeMult: 0, respectDaily: 0 };
+    const m = { wantedDecay: 0, frontHeat: 0, raidWarn: 0, racketMult: 0, launderMult: 0, heatGrowth: 0, heatDaily: 0, jailMult: 0, bailMult: 0, blocksIndictment: false, dealMult: 0, chopMult: 0, crewLoyal: 0, rivalCalm: 0, lawyerFree: false, frontCost: 0, cleanMult: 0, policeMult: 0, respectDaily: 0 };
     Object.entries(this.state.officials).forEach(([id, o]) => {
       const def = OFFICIALS.find((x) => x.id === id);
       if (!def || o.loyal <= 0) return;
@@ -258,6 +268,7 @@ export class GameEngine {
       if (c.role === 'buchhalter') m.launderMult += 0.15;
       if (c.role === 'anwalt') { m.heatDaily -= 1.2; m.jailMult -= 0.15; }
     });
+    if (this.story) this.story.perkMods(m);
     m.jailMult = Math.max(-0.8, m.jailMult);
     return m;
   }
@@ -329,11 +340,14 @@ export class GameEngine {
     }, 0);
     let heatGrowth = (racketHeat + frontHeat * (1 + m.frontHeat)) * (1 + m.policeMult) * (1 + m.heatGrowth);
     const heatDelta = heatGrowth - 2.5 + m.heatDaily;
+    const perks = this.story ? this.story.perkDaily() : { dirty: 0, clean: 0, cost: 0 };
+    racket += perks.dirty;
+    clean += perks.clean;
     const tasks = Math.round(this.state.crew.reduce((sum, c) => sum + (c.status === 'aufgabe' ? this.taskIncome(c) * 24 : 0), 0));
     return {
       racket, clean, launderCap, tasks,
       crewWages: Math.round(crewWages), officialWages: Math.round(officialWages),
-      upkeep: this.upkeepCost(), overhead: this.overheadCost(),
+      upkeep: this.upkeepCost() + perks.cost, overhead: this.overheadCost(),
       heatDelta, respectDaily: m.respectDaily
     };
   }
@@ -494,7 +508,7 @@ export class GameEngine {
     const v = VEHICLE_STATS[type];
     if (!v) return 0;
     const bg = this.state.player.background === 'autoknacker' ? 1.25 : 1;
-    return Math.round(v.value * bg * (1 + (this.attr('knacken') - 3) * 0.03) * (1 + (this.state.tier - 1) * 0.1));
+    return Math.round(v.value * bg * (1 + this.mods().chopMult) * (1 + (this.attr('knacken') - 3) * 0.03) * (1 + (this.state.tier - 1) * 0.1));
   }
 
   sellVehicle(type) {
@@ -625,6 +639,7 @@ export class GameEngine {
     let mult = 1;
     const bgId = this.state.player.background;
     if (bgId === 'dealer' && tpl.cat === 'deal') mult += 0.25;
+    if (tpl.cat === 'deal') mult += this.mods().dealMult;
     return Math.round(((tpl.reward.dirty || 0) + (tpl.reward.clean || 0)) * wf * o.payMult * mult * (1 + (this.state.tier - 1) * 0.12));
   }
 
@@ -687,7 +702,7 @@ export class GameEngine {
 
   // Crew, die den Boss begleitet: Leibwache zuerst, dann freie Leute (ab Stufe 2)
   escortsFor(job) {
-    if (!job.steps.some((st) => st.type === 'fight')) return [];
+    if (!job.steps.some((st) => ['fight', 'defend', 'escort'].includes(st.type) && !st.duel && !st.alone)) return [];
     const max = Math.min(4, 1 + this.state.tier);
     const guards = this.state.crew.filter((m) => m.status === 'aufgabe' && m.task === 'leibwache');
     const free = this.state.tier >= 2 ? this.state.crew.filter((m) => m.uid !== 'boss' && m.status === 'frei') : [];
@@ -697,6 +712,7 @@ export class GameEngine {
   }
 
   completeMission(uid, kiezId, escorts = []) {
+    if (uid === 'story') return this._storyDone(escorts);
     const run = this.activeJob;
     this.activeJob = null;
     if (!run) return null;
@@ -790,7 +806,28 @@ export class GameEngine {
     return msg;
   }
 
+  // Kapitel einer Geschichte geschafft
+  _storyDone(escorts) {
+    const res = this.story.finish();
+    if (!res) return null;
+    escorts.forEach((e) => { const m = this.member(e.uid); if (m) this._gainXp(m, 15); });
+    const name = tx(res.arc.title), ch = tx(res.chapter.title);
+    const msg = res.last ? t('Geschichte „{name}“ abgeschlossen: {chapter}', { name, chapter: ch }) : t('{name}, „{chapter}“ geschafft. Die Akte weiß, wie es weitergeht.', { name, chapter: ch });
+    this.log(msg);
+    this.save('auto');
+    this._emit();
+    return msg;
+  }
+
   failMission(uid, reason) {
+    if (uid === 'story') {
+      const run = this.activeJob;
+      this.story.interrupt();
+      const msg = t('{job} unterbrochen: {reason}. Du kannst beim letzten Abschnitt weitermachen.', { job: run ? run.job.name : t('Auftrag'), reason: reason === 'abgebrochen' ? t('abgebrochen') : reason });
+      this.log(msg);
+      this._emit();
+      return msg;
+    }
     const run = this.activeJob;
     this.activeJob = null;
     const job = run ? run.job : null;
@@ -1910,7 +1947,7 @@ export class GameEngine {
 
   _indictment() {
     const s = this.state;
-    const lawyer = Math.round(20000 * s.tier);
+    const lawyer = this.mods().lawyerFree ? 0 : Math.round(20000 * s.tier);
     this._openEvent({
       id: 'anklage', title: t('Haftbefehl gegen dich'), tag: t('JUSTIZ'),
       desc: t('Die Staatsanwaltschaft hat genug gesammelt. Ein Haftbefehl gegen dich ist unterschrieben.'),
@@ -2009,6 +2046,8 @@ export class GameEngine {
         this._unpaid();
       }
     }
+    const loyal = this.mods().crewLoyal;
+    if (loyal) s.crew.forEach((m) => { if (m.uid !== 'boss') m.loyal = Math.min(100, m.loyal + loyal); });
     this._loyaltyChecks();
     // Beamte
     Object.entries(s.officials).forEach(([id, o]) => {
