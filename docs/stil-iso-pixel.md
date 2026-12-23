@@ -18,12 +18,12 @@ Schmutzig-warme Iso-Dioramen: harte Pixel, dunkle warme Konturen, wenige erdige 
 
 **Figuren und Fahrzeuge.** Kantige Körper mit großem Kopf, zweifach überhöht, damit sie bei 640×360 lesbar sind. Frisur, Kleidung und Gepäck kommen aus Kennungen (`figureStyle.js`), nicht aus eigenen Modellen. Licht in groben Stufen (`cellShade.js`), keine Spiegelungen; Autos in Palettentönen.
 
-**Hausaufschnitt.** Häuser zwischen Kamera und Figur sinken als Ganzes auf 1,3 m und zeigen eine schraffierte Schnittfläche (`cutaway.js`, höchstens 10 zugleich). Bäume und Laternen bekommen nur ein kleines Guckloch. Bei „weniger Bewegung“ ohne Absenken.
+**Hausaufschnitt.** Häuser zwischen Kamera und Figur sinken als Ganzes auf 1,3 m (`cutaway.js`, höchstens 10 zugleich). Die Schnittfläche zeigt einen gedämpften Grundriss mit Flur, Zimmern und Möbeln entlang der Hausachse, bei Wahrzeichen Quadermauerwerk (`floorPlan` in `surface.js`). Er ist erfunden, keine echten Grundrisse. Das Haus mit einem Raumeingang bleibt stehen, solange die Figur davor steht. Bäume und Laternen bekommen nur ein kleines Guckloch. Bei „weniger Bewegung“ ohne Absenken.
 
-**Wahrzeichen.** Eigene Modelle auf dem echten Grundriss (`landmarkSites.js`, `landmarks.js`): Fernsehturm, Brandenburger Tor, Siegessäule, Gedächtniskirche, Oberbaumbrücke. Kollision und Karte bleiben die der OSM-Daten.
+**Wahrzeichen.** Eigene Modelle auf dem echten Grundriss (`landmarkSites.js`, `landmarks.js`): Fernsehturm, Brandenburger Tor mit Torhäusern und Nachbarpalais, Siegessäule, Gedächtniskirche, Oberbaumbrücke. Kollision und Karte bleiben die der OSM-Daten.
 
-**Ufer und Parks.** Kai mit Steinkante und Geländer, an Grünflächen Böschung mit Schilf. An Parkwegen Laternen, Bänke, Beete und Körbe, Büsche auf Wiesen.
+**Ufer und Parks.** Kai mit Steinkante und Geländer, an Grünflächen Böschung mit Schilf. Brückenpfeiler haben weder Kai noch Geländer, auch wenn eine Kachelgrenze sie teilt (`piers.js`). An Parkwegen Laternen, Bänke, Beete und Körbe, Büsche auf Wiesen.
 
-**Innenräume.** `rooms/shell.js` liefert Hülle, Tür und Maße, jeder Raum nur Möbel, Hindernisse, Licht und Leute: Hinterzimmer, Späti, Club, Werkstatt. Eingang ist der nächste echte Laden am Wunschort. Reine Schauplätze ohne Belohnung.
+**Innenräume.** `rooms/shell.js` liefert Hülle, Tür und Maße, jeder Raum nur Möbel, Hindernisse, Licht und Leute: Hinterzimmer, Späti, Club, Werkstatt. Kleinteile und Gebrauchsspuren kommen aus `rooms/details.js`. Der Club hat kühle Wände und mehrere Lichtfarben statt nur Rot. Eingang ist ein echter Laden nahe am Wunschort, dessen Front zur Kamera zeigt und nicht verdeckt ist; davor steht ein Portal mit Leuchtschild und freier Zone (`entrance.js`). Reine Schauplätze ohne Belohnung.
 
-**Etappen.** 1: Straße zu Fuß und ein Innenraum. 2: Figuren, Fahrzeuge, Aufschnitt, restliche Welt, drei weitere Räume (dieser Stand, Bilder `etappe2-*`).
+**Etappen.** 1: Straße zu Fuß und ein Innenraum. 2: Figuren, Fahrzeuge, Aufschnitt, restliche Welt, drei weitere Räume (Bilder `etappe2-*`). 3: sichtbare Eingänge, dichtere Räume, hellerer Club, Torhäuser, Grundrisse, Brückenpfeiler (dieser Stand, Bilder `etappe3-*`).

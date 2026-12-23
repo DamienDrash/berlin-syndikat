@@ -17,7 +17,7 @@ Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 - [x] **M1.7 Zusätzliche Aufträge** — Beleg: 6 neue Aufträge, Katalog-Test grün, Commit `81c8293`
 - [x] **M1.8 Balance** — Beleg: `npm run sim:balance` 4/4 Vorleben siegen an Tag 93–130 (Stufe 5), nie pleite (2026-12-10), Commit `6948dde`
 - [x] **M1.9 Englische Sprachfassung** — `src/i18n/`: Deutsch bei deutscher Browsersprache, sonst Englisch, umschaltbar in den Einstellungen; README.en.md
-- [~] **M1.10 Iso-Pixel-Stil** — Etappe 1 (Straße, ein Innenraum) und Etappe 2 (Figuren, Fahrzeuge, Hausaufschnitt, Wahrzeichen, Ufer, Parks, drei weitere Innenräume) auf `feature/iso-pixel-stil`; Etappe 2 wartet auf Abnahme, nicht in `main`. Regeln: [docs/stil-iso-pixel.md](docs/stil-iso-pixel.md)
+- [~] **M1.10 Iso-Pixel-Stil** — Etappe 1 (Straße, ein Innenraum) und Etappe 2 (Figuren, Fahrzeuge, Hausaufschnitt, Wahrzeichen, Ufer, Parks, drei weitere Innenräume) und Etappe 3 (Nachbesserungen: Eingänge, Raumdetails, Club, Torhäuser, Schnittflächen, Brückenpfeiler, belebte Straße nach Ortssprung) auf `feature/iso-pixel-stil`; Etappe 3 wartet auf Abnahme, nicht in `main`. Regeln: [docs/stil-iso-pixel.md](docs/stil-iso-pixel.md)
 
 ## M2 · Stabilität und Qualität · Gewicht 15 · erfüllt: 13
 

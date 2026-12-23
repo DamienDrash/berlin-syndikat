@@ -24,7 +24,7 @@
 4. ~~**Grafiken: Stil an das Spiel angleichen?**~~ **Erledigt** — zweite Fassung im Spielstil mit eigenem Bären eingebunden (2026-12-10).
 6. ~~Spieldauer verlängern~~ – entschieden (Damien, 10.12.2026): wesentlich länger. Umgesetzt: Stufenhürden und Sieg (33 Kieze) angehoben, Simulation 470–1170 Spieltage ≈ 5–12 h bei 1×-Tempo.
 5. ~~**Lizenz des Quellcodes?**~~ **Erledigt** — MIT für Code, Name/Logo vorbehalten, Karte ODbL (2026-12-10).
-7. **Iso-Pixel-Stil: Etappe 2 abnehmen und in `main` übernehmen?** Etappe 2 wurde am 2026-12-23 freigegeben und liegt vollständig auf `feature/iso-pixel-stil`. *Default:* Halt bis zur Abnahme, kein Merge.
+7. **Iso-Pixel-Stil: Etappe 3 abnehmen und in `main` übernehmen?** Etappen 1 bis 3 liegen vollständig auf `feature/iso-pixel-stil`. *Default:* Halt bis zur Abnahme, kein Merge.
 
 ## ESKALIERT-Flags
 
@@ -54,6 +54,7 @@
 ### 2026-12-23
 - Iso-Pixel-Stil, Etappe 1 (Branch `feature/iso-pixel-stil`, nicht gemergt): Straße als Iso-Schrägsicht 45° zum Straßenverlauf, begrenzte Palette, Materialmuster, Requisiten und Lichtinseln, begehbares Hinterzimmer an der Sonnenallee. Stilregeln in `docs/stil-iso-pixel.md`, Bilder in `docs/screenshots/iso/`. Bildzeit gegenüber vorher ohne messbaren Unterschied.
 - Iso-Pixel-Stil, Etappe 2 (gleicher Branch, nicht gemergt): Figuren und Fahrzeuge, Hausaufschnitt, fünf Wahrzeichen, Ufer, Parkausstattung, Werkstatt, Späti und Club. Bildzeit gegenüber Etappe 1 höchstens 0,3 ms Unterschied, Spielpaket gzip rund 158 statt 147 kB.
+- Iso-Pixel-Stil, Etappe 3 (gleicher Branch, nicht gemergt): Eingänge aller vier Räume sichtbar, Räume mit mehr Kleinteilen, Club heller, Torhäuser und Palais am Brandenburger Tor, Grundrisse statt Schraffur in Schnittflächen, keine Geländerringe an den Pfeilern der Oberbaumbrücke, Straße nach Ortssprüngen sofort belebt. Bildzeit gepaart gegen Etappe 2 (4 Paare, 640×360, Mac stark ausgelastet): Straße Tag 4,85 statt 4,8 ms, Nacht 5,25 statt 5,6 ms, Cockpit 6,6 statt 6,45 ms, Räume rund 1,4 statt 1,25 ms. Spielpaket gzip rund 167 statt 158 kB.
 
 ## WORKER-ENDE
 
