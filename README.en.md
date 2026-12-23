@@ -90,7 +90,7 @@ You start **alone** on a street corner of your choice. Two layers interlock:
 | **Police** with wanted stars, pursuits, SWAT from tier 4 | **Front businesses** launder money, **officials** open doors |
 | **Custody** with consequences: weakened and under surveillance | **Rivals** wage wars and make alliances – with you too |
 
-**The world** is isometric pixel art throughout: a limited palette, hard pixels, warm pools of light at night.
+**The world** is pixel art throughout, isometric on foot and indoors: a limited palette, hard pixels, warm pools of light at night.
 Buildings that hide your character open up and show a floor plan (invented, not real homes). The TV Tower, Brandenburg Gate,
 Victory Column, Memorial Church and Oberbaum Bridge have their own models. **Four interiors** can be entered: a back room and
 a corner shop on Sonnenallee, a club at Kottbusser Tor and a garage on Hermannstraße. They are scenery without jobs or

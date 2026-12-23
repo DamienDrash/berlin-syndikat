@@ -90,7 +90,7 @@ Du beginnst **allein** an einer Straßenecke deiner Wahl. Zwei Ebenen greifen in
 | **Polizei** mit Fahndungssternen, Verfolgung, ab Stufe 4 SEK | **Tarnfirmen** waschen Geld, **Beamte** öffnen Türen |
 | **U-Haft** mit Folgen: geschwächt und unter Beobachtung | **Rivalen** führen Kriege, schließen Bündnisse – auch mit dir |
 
-**Die Welt** ist durchgehend in isometrischer Pixel-Art gehalten: begrenzte Farbpalette, harte Pixel, warme Lichtinseln
+**Die Welt** ist durchgehend Pixel-Art, zu Fuß und in Innenräumen isometrisch: begrenzte Farbpalette, harte Pixel, warme Lichtinseln
 bei Nacht. Häuser, die deine Figur verdecken, klappen auf und zeigen einen Grundriss (erfunden, keine echten Wohnungen).
 Fernsehturm, Brandenburger Tor, Siegessäule, Gedächtniskirche und Oberbaumbrücke haben eigene Modelle. **Vier Innenräume**
 sind begehbar: Hinterzimmer und Späti an der Sonnenallee, Club am Kottbusser Tor, Werkstatt an der Hermannstraße.
