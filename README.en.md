@@ -6,7 +6,7 @@
 
 # BERLIN SYNDIKAT
 
-**From lone wolf to crime family – an underworld game on the real map of Berlin.**
+**From lone wolf to crime family – an isometric pixel-art underworld game on the real map of Berlin.**
 
 Hit the streets yourself, steal cars, run jobs – and at the same time lead a syndicate:
 crew, turf, front businesses, officials on the payroll. Runs in the browser, no install –
@@ -25,7 +25,7 @@ with keyboard and mouse, gamepad or touch, in English and German.
 
 ### [▶ Play now in your browser](https://damiendrash.github.io/berlin-syndikat/) · [Contribute](#contribute--a-community-project)
 
-<img src="docs/screenshots/strasse.jpg" alt="Street mode on Sonnenallee: wooden sign with cash, clock, job note, minimap and weapon bar" width="100%">
+<img src="docs/screenshots/strasse.jpg" alt="Isometric pixel-art street on Sonnenallee: corner building with awnings, pedestrians, a bus and the entrance to the back room" width="100%">
 
 </div>
 
@@ -83,12 +83,18 @@ You start **alone** on a street corner of your choice. Two layers interlock:
 
 | Street – you play yourself | City – you lead |
 |---|---|
-| Walk and drive freely on **real Berlin streets** (OpenStreetMap) – with a chase camera or from the **cockpit** with mirrors, speedometer, satnav and radio | Secure, defend and conquer **36 turfs** in 12 districts |
+| Walk and drive freely on **real Berlin streets** (OpenStreetMap) – on foot in an **isometric view**, in vehicles with a chase camera, top-down or from the **cockpit** with mirrors, speedometer, satnav and radio | Secure, defend and conquer **36 turfs** in 12 districts |
 | **Break into any vehicle** – cars, taxis, vans, buses, police cruisers | **Crew without a cap**: recruit, hire mercenaries, blackmail, take over |
 | **Jobs** from contacts and people on the street (yellow **!**) | Assign **tasks**: dealing, protection money, red light, robberies, guard duty … |
 | **Melee and firearms**, vests, bandages | **Cash flow**: wages, upkeep, officials – if you can't pay, you pay the price |
 | **Police** with wanted stars, pursuits, SWAT from tier 4 | **Front businesses** launder money, **officials** open doors |
 | **Custody** with consequences: weakened and under surveillance | **Rivals** wage wars and make alliances – with you too |
+
+**The world** is isometric pixel art throughout: a limited palette, hard pixels, warm pools of light at night.
+Buildings that hide your character open up and show a floor plan (invented, not real homes). The TV Tower, Brandenburg Gate,
+Victory Column, Memorial Church and Oberbaum Bridge have their own models. **Four interiors** can be entered: a back room and
+a corner shop on Sonnenallee, a club at Kottbusser Tor and a garage on Hermannstraße. They are scenery without jobs or
+rewards of their own, and stay closed while you are wanted or on a job.
 
 **Rise through five tiers:** Lone wolf → Clique → Street gang → Syndicate → **Crime family**.
 Each tier brings a tougher opponent: from the local precinct up to state and federal investigators and the federal prosecutor.
@@ -101,9 +107,17 @@ ex-soldier, con artist or bouncer. Attributes grow by doing and through training
 
 ## Screenshots
 
-| City view: all districts | Night in Kreuzberg |
+| City map: all districts | Night in Neukölln |
 |---|---|
-| <img src="docs/screenshots/stadt.jpg" alt="City view with all twelve districts and control shares"> | <img src="docs/screenshots/nacht.jpg" alt="Night on Sonnenallee with lit windows"> |
+| <img src="docs/screenshots/stadt.jpg" alt="City map with all twelve districts and control shares"> | <img src="docs/screenshots/nacht.jpg" alt="Isometric street at night with lamplight and a lit corner shop"> |
+
+| At the Brandenburg Gate | In the cockpit |
+|---|---|
+| <img src="docs/screenshots/iso/etappe3-brandenburger-tor.jpg" alt="Brandenburg Gate with gatehouse and Pariser Platz in isometric pixel art"> | <img src="docs/screenshots/iso/etappe2-fahrt-cockpit.jpg" alt="Cockpit with mirrors, speedometer, radio and satnav"> |
+
+| Back room | Garage |
+|---|---|
+| <img src="docs/screenshots/iso/etappe3-raum-hinterzimmer.jpg" alt="Back room as an isometric interior"> | <img src="docs/screenshots/iso/etappe3-raum-werkstatt.jpg" alt="Car repair shop as an isometric interior"> |
 
 Screenshots show the German interface; the game switches to English automatically in non-German browsers.
 
@@ -129,12 +143,13 @@ All keys can be rebound under **Menu → Settings → Controls**.
 | `Shift` | sprint | boost |
 | Left click / `Space` | attack the mouse target / nearest target | `Space`: handbrake (drift) |
 | `F` | break into a vehicle | get out |
-| `E` | talk, sell to the fence | |
+| `E` | talk, sell to the fence, enter and leave interiors | |
 | `V` | | view: chase, cockpit, top-down |
 | `G` | | change radio station |
 | `R` · `1`–`9` | reload · choose weapon | |
 | `X` | cancel job | |
 | `Q` / `E` | rotate camera | |
+| Mouse wheel | zoom | |
 | `Tab` · `J` · `Esc` | street ↔ city · case file · menu and pause | |
 
 **Gamepad:** left stick walks and steers, right stick turns the camera, `RT` gas or attack, `LT` brake or run,
@@ -146,7 +161,7 @@ Menus and panels are still used with mouse or touch.
 the camera or pan the city map, pinch to zoom, tap to select districts and to attack on the street.
 
 **Accessibility:** text size up to 150 %, colour palettes for protanopia, deuteranopia and tritanopia,
-"reduced motion" (no blinking, shaking or CRT effects), optional tutorial, menus fully usable by keyboard.
+"reduced motion" (no blinking, shaking or CRT effects), adjustable pixel size and outlines, optional tutorial, menus fully usable by keyboard.
 
 ## How OpenStreetMap data is used
 
@@ -171,7 +186,7 @@ Only available in the dev server:
 | Address | Purpose |
 |---|---|
 | `/?debug` | `window.__engine`, `__world`, `__ui` in the console |
-| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` | fixed scenes for screenshots |
+| `/?shot=street` · `city` · `night` · `syndikat` · `mitte_car` · `innenraum` · `spaeti` · `club` · `werkstatt` | fixed scenes for screenshots; `innenraum` is the back room, `werkstatt` the garage |
 | `/?touch` | show the touch controls on a desktop browser |
 
 **Rebuild the map** (Python 3 with `osmium`, `shapely`, `numpy`):
@@ -196,7 +211,10 @@ src/engine/
   settings.js           Settings, quality levels, key bindings
   berlinWorld.js        three.js scene, camera, input, day/night, dynamic resolution
   gamepad.js            Gamepad input (standard mapping)
-  driveViews.js         Cockpit camera and mirrors
+  driveViews.js         Chase view, cockpit with mirrors, top-down view
+  streetPlayer.js       Player character on foot and in vehicles, driving physics
+  iso/                  Isometric pixel style: camera, palette, materials, props, characters, cutaway, landmarks
+  iso/rooms/            Interiors you can enter
   osmTiles.js           Tile streaming (500 m × 500 m) with web workers
   berlinTraffic.js      Traffic, pedestrians, trains, police
   missions.js           Street jobs, combat, car theft, wanted level
@@ -204,6 +222,7 @@ src/engine/
   models.js             Procedural vehicle and character models (instanced)
   sound.js              Synthesised sound: effects, music, radio, city, engine, siren
   errorReport.js        Local error reports without personal data
+  playCounter.js        Anonymous count of game starts (can be turned off)
 src/ui/
   uiController.js       Panels, HUD, minimap, cockpit, character editor
   shell.js              Title, age gate, pause, saves, settings, legal, custody
@@ -221,6 +240,7 @@ tools/build_osm.py      Generates the map data from OpenStreetMap
 
 - Game logic (`gameState.js`) knows neither the DOM nor three.js and is fully testable in Node.
 - Scale: 1 world unit = 1 metre; the same projection in `tools/build_osm.py` and `src/data/berlinMapGeo.js`.
+- The art style is defined in [`docs/stil-iso-pixel.md`](docs/stil-iso-pixel.md) (German): camera, pixel size, palette, light, interiors.
 - All models, textures and sounds are generated in code – no third-party assets.
 - Saves are versioned (`SAVE_VERSION`); every format change gets a migration step in `saveStore.js` and a test.
 
@@ -228,9 +248,9 @@ tools/build_osm.py      Generates the map data from OpenStreetMap
 
 | Area | Implementation |
 |---|---|
-| Tests | Vitest: saves and migration, custody consequences, crew tasks, 30-day economy, rival wars/alliances, promotion without dead ends, catalogue references, error-report sanitising, key bindings |
-| Performance | City overview loaded at runtime instead of bundled (1.97 MB → 316 kB), three.js in its own chunk, tile streaming in web workers, instanced models, quality levels per device, dynamic resolution to hold the frame rate, service-worker cache |
-| Security | strict Content Security Policy in the build, no external scripts, fonts or trackers, `no-referrer` |
+| Tests | Vitest: saves and migration, custody consequences, crew tasks, 30-day economy, rival wars/alliances, promotion without dead ends, catalogue references, error-report sanitising, key bindings, isometric rendering (camera, palette, props, cutaway, entrances, waterfronts) |
+| Performance | City overview loaded at runtime instead of bundled, game code about 167 kB and three.js about 132 kB (gzip) in separate chunks, tile streaming in web workers, instanced models, quality levels per device, dynamic resolution to hold the frame rate, service-worker cache |
+| Security | strict Content Security Policy in the build, no external scripts or fonts, the game-start counter is the only third-party address allowed, `no-referrer` |
 | Robustness | per-frame errors are caught; on repetition a crash dialog with a saved game; WebGL context loss is detected; fallback copy for corrupted saves |
 | Accessibility | text size, colour-blind palettes, reduced motion, visible keyboard focus, rebindable keys |
 
@@ -247,7 +267,11 @@ The build uses relative paths (`base: './'`) and therefore works under `https://
 
 ## Privacy and error reports
 
-- No accounts, no cookies, no tracking, no ads, no external resources.
+- No accounts, no cookies, no ads, no external scripts or fonts.
+- **Game starts are counted anonymously:** starting a game sends at most one request per page load to
+  [GoatCounter](https://www.goatcounter.com) – with the event name, screen size and the domain of the referring page, without
+  cookies, saves or names. For technical reasons your IP address and browser identification are transmitted too; GoatCounter
+  does not store the IP address (details in the in-game privacy policy). Turn it off under Menu → Settings → Privacy; with "Do Not Track" nothing is ever counted.
 - Saves, settings and error reports stay in the browser (`localStorage`); they can be deleted completely from the menu.
 - **Error reports** are collected locally (version, browser, GPU, error location, recent actions).
   Names from the save, e-mail addresses and user paths are removed first.

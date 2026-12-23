@@ -17,6 +17,7 @@ be a pro – small contributions are just as welcome as big ones.
 | Hide an easter egg | anywhere – see the rules below |
 | Improve balancing | `src/data/gameCatalog.js` (tiers, rackets, fronts, officials) and `npm run sim:balance` |
 | Translate or polish English text | `src/i18n/en/*.js` (keys are the German originals) |
+| Build props, interiors or landmarks | `src/engine/iso/`; the style rules are in `docs/stil-iso-pixel.md` (German) |
 | Pick something ready to start | issues labelled **good first issue** or **help wanted** |
 
 ## Getting started
@@ -29,7 +30,8 @@ npm run dev        # http://localhost:5173  (add ?debug for window.__engine / __
 npm test           # must stay green
 ```
 
-Useful dev URLs: `/?shot=street&debug` starts directly on the street, `/?touch` shows the touch controls.
+Useful dev URLs: `/?shot=street&debug` starts directly on the street, `/?touch` shows the touch controls,
+`/?shot=innenraum`, `spaeti`, `club` and `werkstatt` start inside the four interiors.
 
 ## Writing a mission
 
@@ -91,6 +93,7 @@ Ideen. Profi sein musst du nicht – kleine Beiträge sind genauso willkommen wi
 | ein Easter Egg verstecken | überall – Regeln siehe oben |
 | am Balancing drehen | `src/data/gameCatalog.js` und `npm run sim:balance` |
 | Texte übersetzen oder verbessern | `src/i18n/en/*.js` (Schlüssel sind die deutschen Originaltexte) |
+| Requisiten, Innenräume oder Wahrzeichen bauen | `src/engine/iso/`; Stilregeln in `docs/stil-iso-pixel.md` |
 | direkt loslegen | Issues mit **good first issue** oder **help wanted** |
 
 Ablauf: `npm install`, `npm run dev`, Änderung machen, `npm test` und `npm run build` grün halten, Pull Request
