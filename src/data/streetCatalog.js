@@ -148,7 +148,7 @@ export const CONTACTS = [
 // Leute auf der Straße, die dich ansprechen
 export const STREET_NPCS = [
   { id: 'dealer', name: 'Fremder Dealer', look: { top: '#3f3f46', accent: '#ef4444' }, pool: ['deal_club', 'dealer_uebernahme', 'deal_ecke', 'deal_gross'] },
-  { id: 'kiosk', name: 'Kioskbesitzerin', look: { top: '#0f766e', accent: '#f3f4f6' }, pool: ['kiosk_schutz', 'gewalt_schulden', 'botengang'] },
+  { id: 'kiosk', name: 'Kioskbesitzerin', look: { top: '#0f766e', accent: '#f3f4f6', style: [2, 10, 0] }, pool: ['kiosk_schutz', 'gewalt_schulden', 'botengang'] },
   { id: 'junge', name: 'Junger Typ aus dem Block', look: { top: '#be123c', accent: '#facc15' }, pool: ['rekrut_anwerben'] },
   { id: 'fahrer', name: 'Nervöser Fahrer', look: { top: '#1e3a8a', accent: '#f3f4f6' }, pool: ['fahren_flucht', 'fahren_kurier', 'klau_auftrag'] },
   { id: 'schrauber', name: 'Schrauber', look: { top: '#78350f', accent: '#525252' }, pool: ['klau_auftrag', 'klau_premium'] },

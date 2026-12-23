@@ -1,6 +1,10 @@
 // Web-Worker: lädt eine OSM-Kachel (500 m x 500 m) und baut daraus Geometrie-Puffer.
 // Läuft abseits des Hauptthreads, damit das Streaming beim Laufen/Fahren nicht ruckelt.
 import { ShapeUtils, Vector2 } from 'three';
+import { S } from './iso/surfaceCodes.js';
+import { placeProps } from './iso/propPlacement.js';
+import { pierNotches } from './iso/piers.js';
+import { siteAt, SITES, LANDMARK_ID, STONE_CAP } from './iso/landmarkSites.js';
 
 const TILE = 500;
 
@@ -10,40 +14,15 @@ export const Y = {
   water: 0.11,
   rail: 0.13,
   sidewalk: 0.15,
+  curb: 0.165,
   foot: 0.17,
   road: 0.19,
   marking: 0.26,
   tram: 0.27
 };
 
-const FACADE_PALETTES = [
-  // 0 Wohnhaus / Altbau / Mietskaserne
-  ['#e8dcc4', '#e9c98f', '#e7b8a0', '#bcd6c2', '#c5d5e6', '#f0d9a0', '#d9a98c', '#e3cfc0', '#d4cbb8', '#e9e1d0', '#d8b99a', '#c9d9b0'],
-  // 1 Einfamilienhaus
-  ['#f1ece2', '#ebe3d3', '#e7dcc8', '#f3efe6', '#ddd2bf'],
-  // 2 Gewerbe / Büro
-  ['#b9c2cc', '#a7b3bf', '#c9ced3', '#9aa7b5', '#d0d4d8'],
-  // 3 Industrie / Lager
-  ['#a3584a', '#8c4b3f', '#9ca3af', '#a8a29e', '#b45f4d'],
-  // 4 Kirche
-  ['#b2694f', '#c6b79d', '#9c5a45'],
-  // 5 Öffentlich
-  ['#d8c8a8', '#cdbb98', '#e0d3b8'],
-  // 6 Garage / Schuppen
-  ['#9ca3af', '#a8a29e', '#b0aaa0']
-];
-const ROOF_PALETTES = [
-  ['#6b6f76', '#5f646b', '#7a6f66', '#8f4a3a', '#74777c', '#a0563f'],
-  ['#9b4436', '#8a3d31', '#a8503c', '#6b6f76'],
-  ['#5d6670', '#6f7882', '#525a63'],
-  ['#5c636b', '#6b7178', '#4d545c'],
-  ['#4b5563', '#7c8a6e'],
-  ['#5f6a72', '#7c8a6e', '#6b6f76'],
-  ['#6b7280', '#57534e']
-];
-
-const ROAD_COLORS = ['#5f6266', '#63666a', '#676a6e', '#6b6e72', '#6f7276', '#74777a', '#82847f', '#d8d2c4', '#cfc8b9'];
-const GREEN_COLORS = ['#7dbb4f', '#4f8f3a', '#8fbf5a', '#98c262', '#cdbf72', '#93bb7a'];
+const ROAD_COLORS = ['#55555b', '#57575d', '#59595f', '#5b5b61', '#5e5e63', '#636266', '#7d7468', '#b7a68a', '#ad9c80'];
+const GREEN_COLORS = ['#6f8440', '#4a6230', '#7c8f48', '#84964c', '#b59d63', '#7d8c50'];
 
 const hexCache = new Map();
 function hexToRgb(hex) {
@@ -69,10 +48,16 @@ function hash(x, z) {
   return (h >>> 0) / 4294967295;
 }
 
+// Kennung eines Hauses, als Float32 exakt darstellbar
+const buildingId = (x, z) => 1 + Math.floor(hash(x * 1.31, z * 1.77) * 16000000);
+
 class Buf {
   constructor(withUv, withNormal = true, withCell = false) {
     this.cell = withCell ? [] : null;
+    this.bld = null;       // Hauskennung je Eckpunkt (nur Wände und Dächer), 0 = kein Haus
     this.curCell = 0;
+    this.curAxis = 0;      // Hausachse als Nachkommateil der Materialkennung (0 bis 0,4), für den Grundriss im Aufschnitt
+    this.curBld = 0;
     this.pos = [];
     this.nrm = withNormal ? [] : null;
     this.uv = withUv ? [] : null;
@@ -85,7 +70,8 @@ class Buf {
     if (this.nrm) this.nrm.push(nx, ny, nz);
     this.col.push(c[0], c[1], c[2]);
     if (this.uv) this.uv.push(u || 0, w || 0);
-    if (this.cell) this.cell.push(this.curCell);
+    if (this.cell) this.cell.push(this.curCell + this.curAxis);
+    if (this.bld) this.bld.push(this.curBld);
   }
   out() {
     return {
@@ -94,6 +80,7 @@ class Buf {
       uv: this.uv ? new Float32Array(this.uv) : null,
       col: new Float32Array(this.col),
       cell: this.cell ? new Float32Array(this.cell) : null,
+      bld: this.bld ? new Float32Array(this.bld) : null,
       idx: this.count > 65535 ? new Uint32Array(this.idx) : new Uint16Array(this.idx)
     };
   }
@@ -112,7 +99,8 @@ function signedArea(pts) {
 }
 
 // Flaches Polygon (mit Löchern) als nach oben zeigende Dreiecke
-function addFlatPolygon(buf, rings, y, color) {
+// uv: Weltkoordinaten, bei Dächern (align) entlang der längsten Kante gedreht
+function addFlatPolygon(buf, rings, y, color, align = false) {
   if (rings[0].length < 3) return;
   const outer = rings[0];
   const holes = rings.slice(1).filter((h) => h.length >= 3);
@@ -124,7 +112,16 @@ function addFlatPolygon(buf, rings, y, color) {
   }
   const all = outer.concat(...holes);
   const base = buf.count;
-  all.forEach((p) => buf.v(p.x, y, p.y, 0, 1, 0, color));
+  let ux = 1, uz = 0;
+  if (align) {
+    let best = 0;
+    outer.forEach((a, i) => {
+      const b = outer[(i + 1) % outer.length];
+      const l = Math.hypot(b.x - a.x, b.y - a.y);
+      if (l > best) { best = l; ux = (b.x - a.x) / l; uz = (b.y - a.y) / l; }
+    });
+  }
+  all.forEach((p) => buf.v(p.x, y, p.y, 0, 1, 0, color, p.x * ux + p.y * uz, -p.x * uz + p.y * ux));
   faces.forEach(([a, b, c]) => {
     // Normale muss nach oben zeigen
     const A = all[a], B = all[b], C = all[c];
@@ -132,6 +129,16 @@ function addFlatPolygon(buf, rings, y, color) {
     if (cross < 0) buf.idx.push(base + a, base + b, base + c);
     else buf.idx.push(base + a, base + c, base + b);
   });
+}
+
+// Richtung der längsten Kante modulo 90°, auf 0 bis 0,4 gestaucht
+function houseAxis(ring) {
+  let best = 0, axis = 0;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length], l = Math.hypot(b.x - a.x, b.y - a.y), q = Math.PI / 2;
+    if (l > best) { best = l; const w = Math.atan2(b.y - a.y, b.x - a.x); axis = ((w % q) + q) % q / q; }
+  });
+  return axis * 0.4;
 }
 
 // ---------------------------------------------------------------------------
@@ -144,15 +151,15 @@ const F = {
 
 const PALETTES = {
   // Berliner Altbau: Ocker, Lachs, Mint, Hellblau, Sand – kräftig genug, dass Straßenzüge Charakter haben
-  altbau: ['#efe4cf', '#ecc98a', '#e9b39a', '#b9d7c0', '#bfd3e8', '#f2d98f', '#dca58a', '#e8d6b4', '#d3c3e0', '#c8dca4',
-           '#e6a98c', '#a9cbd2', '#f0d2a8', '#dcbfa0', '#e9e0b8', '#c9b29a', '#d6b48c', '#f4e0c0'],
-  platte: ['#e4e2dc', '#d9d6cf', '#e8e4d8', '#cfd4d6', '#dcd2c0', '#e6e0d0'],
-  neubau: ['#f2f2f0', '#e6e6e3', '#d4d4d2', '#bfc3c7', '#eae4d8', '#5f6468'],
+  altbau: ['#d9c49c', '#cfa562', '#c98d6c', '#9fae8a', '#9db0ae', '#d8b468', '#bd8060', '#cdb68c', '#a99a9c', '#aab07c',
+           '#c58662', '#8fa8a4', '#d3ae78', '#b99a76', '#cfc08c', '#a68d72', '#b6905f', '#dcc596'],
+  platte: ['#c4b9a4', '#b5a994', '#cdbf9f', '#aaa79c', '#bfae90', '#c9b999'],
+  neubau: ['#d6cbb4', '#cabda4', '#b8ac98', '#a39a8c', '#cfc0a2', '#6c6157'],
   house: ['#f4efe6', '#efe6d4', '#e9dcc4', '#f6f3ee', '#e2d4bc', '#d9c9b0'],
   public: ['#e6d8b8', '#d9c9a5', '#ece2cb', '#d4c4a0'],
   plain: ['#d6d3cd', '#c9c6bf', '#dedad2']
 };
-const ROOF_FLAT = ['#9a7f6a', '#8e7a6c', '#a3886e', '#7f8c94', '#8a8f9a', '#9c8f7a', '#87756a'];
+const ROOF_FLAT = ['#6f6257', '#665a50', '#7a6955', '#625c58', '#6b6560', '#77695a', '#5e544d'];
 const ROOF_TILE = ['#9b4436', '#8a3d31', '#a8503c', '#7a3a2e', '#5f5f63', '#4f5560', '#8c5a3c'];
 
 const NAMED_COLOURS = {
@@ -287,6 +294,7 @@ function pointInRing2(x, z, ring) {
 
 // Satteldach / Walmdach / Zeltdach für (annähernd) rechteckige Grundrisse
 function addPitchedRoof(roofs, q, eave, top, shape, rcol, wcol) {
+  roofs.curCell = S.TILE_ROOF;
   const P = (p, y) => [p.x, y, p.y];
   const len = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
   // q0q1 = lange Seite
@@ -312,8 +320,10 @@ function addPitchedRoof(roofs, q, eave, top, shape, rcol, wcol) {
     addFace(roofs, [P(q3, eave), P(q0, eave), P(rA, top)], rcol, ref);
   } else {
     // Giebeldreiecke in Wandfarbe
+    roofs.curCell = S.PLASTER;
     addFace(roofs, [P(q1, eave), P(q2, eave), P(rB, top)], wcol, ref);
     addFace(roofs, [P(q3, eave), P(q0, eave), P(rA, top)], wcol, ref);
+    roofs.curCell = S.TILE_ROOF;
   }
   addFace(roofs, [P(q0, eave), P(q1, eave), P(rB, top), P(rA, top)], rcol, ref);
   addFace(roofs, [P(q2, eave), P(q3, eave), P(rA, top), P(rB, top)], rcol, ref);
@@ -336,10 +346,16 @@ function addRoofBoxes(roofs, outer, h, area, kind, r0) {
       n--;
     }
   };
+  roofs.curCell = kind === 'res' ? S.BRICK : S.METAL;
   if (kind === 'res') {
     const n = Math.min(6, Math.max(1, Math.round(area / 220)));
-    const brick = hexToRgb(rnd() < 0.5 ? '#8a4b3a' : '#7a7470');
-    place(n, (x, z) => addBox(roofs, x, h + 0.6, z, 0.6 + rnd() * 0.3, 1.2, 0.8 + rnd() * 0.5, 0, brick));
+    const brick = hexToRgb(rnd() < 0.7 ? '#8a4b3a' : '#7a6a5c');
+    const cap = hexToRgb('#a59684');
+    place(n, (x, z) => {
+      const w = 0.9 + rnd() * 0.4, d = 1.2 + rnd() * 0.6;
+      addBox(roofs, x, h + 0.7, z, w, 1.4, d, 0, brick);
+      addBox(roofs, x, h + 1.48, z, w + 0.24, 0.18, d + 0.24, 0, cap);
+    });
     if (area > 260) {
       const grey = hexToRgb('#7d8086');
       if (rnd() < 0.5) place(1, (x, z) => addBox(roofs, x, h + 1.1, z, 2.2, 2.2, 3.2, 0, grey));
@@ -372,7 +388,7 @@ function insetRings(rings, d) {
       const n1x = -e1z, n1z = e1x, n2x = -e2z, n2z = e2x; // links = innen
       const dot = n1x * n2x + n1z * n2z;
       const k = d / Math.max(0.35, 1 + dot);
-      res.push({ x: c.x + (n1x + n2x) * k, y: c.y + (n1z + n2z) * k });
+      res.push(new Vector2(c.x + (n1x + n2x) * k, c.y + (n1z + n2z) * k)); // Vector2: die Triangulierung braucht .equals()
     }
     const a0 = signedArea(ring), a1 = signedArea(res);
     if (ri === 0 && (Math.sign(a0) !== Math.sign(a1) || Math.abs(a1) < Math.abs(a0) * 0.3)) { _insetCache.set(rings, null); return null; }
@@ -387,7 +403,7 @@ function insetRings(rings, d) {
   return out;
 }
 
-function addBuilding(walls, roofs, rings, h, minH, btype, ex, roadGrid) {
+function addBuilding(walls, roofs, rings, h, minH, btype, ex, roadGrid, shops) {
   const outer0 = rings[0];
   if (outer0.length < 3) return;
   const cx = outer0[0].x, cz = outer0[0].y;
@@ -470,6 +486,7 @@ function addBuilding(walls, roofs, rings, h, minH, btype, ex, roadGrid) {
         else if (cls <= 4 && er < 0.85) gfCell = F.SHOP;
         else if (cls === 5 && er < 0.3 && st.gf !== F.PLATTE_GF) gfCell = F.SHOP;
         else if (st.gf === F.SHOP) gfCell = F.ALTBAU_GF;
+        if (gfCell === F.SHOP && bays) shops.push({ id: walls.curBld, x: (a.x + b.x) / 2, z: (a.y + b.y) / 2, nx, nz, len, bays });
       } else if (groundFloor && ri > 0) {
         gfCell = st.gf === F.SHOP || st.gf === F.OFFICE_GF ? st.up : st.gf;
       }
@@ -488,9 +505,10 @@ function addBuilding(walls, roofs, rings, h, minH, btype, ex, roadGrid) {
     addPitchedRoof(roofs, outer, eave, h, shape, rcol, fcol);
   } else if (berlinerDach && insetRings(norm, 3.4)) {
     // Berliner Dach: steile Ziegel-/Schieferschräge an allen Fassaden, flaches Pappdach dahinter
-    const slopeW = 3.4, rise = 2.4;
+    const slopeW = 3.4, rise = 3.1; // steiler als der Blickwinkel, sonst zerfällt die abgewandte Schräge in Einzelpixel
     const inset = insetRings(norm, slopeW);
-    const tileCol = jitter(hexToRgb(tagRoof || pick(['#9b4436', '#8a3d31', '#a8503c', '#5d6168', '#4f5560', '#7a3a2e'], r2)), r, 0.08);
+    const tileCol = jitter(hexToRgb(tagRoof || pick(['#8a4a36', '#7c4231', '#96573f', '#5f564e', '#544b46', '#6e3f30'], r2)), r, 0.08);
+    roofs.curCell = S.TILE_ROOF;
     norm.forEach((ring, ri) => {
       const inn = inset[ri];
       for (let i = 0; i < ring.length; i++) {
@@ -504,10 +522,13 @@ function addBuilding(walls, roofs, rings, h, minH, btype, ex, roadGrid) {
         addFace(roofs, [[a.x, h, a.y], [b.x, h, b.y], [bi.x, h + rise, bi.y], [ai.x, h + rise, ai.y]], tileCol, ref);
       }
     });
-    addFlatPolygon(roofs, inset, h + rise, rcol);
+    roofs.curCell = S.FELT_ROOF;
+    addFlatPolygon(roofs, inset, h + rise, rcol, true);
     addRoofBoxes(roofs, inset[0], h + rise, Math.abs(signedArea(inset[0])), 'res', r);
   } else {
-    addFlatPolygon(roofs, norm, h, rcol);
+    roofs.curCell = S.FELT_ROOF;
+    addFlatPolygon(roofs, norm, h, rcol, true);
+    roofs.curCell = S.PLAIN;
     // Attika: helle Dachkante
     norm.forEach((ring) => addRibbon(roofs, ring.concat([ring[0]]), 0.6, h + 0.04, jitter(fcol, r3, 0.1), false));
     if (h > 6 && area > 60) {
@@ -515,6 +536,161 @@ function addBuilding(walls, roofs, rings, h, minH, btype, ex, roadGrid) {
       if (kind) addRoofBoxes(roofs, outer, h, area, kind, r);
     }
   }
+}
+
+// Säulenhallen (Torhäuser) und Sandsteinpalais (Haus Liebermann, Haus Sommer) am Brandenburger Tor
+function addClassical(buf, rings, h, style) {
+  const sand = hexToRgb('#cdb98c'), sandD = hexToRgb('#a59067'), light = hexToRgb('#dfc594'), dark = hexToRgb('#2f3a40'), roof = hexToRgb('#7d8a78');
+  const ring = signedArea(rings[0]) > 0 ? rings[0] : rings[0].slice().reverse();
+  const temple = style === 'torhaus';
+  const eave = temple ? h - 1.6 : h;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 0.05) return;
+    const ux = (b.x - a.x) / len, uz = (b.y - a.y) / len, nx = uz, nz = -ux, yaw = Math.atan2(-uz, ux);
+    const mid = [(a.x + b.x) / 2 - nx, h / 2, (a.y + b.y) / 2 - nz];
+    const face = (s0, s1, y0, y1, off, col, code = S.PLAIN) => {
+      buf.curCell = code;
+      const p = (s, y) => [a.x + ux * s + nx * off, y, a.y + uz * s + nz * off];
+      addFace(buf, [p(s0, y0), p(s1, y0), p(s1, y1), p(s0, y1)], col, mid);
+    };
+    // Kasten auf der Fassade: Stelle s, Unterkante y, Breite, Höhe, Tiefe
+    const block = (s, y, w, bh, d, col, code = S.PLAIN) => {
+      buf.curCell = code;
+      addBox(buf, a.x + ux * s + nx * d / 2, y + bh / 2, a.y + uz * s + nz * d / 2, w, bh, d, yaw, col);
+    };
+    face(0, len, 0, eave, 0, sand, S.BRICK);
+    if (len < 3.4) return;
+    if (temple) {
+      // Stufensockel, dorische Säulen vor dunklen Türen, Gebälk mit Triglyphen
+      const n = Math.max(2, Math.round(len / 3)), g = len / n;
+      block(len / 2, 0, len + 1.6, 0.5, 1.6, sandD, S.BRICK);
+      for (let k = 0; k <= n; k++) {
+        const c = Math.min(len - 0.3, Math.max(0.3, k * g));
+        block(c, 0.5, 0.95, eave - 4.3, 1.2, light);
+        block(c, 0.5, 1.25, 0.5, 1.35, sandD);
+        block(c, eave - 4.2, 1.4, 0.5, 1.4, sandD);
+        if (k === n) break;
+        const m = (k + 0.5) * g;
+        face(m - 0.9, m + 0.9, 0.5, 5.2, 0.05, dark);
+        face(m - 1.1, m + 1.1, 5.2, 5.6, 0.08, light);
+        face(m - 0.6, m + 0.6, 6.5, 8.1, 0.05, dark);
+      }
+      block(len / 2, eave - 3.7, len + 1.4, 2.5, 1.4, sand, S.PLASTER);
+      for (let s = 0.5; s < len; s += 1.5) block(s, eave - 2.7, 0.6, 1.4, 1.52, sandD);
+      block(len / 2, eave - 1.2, len + 2, 0.6, 1.8, light);
+    } else {
+      // Quadersockel mit Bögen, darüber hohe Fenster mit Gewänden, Gurt- und Kranzgesims
+      const n = Math.max(1, Math.round(len / 3.1)), g = len / n;
+      for (let k = 0; k < n; k++) {
+        const m = (k + 0.5) * g;
+        face(m - 0.95, m + 0.95, 0.4, 3.0, 0.05, dark);
+        face(m - 0.6, m + 0.6, 3.0, 3.4, 0.05, dark);
+        [[4.5, 2.4], [8.0, 2.0], [11.0, 1.4]].forEach(([y, wh], row) => {
+          face(m - 0.95, m + 0.95, y - 0.25, y + wh + 0.3, 0.06, light);
+          face(m - 0.6, m + 0.6, y, y + wh, 0.12, (k * 7 + row * 5 + i) % 5 === 0 ? hexToRgb('#8a7040') : dark, (k * 7 + row * 5 + i) % 5 === 0 ? S.GLOW : S.PLAIN);
+          face(m - 0.06, m + 0.06, y, y + wh, 0.16, light);
+          if (!row) block(m, y + wh + 0.35, 2.2, 0.25, 0.4, sandD);
+        });
+      }
+      block(len / 2, 3.7, len + 0.4, 0.35, 0.35, light);
+      block(len / 2, h - 0.7, len + 0.9, 0.7, 0.8, light);
+    }
+  });
+  if (!temple) {
+    buf.curCell = S.FELT_ROOF;
+    addFlatPolygon(buf, [ring], h, hexToRgb('#8f8a72'), true);
+    return;
+  }
+  // sehr flaches Dach über dem Gebälk (steiler läge die abgewandte Schräge fast im Blickwinkel und würde zur Konturfläche); Mauervorsprünge fallen dafür weg, bis vier Ecken bleiben
+  const quad = ring.slice();
+  while (quad.length > 4) {
+    let k = 0, small = Infinity;
+    quad.forEach((p, i) => {
+      const o = quad[(i + quad.length - 1) % quad.length], q = quad[(i + 1) % quad.length];
+      const area = Math.abs((p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x));
+      if (area < small) { small = area; k = i; }
+    });
+    quad.splice(k, 1);
+  }
+  const mx = quad.reduce((s, p) => s + p.x, 0) / 4, mz = quad.reduce((s, p) => s + p.y, 0) / 4;
+  const out = (p) => [mx + (p.x - mx) * 1.14, eave, mz + (p.y - mz) * 1.14];
+  buf.curCell = S.TILE_ROOF;
+  quad.forEach((p, i) => addFace(buf, [out(p), out(quad[(i + 1) % 4]), [mx, eave + 1.3, mz]], roof, [mx, eave - 4, mz]));
+}
+
+// Sonderbauten auf ihrem echten Grundriss: Backsteinarkaden, Brückentürme, Betonwaben
+function addStyled(buf, rings, h, minH, style) {
+  if (style === 'torhaus' || style === 'palais') { addClassical(buf, rings, h, style); return; }
+  const brick = hexToRgb('#a5503a'), dark = hexToRgb('#2b1b14'), stone = hexToRgb('#c9a871'), beton = hexToRgb('#6c6880');
+  const ring = signedArea(rings[0]) > 0 ? rings[0] : rings[0].slice().reverse();
+  const cx = ring.reduce((s, p) => s + p.x, 0) / ring.length, cz = ring.reduce((s, p) => s + p.y, 0) / ring.length;
+  const top = style === 'turm' ? h + 4 : h;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 0.05) return;
+    const ux = (b.x - a.x) / len, uz = (b.y - a.y) / len, nx = uz, nz = -ux;
+    const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2, ref = [mx - nx, (top + minH) / 2, mz - nz];
+    const face = (s0, s1, y0, y1, off, col, code) => {
+      buf.curCell = code;
+      const p = (s, y) => [a.x + ux * s + nx * off, y, a.y + uz * s + nz * off];
+      addFace(buf, [p(s0, y0), p(s1, y0), p(s1, y1), p(s0, y1)], col, ref);
+    };
+    face(0, len, minH, top, 0, style === 'waben' ? beton : brick, style === 'waben' ? S.WABEN : S.BRICK);
+    if (style !== 'arkaden') return;
+    const n = Math.floor(len / 5.2);
+    for (let k = 0; k < n; k++) {
+      const m = (k + 0.5) * (len / n);
+      face(m - 1.9, m + 1.9, 0.3, h * 0.6, 0.06, stone, S.PLAIN);
+      face(m - 1.5, m + 1.5, 0.3, h * 0.52, 0.1, dark, S.PLAIN);
+      face(m - 1.0, m + 1.0, h * 0.52, h * 0.57, 0.1, dark, S.PLAIN);
+      [-1.4, 0, 1.4].forEach((d) => face(m + d - 0.35, m + d + 0.35, h * 0.7, h * 0.86, 0.08, dark, S.PLAIN));
+    }
+    face(0, len, h * 0.63, h * 0.66, 0.1, stone, S.PLAIN);
+    face(0, len, h * 0.93, h, 0.12, stone, S.PLAIN);
+  });
+  buf.curCell = S.FELT_ROOF;
+  if (style === 'turm') {
+    // Zinnenkranz und spitzer Helm
+    const tile = hexToRgb('#6e3f30');
+    buf.curCell = S.BRICK;
+    ring.forEach((p) => addBox(buf, cx + (p.x - cx) * 1.15, top + 0.2, cz + (p.y - cz) * 1.15, 0.9, 1.8, 0.9, 0, brick));
+    buf.curCell = S.TILE_ROOF;
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      addFace(buf, [[cx + (a.x - cx) * 1.1, top, cz + (a.y - cz) * 1.1], [cx + (b.x - cx) * 1.1, top, cz + (b.y - cz) * 1.1], [cx, top + 7.5, cz]], tile, [cx, top, cz]);
+    });
+    return;
+  }
+  addFlatPolygon(buf, rings, h, hexToRgb(style === 'waben' ? '#524942' : '#6c6157'), true);
+}
+
+// Uferkanten eines Gewässers: nur echte Ufer, nicht die Schnittkanten von Kacheln und Teilflächen
+function shoreEdges(waters, greens, ox, oz) {
+  const inAny = (list, x, z) => list.some((r) => x > r.bb[0] && x < r.bb[2] && z > r.bb[1] && z < r.bb[3]
+    && pointInRing2(x, z, r.rings[0]) && !r.rings.slice(1).some((h) => pointInRing2(x, z, h)));
+  const box = (rings) => {
+    const xs = rings[0].map((p) => p.x), zs = rings[0].map((p) => p.y);
+    return { rings, bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] };
+  };
+  const W = waters.map(box), G = greens.map(box);
+  const out = [];
+  W.forEach(({ rings }) => rings.forEach((ring) => ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 0.4) return;
+    let nx = (b.y - a.y) / len, nz = -(b.x - a.x) / len;
+    const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2;
+    const edge = (p, q, o) => Math.abs(p - o) < 0.3 && Math.abs(q - o) < 0.3;
+    if (edge(a.x, b.x, ox) || edge(a.x, b.x, ox + TILE) || edge(a.y, b.y, oz) || edge(a.y, b.y, oz + TILE)) return;
+    const wa = inAny(W, mx + nx * 0.5, mz + nz * 0.5), wb = inAny(W, mx - nx * 0.5, mz - nz * 0.5);
+    if (wa === wb) return;
+    if (wa) { nx = -nx; nz = -nz; }              // Normale zeigt an Land
+    out.push({ a, b, nx, nz, len, green: inAny(G, mx + nx * 3, mz + nz * 3) });
+  })));
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -528,38 +704,54 @@ const ICO = (() => {
     [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
   return { v, f };
 })();
-const CROWN_COLORS = ['#5d9a3a', '#6aab42', '#4f8a35', '#78b54a', '#5a9440', '#86b84c', '#68a23f', '#4e8536', '#8fbf4f'].map(hexToRgb);
+const CROWN_COLORS = ['#4f6e30', '#587a35', '#456428', '#628238', '#4d6a30', '#6f7f34', '#567536', '#40602c', '#78853a'].map(hexToRgb);
 const TRUNK = hexToRgb('#5b4636');
 
+// Laubballen: Kugel mit weichen Normalen; Büschel und ausgefranster Rand entstehen im Shader
+function addLeafBall(buf, x, y, z, rx, ry, rot, col, taper = 0) {
+  const cs = Math.cos(rot), sn = Math.sin(rot);
+  const base = buf.count;
+  buf.curCell = S.LEAF;
+  ICO.v.forEach(([vx, vy, vz]) => {
+    const k = 1 - (vy + 1) * taper;
+    const nx = vx * cs - vz * sn, nz = vx * sn + vz * cs;
+    buf.v(x + nx * rx * k, y + vy * ry, z + nz * rx * k, nx, vy, nz, col);
+  });
+  ICO.f.forEach(([a, b, c]) => buf.idx.push(base + a, base + b, base + c));
+}
+
 function addTree(buf, x, z, height, r) {
-  const hgt = height || (8 + r * 9);
-  const form = Math.floor(hash(z, x) * 10); // 0-6 Laubbaum rund, 7-8 Säulenpappel, 9 Nadelbaum
+  const hgt = Math.min(20, height || (8 + r * 9));
+  const form = Math.floor(hash(z, x) * 10); // 0-6 Laubbaum, 7-8 Säulenpappel, 9 Nadelbaum
   const col = CROWN_COLORS[Math.floor(r * 997) % CROWN_COLORS.length];
   const rot = r * 6.28;
-  const cs = Math.cos(rot), sn = Math.sin(rot);
-  let crownR, sy, trunkH;
-  if (form >= 9) { crownR = hgt * 0.17; sy = 2.3; trunkH = hgt * 0.15; }
-  else if (form >= 7) { crownR = hgt * 0.13; sy = 3.0; trunkH = hgt * 0.12; }
-  else { crownR = Math.max(1.8, hgt * (0.19 + r * 0.07)); sy = 0.9 + r * 0.35; trunkH = hgt - crownR * sy * 1.75; }
-  trunkH = Math.max(1.6, trunkH);
-  addBox(buf, x, trunkH / 2, z, 0.4, trunkH, 0.4, r * 3, TRUNK);
-  const cy = trunkH + crownR * sy * 0.85;
-  const dark = form >= 9 ? 0.75 : 1;
-  ICO.f.forEach(([i0, i1, i2]) => {
-    const P = [i0, i1, i2].map((i) => {
-      const [vx, vy, vz] = ICO.v[i];
-      const rx = vx * cs - vz * sn, rz = vx * sn + vz * cs;
-      const taper = form >= 9 ? (1 - (vy + 1) * 0.42) : 1;
-      return [x + rx * crownR * taper, cy + vy * crownR * sy, z + rz * crownR * taper];
-    });
-    const shade = dark * (0.8 + 0.35 * ((P[0][1] + P[1][1] + P[2][1]) / 3 - cy + crownR * sy) / (2 * crownR * sy));
-    addFace(buf, P, [col[0] * shade, col[1] * shade, col[2] * shade], [x, cy, z]);
-  });
+  const trunk = (h, w) => { buf.curCell = S.WOOD; addBox(buf, x, h / 2, z, w, h, w, r * 3, TRUNK); };
+  if (form >= 9) {
+    const R = hgt * 0.19;
+    trunk(hgt * 0.2, 0.45);
+    for (let i = 0; i < 3; i++) addLeafBall(buf, x, hgt * (0.3 + i * 0.24), z, R * (1.1 - i * 0.28), hgt * 0.2, rot + i, col.map((v) => v * 0.72), 0.4);
+    return;
+  }
+  if (form >= 7) {
+    trunk(hgt * 0.25, 0.4);
+    for (let i = 0; i < 3; i++) addLeafBall(buf, x + Math.sin(rot + i * 2) * 0.3, hgt * (0.32 + i * 0.23), z + Math.cos(rot + i * 2) * 0.3, hgt * (0.14 - i * 0.02), hgt * 0.19, rot + i, col);
+    return;
+  }
+  const R = Math.max(1.9, hgt * (0.19 + r * 0.05));
+  const top = hgt - R * 0.9;
+  trunk(top, 0.5);
+  addLeafBall(buf, x, top, z, R * 0.95, R * 0.9, rot, col);
+  for (let i = 0; i < 4; i++) {
+    const a = rot + i * 1.57 + hash(x + i, z) * 0.7;
+    const s = 0.58 + hash(z, x + i) * 0.22;
+    addLeafBall(buf, x + Math.cos(a) * R * 0.75, top - R * (0.15 + 0.4 * hash(x, z + i)), z + Math.sin(a) * R * 0.75, R * s, R * s * 0.85, a, col);
+  }
 }
 
 // Band entlang einer Polylinie (Straße, Gehweg, Gleis) inkl. runder Gelenke
 function addRibbon(buf, pts, width, y, color, roundJoins = true) {
   const hw = width / 2;
+  let run = 0;
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], b = pts[i + 1];
     const dx = b.x - a.x, dz = b.y - a.y;
@@ -567,10 +759,12 @@ function addRibbon(buf, pts, width, y, color, roundJoins = true) {
     if (len < 0.01) continue;
     const px = (-dz / len) * hw, pz = (dx / len) * hw;
     const base = buf.count;
-    buf.v(a.x + px, y, a.y + pz, 0, 1, 0, color);
-    buf.v(a.x - px, y, a.y - pz, 0, 1, 0, color);
-    buf.v(b.x + px, y, b.y + pz, 0, 1, 0, color);
-    buf.v(b.x - px, y, b.y - pz, 0, 1, 0, color);
+    // uv: Strecke entlang und Abstand quer, damit Platten und Flicken der Straße folgen
+    buf.v(a.x + px, y, a.y + pz, 0, 1, 0, color, run, hw);
+    buf.v(a.x - px, y, a.y - pz, 0, 1, 0, color, run, -hw);
+    buf.v(b.x + px, y, b.y + pz, 0, 1, 0, color, run + len, hw);
+    buf.v(b.x - px, y, b.y - pz, 0, 1, 0, color, run + len, -hw);
+    run += len;
     // nach oben zeigende Dreiecke
     const cross = (dx) * (pz) - (dz) * (px);
     if (cross < 0) buf.idx.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
@@ -578,14 +772,20 @@ function addRibbon(buf, pts, width, y, color, roundJoins = true) {
   }
   if (!roundJoins || width < 1.5) return;
   const seg = width > 10 ? 12 : 8;
+  let at = 0;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];
     const base = buf.count;
-    buf.v(p.x, y, p.y, 0, 1, 0, color);
+    const q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.min(i, pts.length - 2)];
+    const dl = Math.hypot(q.x - o.x, q.y - o.y) || 1;
+    const ux = (q.x - o.x) / dl, uz = (q.y - o.y) / dl;
+    buf.v(p.x, y, p.y, 0, 1, 0, color, at, 0);
     for (let k = 0; k < seg; k++) {
       const ang = (k / seg) * Math.PI * 2;
-      buf.v(p.x + Math.cos(ang) * hw, y, p.y + Math.sin(ang) * hw, 0, 1, 0, color);
+      const cx = Math.cos(ang) * hw, cz = Math.sin(ang) * hw;
+      buf.v(p.x + cx, y, p.y + cz, 0, 1, 0, color, at + cx * ux + cz * uz, -cx * uz + cz * ux);
     }
+    at += dl;
     for (let k = 0; k < seg; k++) {
       const k1 = ((k + 1) % seg) + 1;
       buf.idx.push(base, base + k1, base + k + 1);
@@ -641,8 +841,11 @@ function buildTile(key, data) {
   const ox = ix * TILE, oz = iz * TILE;
 
   const walls = new Buf(true, true, true);
-  const roofs = new Buf(false);
-  const flat = new Buf(false);
+  const roofs = new Buf(true, true, true);
+  const flat = new Buf(true, true, true);
+  walls.bld = [];
+  roofs.bld = [];
+  const shops = [];
 
   const collision = []; // [minX, minZ, maxX, maxZ, ringsFlatWorld[]]
   const roads = [];     // { c, n, w, pts: Float32Array }
@@ -650,11 +853,41 @@ function buildTile(key, data) {
 
   // Grünflächen & Wasser
   (data.g || []).forEach(([kind, rings]) => {
+    flat.curCell = kind === 4 ? S.BALLAST : S.GRASS;
     addFlatPolygon(flat, rings.map((r) => ringPts(r, ox, oz)), Y.green + (kind === 1 ? 0.004 : 0), hexToRgb(GREEN_COLORS[kind] || GREEN_COLORS[0]));
   });
-  const waterCol = hexToRgb('#4ea6d8');
+  flat.curCell = S.WATER;
+  const waterCol = hexToRgb('#3f7478');
   (data.w || []).forEach((rings) => {
     addFlatPolygon(flat, rings.map((r) => ringPts(r, ox, oz)), Y.water, waterCol);
+  });
+
+  // Ufer: Mauerkrone aus Stein oder Böschung, davor Schattenkante und heller Wassersaum
+  const waters = (data.w || []).map((rings) => rings.map((r) => ringPts(r, ox, oz))).filter((r) => r[0].length >= 3);
+  const greens = (data.g || []).filter(([kind]) => kind <= 3).map(([, rings]) => rings.map((r) => ringPts(r, ox, oz))).filter((r) => r[0].length >= 3);
+  // kleine Aussparungen im Wasser sind Brückenpfeiler: Steinsockel statt Ufer
+  flat.curCell = S.BRICK;
+  waters.forEach((rings) => {
+    for (let i = rings.length - 1; i > 0; i--) {
+      if (Math.abs(signedArea(rings[i])) > 400) continue;
+      addFlatPolygon(flat, [rings[i]], Y.water + 0.03, hexToRgb('#887b6d'));
+      rings.splice(i, 1);
+    }
+  });
+  // Pfeiler auf einer Kachelgrenze schneiden nur eine Kerbe in den Außenring
+  const notches = waters.flatMap((rings) => pierNotches(rings[0], ox, oz, TILE));
+  notches.forEach((n) => addFlatPolygon(flat, [n], Y.water + 0.03, hexToRgb('#887b6d')));
+  const inNotch = (e) => notches.some((n) => n.includes(e.a) && n.includes(e.b));
+  const shores = shoreEdges(waters, greens, ox, oz).filter((e) => !inNotch(e));
+  const strip = (e, off, width, y, hex, code) => {
+    const sh = (p) => ({ x: p.x + e.nx * off, y: p.y + e.nz * off });
+    flat.curCell = code;
+    addRibbon(flat, [sh(e.a), sh(e.b)], width, y, hexToRgb(hex), false);
+  };
+  shores.forEach((e) => {
+    strip(e, -1.35, 0.35, Y.water + 0.008, '#94bda8', S.PLAIN);
+    strip(e, -0.55, 1.2, Y.water + 0.012, e.green ? '#4a4a2c' : '#4b3a30', e.green ? S.PLAIN : S.BRICK);
+    strip(e, 0.35, 0.8, Y.water + 0.02, e.green ? '#8b7f4d' : '#b9aa94', e.green ? S.GRASS : S.SIDEWALK);
   });
 
   // Gleise
@@ -666,8 +899,10 @@ function buildTile(key, data) {
     if (pts.length < 2) return;
     const elev = type === 2 && elevated ? 7.0 : 0;
     const y = elev > 0 ? elev : (type === 3 ? Y.tram : Y.rail);
+    flat.curCell = S.BALLAST;
     if (type !== 3 && elev === 0) addRibbon(flat, pts, 3.6, Y.rail, ballast, true);
     if (elev > 0) {
+      roofs.curCell = S.BRICK;
       // Hochbahn-Viadukt (z. B. U1 Kreuzberg)
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1];
@@ -682,6 +917,7 @@ function buildTile(key, data) {
         }
       }
     }
+    flat.curCell = S.PLAIN;
     const gauge = 1.435 / 2;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1];
@@ -699,19 +935,30 @@ function buildTile(key, data) {
   });
 
   // Straßen: erst Gehwege, dann Fahrbahnen, dann Markierungen
-  const sidewalkCol = hexToRgb('#b9b4ab');
-  const markCol = hexToRgb('#eef0f2');
+  const sidewalkCol = hexToRgb('#a08f79');
+  const curbCol = hexToRgb('#b9aa94');
+  const markCol = hexToRgb('#d8cba8');
   const parsedRoads = (data.r || []).map(([code, nameIdx, width, bridge, f]) => ({
     code, name: nameIdx >= 0 ? data.n[nameIdx] : null, width, bridge, pts: ringPts(f, ox, oz)
   }));
   parsedRoads.forEach((r) => {
     if (r.code >= 2 && r.code <= 6 && !r.bridge) {
-      addRibbon(flat, r.pts, r.width + (r.code === 6 ? 2.0 : 5.0), Y.sidewalk, sidewalkCol, true);
+      flat.curCell = S.SIDEWALK;
+      addRibbon(flat, r.pts, r.width + (r.code === 6 ? 2.0 : (r.code <= 4 ? 9.0 : 6.5)), Y.sidewalk, sidewalkCol, true);
+    }
+  });
+  // Bordstein: heller Saum zwischen Gehweg und Fahrbahn
+  parsedRoads.forEach((r) => {
+    if (r.code >= 2 && r.code <= 5 && !r.bridge) {
+      flat.curCell = S.PLAIN;
+      addRibbon(flat, r.pts, r.width + 0.6, Y.curb, curbCol, true);
     }
   });
   parsedRoads.forEach((r) => {
     const y = r.code >= 7 ? Y.foot : Y.road + (8 - r.code) * 0.006;
+    flat.curCell = r.code >= 7 ? S.COBBLE : S.ASPHALT;
     addRibbon(flat, r.pts, r.width, y, hexToRgb(ROAD_COLORS[r.code]), true);
+    flat.curCell = S.MARKING;
     if (r.code >= 1 && r.code <= 4 && r.width >= 9) addDashes(flat, r.pts, Y.marking, markCol);
     const wp = new Float32Array(r.pts.length * 2);
     r.pts.forEach((p, i) => { wp[i * 2] = p.x; wp[i * 2 + 1] = p.y; });
@@ -720,29 +967,48 @@ function buildTile(key, data) {
 
   // Gebäude
   const roadGrid = new RoadGrid(parsedRoads);
-  (data.b || []).forEach(([h, minH, btype, ringsFlat, ex]) => {
+  const houses = (data.b || []).map(([h, minH, btype, ringsFlat, ex]) => {
     const rings = ringsFlat.map((r) => ringPts(r, ox, oz)).filter((r) => r.length >= 3);
-    if (!rings.length) return;
-    addBuilding(walls, roofs, rings, h, minH, btype, ex || {}, roadGrid);
+    if (!rings.length) return null;
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    rings[0].forEach((p) => {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minZ) minZ = p.y;
+      if (p.y > maxZ) maxZ = p.y;
+    });
+    const n = rings[0].length;
+    const site = siteAt(rings[0].reduce((s, p) => s + p.x, 0) / n, rings[0].reduce((s, p) => s + p.y, 0) / n, h);
+    return {
+      h, minH, btype, ex: ex || {}, rings, bb: [minX, minZ, maxX, maxZ], site: SITES[site],
+      id: site >= 0 ? LANDMARK_ID + site : buildingId(rings[0][0].x, rings[0][0].y)
+    };
+  }).filter(Boolean);
+  // Schwebende Gebäudeteile (Erker, Aufbauten) gehören zum Haus darunter und werden mit ihm aufgeschnitten
+  houses.forEach((p) => {
+    if (p.minH < 2.2) return;
+    const x = (p.bb[0] + p.bb[2]) / 2, z = (p.bb[1] + p.bb[3]) / 2;
+    const below = houses.find((o) => o.minH < 2.2 && x > o.bb[0] && x < o.bb[2] && z > o.bb[1] && z < o.bb[3] && pointInRing2(x, z, o.rings[0]));
+    if (below) p.id = below.id;
+  });
+  houses.forEach(({ h, minH, btype, ex, rings, bb, id, site }) => {
+    walls.curBld = roofs.curBld = id;
+    roofs.curAxis = site ? STONE_CAP : houseAxis(rings[0]);
+    if (!site) addBuilding(walls, roofs, rings, h, minH, btype, ex, roadGrid, shops);
+    else if (site.style) addStyled(roofs, rings, h, minH, site.style);
     if (minH < 2.2) {
-      let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
-      rings[0].forEach((p) => {
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y < minZ) minZ = p.y;
-        if (p.y > maxZ) maxZ = p.y;
-      });
       const rf = rings.map((r) => {
         const a = new Float32Array(r.length * 2);
         r.forEach((p, i) => { a[i * 2] = p.x; a[i * 2 + 1] = p.y; });
         return a;
       });
-      collision.push({ bb: [minX, minZ, maxX, maxZ], rings: rf, h });
+      collision.push({ bb, rings: rf, h, id });
     }
   });
+  walls.curBld = roofs.curBld = roofs.curAxis = 0;
 
   // Bäume: echte Einzelbäume + zufällige Bäume in Parks/Wäldern
-  const trees = new Buf(false);
+  const trees = new Buf(false, true, true);
   const tr = data.t || [];
   for (let i = 0; i < tr.length; i += 3) {
     const x = ox + tr[i] / 10, z = oz + tr[i + 1] / 10;
@@ -773,8 +1039,14 @@ function buildTile(key, data) {
     }
   });
 
+  // Straßenrequisiten: nur freie Stellen neben Fahrbahnen und außerhalb von Gebäuden
+  const free = (x, z, rand) => roadGrid.classNear(x, z, rand) === 99
+    && !collision.some((c) => x > c.bb[0] && x < c.bb[2] && z > c.bb[1] && z < c.bb[3] && pointInFlat(x, z, c.rings[0]));
+  const props = placeProps({ roads: parsedRoads, shops, shores, parks: greens, free, bounds: [ox, oz, ox + TILE, oz + TILE] });
+
   return {
     key,
+    props,
     trees: trees.out(),
     walls: walls.out(),
     roofs: roofs.out(),
@@ -785,11 +1057,19 @@ function buildTile(key, data) {
   };
 }
 
+function pointInFlat(x, z, r) {
+  let inside = false;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+    if (((r[i + 1] > z) !== (r[j + 1] > z)) && (x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i])) inside = !inside;
+  }
+  return inside;
+}
+
 function transferables(res) {
-  const list = [];
+  const list = [res.props.buffer];
   ['walls', 'roofs', 'flat', 'trees'].forEach((k) => {
     const b = res[k];
-    [b.pos, b.nrm, b.uv, b.col, b.cell, b.idx].forEach((a) => { if (a) list.push(a.buffer); });
+    [b.pos, b.nrm, b.uv, b.col, b.cell, b.bld, b.idx].forEach((a) => { if (a) list.push(a.buffer); });
   });
   res.collision.forEach((c) => c.rings.forEach((r) => list.push(r.buffer)));
   res.roads.forEach((r) => list.push(r.pts.buffer));

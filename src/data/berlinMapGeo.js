@@ -83,17 +83,6 @@ export function applyOverview(overview) {
   Object.assign(BERLIN_BOUNDS, { minX, maxX, minZ, maxZ });
 }
 
-export const BERLIN_LANDMARKS = {
-  fernsehturm:     { lat: 52.52085, lon: 13.40944, name: 'Fernsehturm' },
-  brandenburger:   { lat: 52.51628, lon: 13.37770, name: 'Brandenburger Tor' },
-  siegessaeule:    { lat: 52.51452, lon: 13.35010, name: 'Siegessäule' },
-  oberbaum:        { lat: 52.50184, lon: 13.44563, name: 'Oberbaumbrücke' },
-  tempelhoferFeld: { lat: 52.47300, lon: 13.40300, name: 'Tempelhofer Feld' },
-  gedaechtnis:     { lat: 52.50482, lon: 13.33500, name: 'Gedächtniskirche / Ku\'damm' },
-  zitadelle:       { lat: 52.54140, lon: 13.21220, name: 'Zitadelle Spandau' },
-  olympiastadion:  { lat: 52.51472, lon: 13.23950, name: 'Olympiastadion' }
-};
-
 // Flächenschwerpunkt des größten Teilpolygons
 export function getPolygonCentroid(rings) {
   const pts = rings[0];

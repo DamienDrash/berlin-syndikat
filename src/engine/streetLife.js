@@ -129,6 +129,8 @@ export class StreetLife {
   // Hinweistext für das HUD
   hint() {
     if (this.world.mode !== 'street') return null;
+    const room = this.world.hideout && this.world.hideout.hint();
+    if (room) return room;
     if (this.player.inVehicle && this.player.stolen && this.nearChop()) return t('E: Fahrzeug beim Hehler verkaufen');
     const n = this.nearNpc();
     if (n && !this.player.inVehicle) return t('E: {name} ansprechen', { name: n.def.name });
@@ -137,6 +139,7 @@ export class StreetLife {
 
   markers() {
     const out = this.npcs.map((n) => ({ x: n.x, z: n.z, kind: 'npc', label: n.def.name }));
+    if (this.world.hideout) this.world.hideout.doors.forEach((d) => out.push({ x: d.x, z: d.z, kind: 'door', label: '' }));
     CHOPS.forEach((c) => out.push({ x: c.x, z: c.z, kind: 'chop', label: c.name }));
     return out;
   }

@@ -272,5 +272,11 @@ export default {
   "E: Fahrzeug beim Hehler verkaufen": "E: Sell vehicle to the fence",
   "E: {name} ansprechen": "E: Talk to {name}",
   "Funkscanner": "Police Scanner",
-  "Radio aus": "Radio off"
+  "Radio aus": "Radio off",
+  "E: Hinterzimmer betreten": "E: Enter the back room",
+  "E: Späti betreten": "E: Enter the corner shop",
+  "E: Club betreten": "E: Enter the club",
+  "E: Werkstatt betreten": "E: Enter the garage",
+  "E: Zurück auf die Straße": "E: Back to the street",
+  "Nicht jetzt: Erst Auftrag beenden und Verfolger abhängen.": "Not now: finish your job and lose the cops first."
 };

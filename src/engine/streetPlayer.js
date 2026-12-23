@@ -75,6 +75,7 @@ export class StreetPlayer {
   }
 
   setLook(look) {
+    this.look = look;
     this.crowd.setLook(0, { ...look, hair: look.bald ? look.skin : look.hair });
     this.crowd.scaleVar[0] = 1.03 * (look.build || 1);
   }
