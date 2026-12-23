@@ -4,6 +4,8 @@ import { PALETTE, LUT_SIZE, buildLut, hexRgb } from '../src/engine/iso/palette.j
 import { placeProps, PROP, PROP_STRIDE } from '../src/engine/iso/propPlacement.js';
 import { styleFor, randomStyle, HEAD, WEAR, CARRY } from '../src/engine/iso/figureStyle.js';
 import { Cutaway, MAX_CUTS } from '../src/engine/iso/cutaway.js';
+import { pickEntrance, inEntrance, toCamera, entranceKit, RING } from '../src/engine/iso/entrance.js';
+import { OsmTileManager } from '../src/engine/osmTiles.js';
 import { SITES, siteAt } from '../src/engine/iso/landmarkSites.js';
 import { W, D, DOOR_Z } from '../src/engine/iso/rooms/shell.js';
 import { hinterzimmer } from '../src/engine/iso/rooms/hinterzimmer.js';
@@ -133,6 +135,59 @@ describe('Hausaufschnitt', () => {
     c.update(0.2, tiles(Array.from({ length: 30 }, (_, i) => i + 1)), { x: 0, z: 0 }, dir, { on: true, instant: true });
     expect(c.slots.filter((s) => s.id).length).toBe(MAX_CUTS);
     expect(c.uniforms.uCutY.value[0]).toBeCloseTo(1.3, 5);
+  });
+});
+
+// Regression: An der Tür galt das eigene Haus als verdeckend, der Eingang verschwand
+describe('Raumeingänge', () => {
+  // Haus als Rechteck, Fassade zeigt nach +z; Abfrage mit dem echten Kachelcode
+  const house = (id, x0, z0, x1, z1, h = 20) => ({ id, h, bb: [x0, z0, x1, z1], rings: [new Float32Array([x0, z0, x1, z0, x1, z1, x0, z1])] });
+  const world = (...list) => ({ buildingsAlong: () => list, collectHigher: OsmTileManager.prototype.collectHigher });
+  const cut = (tiles, x, z, yaw, opts = {}) => {
+    const c = new Cutaway();
+    c.update(0.2, tiles, { x, z }, toCamera(yaw), { on: true, ...opts });
+    return c;
+  };
+
+  it('lässt das eigene Haus beim Herangehen und an der Tür stehen, aus jedem üblichen Blickwinkel', () => {
+    const own = world(house(5, -30, -20, 30, 0));
+    for (let yaw = -0.9; yaw <= 0.9; yaw += 0.15) {
+      for (let d = 0.6; d < 12; d += 0.7) {
+        expect(cut(own, 0, d, yaw).isCut(5)).toBe(false);
+        expect(cut(own, 0, d, yaw, { wide: true }).isCut(5)).toBe(false);
+      }
+    }
+  });
+
+  it('schneidet das Haus gegenüber weiter auf, auch wenn es nur die nahe Tür verdeckt', () => {
+    const both = world(house(5, -30, -20, 30, 0), house(6, -30, 6, 40, 30));
+    expect(cut(both, 0, 2, 0.7).isCut(6)).toBe(true);
+    expect(cut(both, 0, 2, 0.7).isCut(5)).toBe(false);
+    const c = cut(both, -200, 2, 0.7, { door: { x: 0, z: 2 } });
+    expect(c.isCut(6)).toBe(true);
+    expect(c.uniforms.uCutDoor.value.w).toBeGreaterThan(2);
+  });
+
+  it('wählt den nächsten Laden, der zur Kamera zeigt und nicht verdeckt ist', () => {
+    const shops = [{ d: 40, x: 40, z: 0, yaw: 0.7 }, { d: 5, x: 5, z: 0, yaw: Math.PI }, { d: 9, x: 9, z: 0, yaw: 0 }, { d: 20, x: 20, z: 0, yaw: 0.5 }];
+    expect(pickEntrance(shops, [], () => 0, (s) => s.d === 9).d).toBe(20);
+    expect(pickEntrance(shops, [{ x: 12, z: 0 }], () => 0, () => false).d).toBe(40);
+    expect(pickEntrance(shops.slice(1, 2), [], () => 0, () => false)).toBe(null);
+  });
+
+  it('hält Markise und Auslagen von der Tür fern, Nachbarläden behalten ihre', () => {
+    const e = { x: 10, z: 10, yaw: Math.PI / 2 };          // Tür blickt nach +x
+    expect(inEntrance(e, 10.02, 10)).toBe(true);
+    expect(inEntrance(e, 10 + RING, 10)).toBe(true);
+    expect(inEntrance(e, 10, 13.4)).toBe(false);
+    expect(inEntrance(e, 2, 10)).toBe(false);
+  });
+
+  it.each(['hinterzimmer', 'spaeti', 'club', 'werkstatt'])('%s: Portal überragt die Figur, der Standplatz davor ist frei', (id) => {
+    const { geometry, ring } = entranceKit({ id, color: '#984231' });
+    geometry.computeBoundingBox();
+    expect(geometry.boundingBox.max.y).toBeGreaterThan(4);
+    expect(geometry.boundingBox.max.z).toBeLessThan(ring - 0.4);
   });
 });
 

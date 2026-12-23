@@ -154,7 +154,7 @@ export function cutawayShader(shader, cut, roof) {
       uniform float uCutId[${MAX_CUTS}]; uniform float uCutY[${MAX_CUTS}];
       varying vec3 vCutW; varying float vCutY; varying float vCap;`)
     .replace('#include <project_vertex>', `
-      vCutY = 1e4; vCap = 0.0;
+      vCutY = aBld > 0.5 ? 1.2e4 : 1e4; vCap = 0.0;   // 1e4 = gehört zu keinem Haus
       if (aBld > 0.5) for (int i = 0; i < ${MAX_CUTS}; i++) if (abs(aBld - uCutId[i]) < 0.5) vCutY = uCutY[i];
       #ifdef USE_INSTANCING
         if (vCutY < 9e3) transformed *= 0.0;            // Markise am aufgeschnittenen Haus
@@ -170,7 +170,7 @@ export function cutawayShader(shader, cut, roof) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
       varying vec3 vCutW; varying float vCutY; varying float vCap;
-      uniform vec3 uCutPos; uniform vec3 uCutDir; uniform float uCutOn;`)
+      uniform vec3 uCutPos; uniform vec4 uCutDoor; uniform vec3 uCutDir; uniform float uCutOn;`)
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       if (vCutY < 9e3) {
         if (vCutW.y > vCutY ${roof ? '+ 0.01' : '- 0.05'}) discard;
@@ -178,6 +178,9 @@ export function cutawayShader(shader, cut, roof) {
         vec3 d = vCutW - uCutPos;
         float t = dot(d, uCutDir);
         if (t > 1.5 && vCutW.y > 2.2 && length(d - t * uCutDir) < 1.9) discard;
+        d = vCutW - uCutDoor.xyz;
+        t = dot(d, uCutDir);
+        if (vCutY < 1.1e4 && t > 1.5 && vCutW.y > 2.2 && length(d - t * uCutDir) < uCutDoor.w) discard;
       }`)
     .replace('#include <dithering_fragment>', `#include <dithering_fragment>
       if (vCutY < 9e3) {

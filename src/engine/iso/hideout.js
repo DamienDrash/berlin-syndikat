@@ -3,8 +3,7 @@ import { Crowd } from '../models.js';
 import { geoToWorld } from '../../data/berlinMapGeo.js';
 import { t } from '../../i18n/index.js';
 import { settings } from '../settings.js';
-import { Kit } from './propKit.js';
-import { S } from './surfaceCodes.js';
+import { entranceKit, pickEntrance } from './entrance.js';
 import { makeSurfaceMaterial, surfaceUniforms } from './surface.js';
 import { ISO_PITCH, snapToTexel } from './isoCamera.js';
 import { MARKISEN, PROP_STRIDE } from './propPlacement.js';
@@ -23,10 +22,10 @@ const SEARCH = 220;                       // so weit vom Wunschort darf der Lade
 
 // Eingang: nächster echter Laden am Ort (lat, lon), dessen Fassade zur Kamera zeigt
 const ROOMS = [
-  { id: 'hinterzimmer', build: hinterzimmer, lat: 52.4815, lon: 13.4405, enter: 'E: Hinterzimmer betreten', color: '#42592a' },   // Sonnenallee
+  { id: 'hinterzimmer', build: hinterzimmer, lat: 52.4815, lon: 13.4405, enter: 'E: Hinterzimmer betreten', color: '#567033' },   // Sonnenallee
   { id: 'spaeti', build: spaeti, lat: 52.4826, lon: 13.4386, enter: 'E: Späti betreten', color: '#984231' },                     // Sonnenallee, stadteinwärts
-  { id: 'club', build: club, lat: 52.4993, lon: 13.4183, enter: 'E: Club betreten', color: '#54335f' },                          // Kottbusser Tor
-  { id: 'werkstatt', build: werkstatt, lat: 52.4690, lon: 13.4320, enter: 'E: Werkstatt betreten', color: '#3a4f58' }            // Hermannstraße
+  { id: 'club', build: club, lat: 52.4993, lon: 13.4183, enter: 'E: Club betreten', color: '#875180', light: '#e6a0c0' },                          // Kottbusser Tor
+  { id: 'werkstatt', build: werkstatt, lat: 52.4690, lon: 13.4320, enter: 'E: Werkstatt betreten', color: '#3a659a' }            // Hermannstraße
 ];
 
 export class Hideout {
@@ -41,6 +40,9 @@ export class Hideout {
 
   get doors() { return this.rooms.filter((r) => r.door).map((r) => r.door); }
 
+  // Eingang in Sichtweite der Figur (die Türen liegen weiter auseinander als dieser Umkreis)
+  nearDoor(pos) { return this.doors.find((d) => Math.hypot(d.x - pos.x, d.z - pos.z) < 18) || null; }
+
   // --- Eingänge auf der Straße ----------------------------------------------
 
   updateDoor(time) {
@@ -52,44 +54,44 @@ export class Hideout {
         this._findDoor(r);
       }
       if (!r.door) return;
-      r.mesh.visible = w.mode === 'street' && !w.cutaway.isCut(r.bld);
+      // auch am aufgeschnittenen Haus bleibt der Eingang als Türrahmen stehen
+      r.mesh.visible = w.mode === 'street';
       r.ring.scale.setScalar(1 + Math.sin(time * 3) * 0.05);
     });
   }
 
   _findDoor(r) {
-    const w = this.world, yaw = w._footYaw || 0;
-    let best = null, bd = SEARCH;
+    const w = this.world, shops = [];
     w.tiles.tiles.forEach(({ props: p }) => {
       for (let i = 0; p && i < p.length; i += PROP_STRIDE) {
-        if (!MARKISEN.includes(p[i]) || Math.cos(p[i + 3] - yaw) < 0.45) continue;
+        if (!MARKISEN.includes(p[i])) continue;
         const d = Math.hypot(p[i + 1] - r.home.x, p[i + 2] - r.home.z);
-        if (d >= bd || this.doors.some((o) => Math.hypot(o.x - p[i + 1], o.z - p[i + 2]) < 25)) continue;
-        bd = d;
-        best = p.subarray(i, i + PROP_STRIDE);
+        if (d < SEARCH) shops.push({ d, x: p[i + 1], z: p[i + 2], yaw: p[i + 3], bld: p[i + 5] });
       }
     });
-    if (best) this._buildDoor(r, best[1], best[2], best[3], best[5]);
+    const s = pickEntrance(shops, this.doors, (x, z) => w.footYawAt(x, z) || 0, (o, dir) => w.cutaway.hides(w.tiles, o.bld, { x: o.x + Math.sin(o.yaw) * 1.2, z: o.z + Math.cos(o.yaw) * 1.2 }, dir));
+    if (s) this._buildDoor(r, s);
   }
 
-  _buildDoor(r, x, z, yaw, bld) {
-    const k = new Kit();
-    k.box(2.1, 3.3, 0.16, 0, 0, 0.1, '#2b1b14').box(1.7, 3.0, 0.14, 0, 0, 0.2, r.color, S.WOOD);
-    k.box(0.6, 0.6, 0.08, 0, 1.95, 0.27, '#d9922c', S.GLOW).box(0.14, 0.14, 0.14, 0.62, 1.35, 0.3, '#f2bd48');
-    k.box(2.2, 0.18, 0.9, 0, 0, 0.5, '#887b6d').box(0.5, 0.3, 0.4, 0, 3.4, 0.35, '#e3603f', S.GLOW);
+  _buildDoor(r, { x, z, yaw, bld }) {
+    const { geometry, ring } = entranceKit(r);
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(k.geometry(), this.world.tileMats.flat));
+    const door = new THREE.Mesh(geometry, this.world.tileMats.flat);
+    door.castShadow = door.receiveShadow = true;
+    g.add(door);
     const ringGeo = new THREE.RingGeometry(1.0, 1.25, 20);
     ringGeo.rotateX(-Math.PI / 2);
     r.ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#facc15', side: THREE.DoubleSide }));
-    r.ring.position.set(0, 0.12, 2);
+    r.ring.position.set(0, 0.12, ring);
     g.add(r.ring);
     g.position.set(x, 0.16, z);
     g.rotation.y = yaw;
     this.world.scene.add(g);
     r.mesh = g;
     r.bld = bld;
-    r.door = { x: x + Math.sin(yaw) * 2, z: z + Math.cos(yaw) * 2 };
+    r.door = { x: x + Math.sin(yaw) * ring, z: z + Math.cos(yaw) * ring };
+    // Markise und Auslagen vor der Tür weichen, dafür leuchtet der Eingang
+    this.world.props.addEntrance({ x, z, yaw });
   }
 
   _streetRoom() {

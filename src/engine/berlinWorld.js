@@ -534,14 +534,18 @@ export class BerlinWorld {
 
   // Blickwinkel zu Fuß: die prägende Straßenrichtung der Umgebung steht 45° zur Blickrichtung (Iso-Diagonale)
   _updateFootYaw() {
-    const { x, z } = this.player.pos;
+    const yaw = this.footYawAt(this.player.pos.x, this.player.pos.z);
+    if (yaw !== null) this._footYaw = yaw;
+  }
+
+  footYawAt(x, z) {
     const segs = [];
     this.tiles.roadsNear(x, z, 60, (r) => r.c <= 7).forEach((r) => {
       const p = r.pts;
       for (let i = 0; i < p.length - 2; i += 2) segs.push([p[i], p[i + 1], p[i + 2], p[i + 3]]);
     });
     const dir = dominantStreet(segs, x, z);
-    if (dir) this._footYaw = yawForStreet(dir[0], dir[1]);
+    return dir ? yawForStreet(dir[0], dir[1]) : null;
   }
 
   _orientToStreet() {
@@ -1174,6 +1178,7 @@ export class BerlinWorld {
     this.cutaway.update(rawDt, this.tiles, this.player.pos, this._toCam, {
       on: this.mode === 'street' && E < 600 && !cockpit,
       wide: Boolean(this.player.inVehicle),
+      door: this.hideout.nearDoor(this.player.pos),
       instant: settings.values.reduceMotion
     });
 
