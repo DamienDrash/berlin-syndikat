@@ -202,6 +202,9 @@ export function startGame() {
     }
   });
 
+  // Bauwerke ohne Grundriss in der Karte kommen nach; das Spiel läuft auch ohne sie
+  import('./engine/secretPlaces.js').then(({ SecretPlaces }) => { world.streetLife.places = new SecretPlaces(world); }).catch((err) => reporter.capture(err, { source: 'orte' }));
+
   ui = new UIController(engine, world);
   world.applyQuality();
   shell = new Shell({ engine, world, ui, reporter });

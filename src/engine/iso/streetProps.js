@@ -54,6 +54,12 @@ export class StreetProps {
     this._version = -1;
   }
 
+  // Lichtung: keine Bäume und Straßenmöbel in diesem Kreis
+  addClearing(x, z, r) {
+    (this.clearings || (this.clearings = [])).push({ x, z, r });
+    this._version = -1;
+  }
+
   _rebuild(x, z) {
     this._version = this.tiles.version;
     this._x = x; this._z = z;
@@ -68,6 +74,7 @@ export class StreetProps {
         const px = p[i + 1], pz = p[i + 2];
         if (Math.abs(px - x) > RADIUS || Math.abs(pz - z) > RADIUS) continue;
         if (this.entrances.some((e) => inEntrance(e, px, pz))) continue;
+        if (this.clearings && this.clearings.some((c) => Math.hypot(c.x - px, c.z - pz) < c.r)) continue;
         const type = p[i], yaw = p[i + 3];
         const m = this.meshes[type];
         if (n[type] >= CAPACITY[type]) continue;

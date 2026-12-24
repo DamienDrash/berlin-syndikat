@@ -1,5 +1,5 @@
 // Wahrzeichen an ihren echten Grundrissen (OSM). Ohne Three.js: Worker und Hauptthread nutzen die Liste.
-// Der Worker lässt an diesen Stellen das Standardhaus weg (model) oder baut es in eigenem Stil (style).
+// Der Worker lässt an diesen Stellen das Standardhaus weg (model), baut es in eigenem Stil (style) oder beides.
 // Kollision und Karte bleiben unverändert. Höhe h dient nur dem Wiedererkennen.
 export const STONE_CAP = 0.45;          // Nachkommateil der Materialkennung: Schnittfläche aus Stein statt Wohnungsgrundriss
 export const LANDMARK_ID = 16500000;   // liegt über allen gewöhnlichen Hauskennungen
@@ -22,7 +22,18 @@ export const SITES = [
   { style: 'torhaus', x: -1510.8, z: -117.1, h: 14 },
   { style: 'torhaus', x: -1498.8, z: -116.2, h: 14 },
   { style: 'palais', x: -1508.5, z: -189.1, h: 13.8 },
-  { style: 'palais', x: -1494, z: -96.4, h: 13.8 }
+  { style: 'palais', x: -1494, z: -96.4, h: 13.8 },
+  { model: 'funkturm', x: -8272.9, z: 1110.2, h: 147 },
+  { model: 'gasometer', x: -2901.2, z: 3739.6, h: 78 },
+  { model: 'juliusturm', x: -12776.9, z: -2810.3, h: 30 },
+  { style: 'station', model: 'abhoerstation', x: -10813.6, z: 1935.4, h: 14 },
+  { style: 'festung', x: -12792.1, z: -2815.4, h: 14 },
+  { style: 'festung', x: -12740.3, z: -2803.7, h: 14 },
+  { style: 'festung', x: -12789.9, z: -2921.9, h: 14 },
+  { style: 'festung', x: -12803.4, z: -2758.1, h: 14 },
+  { style: 'festung', x: -12734.1, z: -2988.8, h: 14 },
+  { style: 'festung', x: -12831.1, z: -2968, h: 14 },
+  { style: 'festung', x: -12896, z: -2852.4, h: 14 }
 ];
 
 // Index des Wahrzeichens zu einem Haus (Mittel der Eckpunkte, Höhe) oder -1

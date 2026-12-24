@@ -149,6 +149,7 @@ export class StreetLife {
 
   update(dt, t) {
     if (this.secrets) this.secrets.update(dt);
+    if (this.places && this.world.mode === 'street') this.places.update(dt);
     const street = this.world.mode === 'street';
     this.root.visible = street;
     if (!street) return;

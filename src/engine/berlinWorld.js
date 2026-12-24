@@ -1057,7 +1057,8 @@ export class BerlinWorld {
   }
 
   _canStandAt(x, z) {
-    return !this.tiles.insideBuilding(x, z);
+    // solids: Hindernisse frei aufgestellter Bauwerke, als Kreise
+    return !this.tiles.insideBuilding(x, z) && !(this.solids && this.solids.some((s) => Math.hypot(s.x - x, s.z - z) < s.r));
   }
 
   render(wantedStars = 0) {
