@@ -1,15 +1,23 @@
+import { WEATHER_JOBS, openNow, whenText } from '../data/weatherJobs.js';
 import {
   TIERS, DISTRICTS, RIVALS, KIEZE, RIVAL_START_KIEZE, CREW_ROLES, CREW_NAMES, CREW_NICKS,
-  CREW_OPS, RACKETS, RACKET_SLOTS, FRONTS, OFFICIALS, EVENTS, VICTORY
+  CREW_OPS, RACKETS, RACKET_SLOTS, FRONTS, OFFICIALS, VICTORY
 } from '../data/gameCatalog.js';
 import {
   ATTRS, ATTR_START, ATTR_MAX, BACKGROUNDS, WEAPONS, ARMOR, VEHICLE_STATS, CONTACTS, STREET_NPCS, MISSIONS,
   TASKS, POLICE_LEVELS, RIVAL_TENSIONS, MERC_ROLES, BLACKMAIL_ROLES, DEFAULT_LOOK
 } from '../data/streetCatalog.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
+import { CoupBook, freshCoups } from './coup/book.js';
+import { CrewBook, freshCrewLife } from './crew/book.js';
+import { Hunter, freshHunter } from './finale/hunter.js';
 import { SaveStore, SAVE_VERSION } from './saveStore.js';
 import { Weather } from './weather.js';
+import { StoryBook, freshStory } from './story.js';
+import { SecretBook, freshSecrets } from './secrets.js';
+import { StreetBook, freshStreet } from './street/book.js';
 import { STEP_SECONDS, STEPS_PER_ROUND, stepsOf, clockMinutes, dayOf, minuteOfDay, timeText, spanText, offsetFor } from './gameClock.js';
+import { tx } from '../data/story/dsl.js';
 import { t, eur } from '../i18n/index.js';
 
 const TIER_UPKEEP = [0, 80, 350, 1400, 4500];   // Unterschlupf, Fahrzeuge, Handys, Anwälte pro Tag
@@ -30,13 +38,21 @@ export class GameEngine {
     this.cb = callbacks;
     this.speed = 1;
     this.hourAccumulator = 0;
-    this.eventTimer = 45;
+    this.eventTimer = 100;
     this.activeEvent = null;
     this.jobCooldowns = {};
     this.activeJob = null;
     this.pendingStart = null;
     this.store = callbacks.store || new SaveStore();
+    this.mates = new Map();   // Mitspielende einer gemeinsamen Stadt (src/engine/multi)
+    this.lane = null;         // eigener Speicherplatz in dieser Stadt, ersetzt „auto“
     this.state = this._fresh({});
+    this.story = new StoryBook(this);
+    this.secrets = new SecretBook(this);
+    this.street = new StreetBook(this);
+    this.coups = new CoupBook(this);
+    this.crewLife = new CrewBook(this);
+    this.hunter = new Hunter(this);
   }
 
   // -------------------------------------------------------------------------
@@ -134,9 +150,17 @@ export class GameEngine {
       jailUntil: 0,
       weakUntil: 0,
       watchUntil: 0,
-      tutorial: { step: 0, done: false, skipped: false },
+      tutorial: { seen: {}, done: false },
       playMinutes: 0,
+      story: freshStory(),
+      secrets: freshSecrets(),
+      street: freshStreet(),
+      coups: freshCoups(),
+      crewLife: freshCrewLife(),
+      hunter: freshHunter(),
+      garage: [],
       victory: false,
+      multi: null,             // gemeinsame Stadt: { code, me, got, read, kieze }
       logs: [t('{boss}, {bg}, steht allein an der {kiez}. Wenig Geld, keine Leute – nur ein Ziel: Berlin.', { boss: bossName, bg: bg.name, kiez: home.name })]
     };
     state.clockOffset = offsetFor(state, 1, 14 * 60);   // Beginn: Tag 1, 14:00 Uhr
@@ -144,7 +168,9 @@ export class GameEngine {
     return state;
   }
 
+  // hold: noch nicht sichern (Figur für eine gemeinsame Stadt, der Einzelstand bleibt)
   startNewGame(opts = {}) {
+    this.lane = null; this.mates.clear();
     this.state = this._fresh(opts);
     this.jobCooldowns = {};
     this.activeEvent = null;
@@ -152,13 +178,18 @@ export class GameEngine {
     this.refreshRecruits(true);
     this._ensureOffers(true);
     this.store.currentSlot = 'auto';
-    this.save('auto');
+    if (!opts.hold) this.save('auto');
     this._emit();
   }
 
   hasSave() { return this.store.hasAny(); }
 
   save(slot) {
+    if (!slot || slot === 'auto') {
+      if (this.lane) slot = this.lane;
+      // Stadt schon verlassen: der Einzelstand wird nicht überschrieben
+      else if (this.state.multi) return true;
+    }
     const ok = this.store.save(this.state, slot);
     if (!ok && this.cb.onSaveError) this.cb.onSaveError(this.store.lastError);
     return ok;
@@ -178,6 +209,9 @@ export class GameEngine {
     this.activeEvent = null;
     this.activeJob = null;
     this.hourAccumulator = 0;
+    // Ein Stand außerhalb seiner gemeinsamen Stadt ist ein Stand für eine Person
+    this.lane = null;
+    if (!target.startsWith('stadt_')) { this.dropMates(); this.state.multi = null; }
     this._emit();
     return true;
   }
@@ -200,18 +234,42 @@ export class GameEngine {
     const seed = this.state.weatherSeed || 1;
     if (!this._weather) this._weather = new Weather(seed);
     else if (this._weather.seed !== seed) this._weather.reset(seed);
+    this._weather.plan = this.state.story?.weather || null;
     return this._weather.update(this.clock);
   }
   clockText() { return timeText(this.clock); }
   clockAt(step) { return timeText(clockMinutes(this.state, 0, step)); }
   nextPayday() { return this.clockAt((Math.floor(this.now / STEPS_PER_ROUND) + 1) * STEPS_PER_ROUND); }
+  // Zeit vorspulen (Warten im Hinterzimmer): Uhr und Wetter laufen weiter, die Wirtschaft ruht so lange
+  skipMinutes(min) {
+    this.state.clockOffset += Math.max(0, Math.round(min));
+    this._emit();
+  }
   setClock(hour) { this.state.clockOffset = offsetFor(this.state, this.clockDay, hour * 60); }
   tier() { return TIERS[this.state.tier - 1]; }
   nextTier() { return TIERS[this.state.tier] || null; }
   kiezDef(id) { return KIEZ_DEF.get(id); }
   kiezPos(id) { return KIEZ_POS.get(id); }
   kiez(id) { return this.state.kieze.find((k) => k.id === id); }
-  rival(id) { return this.state.rivals.find((r) => r.id === id); }
+  // Mitspielende einer gemeinsamen Stadt verhalten sich hier wie eine verbündete Gruppe, stehen aber nicht in state.rivals
+  rival(id) { return this.state.rivals.find((r) => r.id === id) || this.mates.get(id); }
+  mateKieze() { return this.mates.size ? this.state.kieze.filter((k) => this.mates.has(k.owner)) : []; }
+  // In einer gemeinsamen Stadt zählen die Kieze aller für Aufstieg und Ziel
+  cityKieze() { return this.ownedKieze().concat(this.mateKieze()); }
+
+  // Besitz von außen setzen (gemeinsame Stadt): Wachen kommen zurück, Rackets enden
+  setKiezOwner(k, owner) {
+    if (k.owner === 'player') {
+      k.guards.forEach((uid) => { const m = this.member(uid); if (m && m.status === 'wache') { m.status = 'frei'; m.kiezId = null; } });
+      k.guards = []; k.rackets = [];
+    }
+    k.owner = owner;
+    if (owner === 'player') k.inf = 100;
+    else if (owner) { k.inf = Math.min(k.inf, 40); k.defense = Math.max(k.defense, 25); }
+  }
+  // Kieze von Mitspielenden, die es ohne die Stadt nicht mehr gibt, werden frei
+  dropMates() { this.state.kieze.forEach((k) => { if (typeof k.owner === 'string' && k.owner.startsWith('m:')) { this.setKiezOwner(k, null); k.inf = 45; } }); this.mates.clear(); }
+  recount() { this._recalcControl(this.state); this._emit(); }
   member(uid) { return this.state.crew.find((m) => m.uid === uid); }
   ownedKieze() { return this.state.kieze.filter((k) => k.owner === 'player'); }
   officialsOnPayroll() { return Object.keys(this.state.officials); }
@@ -243,7 +301,7 @@ export class GameEngine {
   }
 
   mods() {
-    const m = { wantedDecay: 0, frontHeat: 0, raidWarn: 0, racketMult: 0, launderMult: 0, heatGrowth: 0, heatDaily: 0, jailMult: 0, bailMult: 0, blocksIndictment: false, frontCost: 0, cleanMult: 0, policeMult: 0, respectDaily: 0 };
+    const m = { wantedDecay: 0, frontHeat: 0, raidWarn: 0, racketMult: 0, launderMult: 0, heatGrowth: 0, heatDaily: 0, jailMult: 0, bailMult: 0, blocksIndictment: false, dealMult: 0, chopMult: 0, crewLoyal: 0, rivalCalm: 0, lawyerFree: false, frontCost: 0, cleanMult: 0, policeMult: 0, respectDaily: 0, hp: 0, foot: 0, freeTaxi: false };
     Object.entries(this.state.officials).forEach(([id, o]) => {
       const def = OFFICIALS.find((x) => x.id === id);
       if (!def || o.loyal <= 0) return;
@@ -258,6 +316,7 @@ export class GameEngine {
       if (c.role === 'buchhalter') m.launderMult += 0.15;
       if (c.role === 'anwalt') { m.heatDaily -= 1.2; m.jailMult -= 0.15; }
     });
+    if (this.story) this.story.perkMods(m);
     m.jailMult = Math.max(-0.8, m.jailMult);
     return m;
   }
@@ -270,6 +329,9 @@ export class GameEngine {
         if (!g || g.status !== 'wache') return;
         d += g.kampf * (1 + g.lvl * 0.1) * (g.role === 'leutnant' ? 2 : 1.2);
       });
+      // Verbündete stehen in ihrem Bezirk mit an der Ecke
+      const home = KIEZ_DEF.get(k.id).districtId;
+      this.state.rivals.forEach((r) => { if (r.alive && r.allied && r.pact === 'bund' && r.district === home) d += 14; });
       return Math.round(d);
     }
     return Math.round(k.defense || 0);
@@ -329,11 +391,14 @@ export class GameEngine {
     }, 0);
     let heatGrowth = (racketHeat + frontHeat * (1 + m.frontHeat)) * (1 + m.policeMult) * (1 + m.heatGrowth);
     const heatDelta = heatGrowth - 2.5 + m.heatDaily;
+    const perks = this.story ? this.story.perkDaily() : { dirty: 0, clean: 0, cost: 0 };
+    racket += perks.dirty;
+    clean += perks.clean;
     const tasks = Math.round(this.state.crew.reduce((sum, c) => sum + (c.status === 'aufgabe' ? this.taskIncome(c) * 24 : 0), 0));
     return {
       racket, clean, launderCap, tasks,
       crewWages: Math.round(crewWages), officialWages: Math.round(officialWages),
-      upkeep: this.upkeepCost(), overhead: this.overheadCost(),
+      upkeep: this.upkeepCost() + perks.cost, overhead: this.overheadCost(),
       heatDelta, respectDaily: m.respectDaily
     };
   }
@@ -349,7 +414,7 @@ export class GameEngine {
     if (r.respect) list.push({ label: t('{n} Respekt', { n: r.respect }), ok: s.respect >= r.respect, have: Math.round(s.respect) });
     if (r.dirty) list.push({ label: t('{sum} Schwarzgeld', { sum: fmt(r.dirty) }), ok: s.dirtyCash >= r.dirty, have: fmt(s.dirtyCash) });
     if (r.crew) list.push({ label: t('{n} Leute (inkl. dir)', { n: r.crew }), ok: s.crew.length >= r.crew, have: s.crew.length });
-    if (r.kieze) list.push({ label: t('{n} eigene Kieze', { n: r.kieze }), ok: this.ownedKieze().length >= r.kieze, have: this.ownedKieze().length });
+    if (r.kieze) list.push({ label: t('{n} eigene Kieze', { n: r.kieze }), ok: this.cityKieze().length >= r.kieze, have: this.cityKieze().length });
     if (r.fronts) list.push({ label: t('{n} Tarnfirmen', { n: r.fronts }), ok: s.fronts.length >= r.fronts, have: s.fronts.length });
     if (r.officials) list.push({ label: t('{n} Beamte auf der Gehaltsliste', { n: r.officials }), ok: this.officialsOnPayroll().length >= r.officials, have: this.officialsOnPayroll().length });
     if (r.highOfficial) {
@@ -376,6 +441,7 @@ export class GameEngine {
     if (missing.length) return { ok: false, msg: t('Fehlt: {list}', { list: missing.map((m) => m.label).join(', ') }) };
     this.state.tier = next.id;
     this.state.respect += next.id * 20;
+    this.crewLife.feel('aufstieg');
     this.refreshRecruits(true);
     const msg = t('AUFSTIEG! {org} ist jetzt eine {tier}.', { org: this.state.orgName, tier: next.name });
     this.log(msg);
@@ -388,10 +454,10 @@ export class GameEngine {
   // -------------------------------------------------------------------------
   attr(id) { return this.state.player.attrs[id] || ATTR_START; }
   background() { return BACKGROUNDS.find((b) => b.id === this.state.player.background) || BACKGROUNDS[1]; }
-  maxHp() { return 100 + (this.attr('ausdauer') - 3) * 8; }
+  maxHp() { return 100 + (this.attr('ausdauer') - 3) * 8 + this.story.perkSum('hp'); }
   meleeMult() { return (1 + (this.attr('kampf') - 3) * 0.07) * (this.isWeak() ? 0.7 : 1); }
   driveMult() { return 1 + (this.attr('fahren') - 3) * 0.03; }
-  footMult() { return (1 + (this.attr('ausdauer') - 3) * 0.015) * (this.isWeak() ? 0.8 : 1); }
+  footMult() { return (1 + (this.attr('ausdauer') - 3) * 0.015 + this.story.perkSum('foot')) * (this.isWeak() ? 0.8 : 1); }
   crackMult() { return Math.max(0.3, 1 - (this.attr('knacken') - 3) * 0.06); }
   alarmChance() { return clamp(0.55 - this.attr('knacken') * 0.035, 0.05, 0.6); }
   charismaDiscount() {
@@ -494,7 +560,7 @@ export class GameEngine {
     const v = VEHICLE_STATS[type];
     if (!v) return 0;
     const bg = this.state.player.background === 'autoknacker' ? 1.25 : 1;
-    return Math.round(v.value * bg * (1 + (this.attr('knacken') - 3) * 0.03) * (1 + (this.state.tier - 1) * 0.1));
+    return Math.round(v.value * bg * (1 + this.mods().chopMult) * (1 + (this.attr('knacken') - 3) * 0.03) * (1 + (this.state.tier - 1) * 0.1));
   }
 
   sellVehicle(type) {
@@ -596,6 +662,24 @@ export class GameEngine {
     });
   }
 
+  // Fenster eines Wetter- oder Zeitauftrags
+  windowOpen(tpl) { return openNow(tpl.when, { weather: this.weather.kind, hour: this.clockHour, day: this.clockDay }); }
+
+  // Aufträge, die nur gerade jetzt gehen: höchstens zwei zugleich, derselbe frühestens nach einem halben Tag wieder
+  _windowOffers() {
+    const s = this.state, open = this.openOffers().filter((o) => this.missionTpl(o.tplId)?.when);
+    open.forEach((o) => { if (!this.windowOpen(this.missionTpl(o.tplId))) { o.status = 'abgelaufen'; o.doneAt = this.now; o.result = t('Die Gelegenheit ist vorbei.'); } });
+    if (open.filter((o) => o.status !== 'abgelaufen').length >= 2 || Math.random() > 0.3) return;
+    const pool = WEATHER_JOBS.filter((m) => m.minTier <= s.tier && this.windowOpen(m) && m.from.some((c) => s.contacts[c] && this.contactDef(c).minTier <= s.tier)
+      && !s.offers.some((o) => o.tplId === m.id && this.now - o.createdAt < 30));
+    if (!pool.length) return;
+    // Wetter ist seltener als eine Uhrzeit und geht vor
+    const wet = pool.filter((m) => m.when.weather), tpl = pick(wet.length ? wet : pool);
+    const cid = pick(tpl.from.filter((c) => s.contacts[c] && this.contactDef(c).minTier <= s.tier)), def = this.contactDef(cid);
+    this._makeOffer(tpl, { kind: 'kontakt', id: cid, name: `${def.name} (${def.role})` }, this._offerKiez());
+    if (this.cb.onToast) this.cb.onToast(t('📱 {name}: „{job}“, geht nur jetzt ({when})', { name: def.name, job: tpl.name, when: whenText(tpl.when) }), 'info');
+  }
+
   // Jemand auf der Straße spricht dich an
   streetOffer(npcId, kiezId) {
     const npc = STREET_NPCS.find((n) => n.id === npcId);
@@ -625,6 +709,7 @@ export class GameEngine {
     let mult = 1;
     const bgId = this.state.player.background;
     if (bgId === 'dealer' && tpl.cat === 'deal') mult += 0.25;
+    if (tpl.cat === 'deal') mult += this.mods().dealMult;
     return Math.round(((tpl.reward.dirty || 0) + (tpl.reward.clean || 0)) * wf * o.payMult * mult * (1 + (this.state.tier - 1) * 0.12));
   }
 
@@ -655,6 +740,7 @@ export class GameEngine {
     if (!tpl) return { ok: false, msg: t('Unbekannter Auftrag') };
     if (this.activeJob) return { ok: false, msg: t('Du bist schon auf einem Auftrag.') };
     if (this.isJailed()) return { ok: false, msg: t('Du sitzt in U-Haft.') };
+    if (!this.windowOpen(tpl)) return { ok: false, msg: t('Das geht nur {when}.', { when: whenText(tpl.when) }) };
     if (tpl.steps.some((st) => st.toKiez === 'rival') && !this.state.kieze.some((k) => k.owner && k.owner !== 'player')) {
       return { ok: false, msg: t('Kein feindliches Revier mehr übrig.') };
     }
@@ -687,7 +773,7 @@ export class GameEngine {
 
   // Crew, die den Boss begleitet: Leibwache zuerst, dann freie Leute (ab Stufe 2)
   escortsFor(job) {
-    if (!job.steps.some((st) => st.type === 'fight')) return [];
+    if (!job.steps.some((st) => ['fight', 'defend', 'escort'].includes(st.type) && !st.duel && !st.alone)) return [];
     const max = Math.min(4, 1 + this.state.tier);
     const guards = this.state.crew.filter((m) => m.status === 'aufgabe' && m.task === 'leibwache');
     const free = this.state.tier >= 2 ? this.state.crew.filter((m) => m.uid !== 'boss' && m.status === 'frei') : [];
@@ -697,6 +783,9 @@ export class GameEngine {
   }
 
   completeMission(uid, kiezId, escorts = []) {
+    if (uid === 'story') return this._storyDone(escorts);
+    if (uid === 'crew') return this.crewLife.finish();
+    if (uid === 'coup') { const c = this.coups.active; const res = this.coups.finish(); this.crewLife.feel('coup'); if (c) { this.crewLife.feel(c.p.way === 'laut' || c.alarm ? 'laut' : 'leise'); this.hunter.note('raub', null); } return res; }
     const run = this.activeJob;
     this.activeJob = null;
     if (!run) return null;
@@ -718,12 +807,17 @@ export class GameEngine {
     s.dirtyCash += dirty;
     s.cleanCash += clean;
     s.respect += respect;
+    if (this.jobShare) this.jobShare(dirty);
     s.stats[job.cat] = (s.stats[job.cat] || 0) + 1;
     s.stats.missions += 1;
+    if (['raub', 'gewalt', 'deal', 'klau', 'fahren'].includes(job.cat)) this.street.note(job.cat, kd?.districtId);
+    this.crewLife.feel('sieg');
+    this.hunter.note(job.cat, kd?.districtId);
     const dist = kd ? s.districts.find((d) => d.id === kd.districtId) : null;
     const heatBase = { raub: 3, gewalt: 2.2, klau: 1.5, deal: 1.2, fahren: 0.6, training: 0, crew: 1.5 }[job.cat] ?? 1;
     this.addHeat(heatBase * (dist ? dist.policeIntensity : 1));
     if (r.heat) this.addHeat(r.heat);
+    if (r.rep && kd) this.street.addRep(kd.districtId, r.rep);
 
     const parts = [];
     if (dirty) parts.push(`+${fmt(dirty)}`);
@@ -755,7 +849,7 @@ export class GameEngine {
           rv.relation = Math.max(-100, rv.relation - 8);
         }
         parts.push(t('Verteidigung {kiez} ↓ {n}', { kiez: kd.name, n: Math.round(k.defense) }));
-        if (k.defense <= 2 && s.tier >= 2) {
+        if (k.defense <= 2 && s.tier >= 2 && !this.mates.has(k.owner)) {
           this._takeKiez(k, rv);
           parts.push(t('{kiez} erobert!', { kiez: kd.name }));
         }
@@ -790,7 +884,44 @@ export class GameEngine {
     return msg;
   }
 
+  // Kapitel einer Geschichte geschafft
+  _storyDone(escorts) {
+    const res = this.story.finish();
+    this.street.note('geschichte');
+    if (!res) return null;
+    escorts.forEach((e) => { const m = this.member(e.uid); if (m) this._gainXp(m, 15); });
+    const name = tx(res.arc.title), ch = tx(res.chapter.title);
+    const msg = res.last ? t('Geschichte „{name}“ abgeschlossen: {chapter}', { name, chapter: ch }) : t('{name}, „{chapter}“ geschafft. Die Akte weiß, wie es weitergeht.', { name, chapter: ch });
+    this.log(msg);
+    this.save('auto');
+    this._emit();
+    return msg;
+  }
+
+  // Eines der vier Enden. Danach geht das Spiel frei weiter
+  endGame(id) {
+    const s = this.state;
+    if (id === 'herrschaft') { s.respect += 150; s.rivals.forEach((r) => { if (r.alive && !r.allied) r.strength = Math.max(10, Math.round(r.strength * 0.7)); }); }
+    if (id === 'friede') { s.respect += 80; s.heat = Math.max(0, s.heat - 30); s.rivals.forEach((r) => { if (r.alive) { r.war = false; r.relation = Math.max(r.relation, 50); } }); }
+    if (id === 'ausstieg') { s.cleanCash = Math.max(0, s.cleanCash - 60000); s.heat = 0; s.wanted = 0; this.crewLife.people.forEach((m) => this.crewLife.add(m, 10)); }
+    if (id === 'fall') { s.dirtyCash = Math.round(s.dirtyCash * 0.3); s.heat = 0; s.wanted = 0; }
+    s.hunter = freshHunter();
+    s.story.flags.ende_tag = this.clockDay;
+    this.ending = id;           // ui/endingUi.js zeigt den Rückblick nach dem Kapitel
+  }
+
   failMission(uid, reason) {
+    if (uid === 'crew') return this.crewLife.fail(reason);
+    if (reason !== 'abgebrochen') this.crewLife.feel('niederlage');
+    if (uid === 'coup') return this.coups.fail(reason);
+    if (uid === 'story') {
+      const run = this.activeJob;
+      this.story.interrupt();
+      const msg = t('{job} unterbrochen: {reason}. Du kannst beim letzten Abschnitt weitermachen.', { job: run ? run.job.name : t('Auftrag'), reason: reason === 'abgebrochen' ? t('abgebrochen') : reason });
+      this.log(msg);
+      this._emit();
+      return msg;
+    }
     const run = this.activeJob;
     this.activeJob = null;
     const job = run ? run.job : null;
@@ -820,6 +951,8 @@ export class GameEngine {
 
   addWanted(stars) {
     if (stars > 0 && this.isWatched()) stars *= 1.5;
+    if (stars > 0) stars *= this.secrets.wantedMult();
+    if (this.state.wanted < 3 && this.state.wanted + stars >= 3) this.street.note('jagd');
     this.state.wanted = clamp(this.state.wanted + stars, 0, 5);
     if (stars > 0) this.addHeat(stars * 1.2);
   }
@@ -836,6 +969,14 @@ export class GameEngine {
     this.state.heat = clamp(this.state.heat + val, 0, 100);
   }
 
+  // Im Einführungskapitel lässt die Streife einen laufen
+  policeWarning() {
+    this.state.wanted = 0;
+    const msg = t('Verwarnung. Außerhalb dieses Auftrags nehmen sie dich mit.');
+    this.log(msg, 'info');
+    return msg;
+  }
+
   bossArrested() {
     const s = this.state;
     const m = this.mods();
@@ -843,6 +984,9 @@ export class GameEngine {
     s.dirtyCash -= seized;
     s.wanted = 0;
     s.stats.arrests += 1;
+    this.street.note('haft');
+    this.crewLife.feel('haft');
+    this.street.seize();
     this.addHeat(8);
     const hours = Math.round(24 * (1 + m.jailMult));
     s.jailUntil = this.now + hours;
@@ -877,6 +1021,7 @@ export class GameEngine {
     s.dirtyCash -= lost;
     s.respect = Math.max(0, s.respect - 8);
     s.wanted = 0;
+    this.street.note('ko');
     if (this.activeJob) this.failMission(this.activeJob.uid, t('Du wurdest niedergeschlagen'));
     const msg = t('Im Krankenhaus aufgewacht. {sum} sind weg.', { sum: fmt(lost) });
     this.log(msg);
@@ -991,7 +1136,15 @@ export class GameEngine {
     const cost = this.absorbCost(r);
     if (s.dirtyCash < cost) return { ok: false, msg: t('Abfindungen für die Anführer: {sum}', { sum: fmt(cost) }) };
     s.dirtyCash -= cost;
-    const n = clamp(Math.round(r.strength / 12), 2, 8);
+    const msg = this._takeOver(r);
+    this._emit();
+    return { ok: true, msg };
+  }
+
+  // Leute und Kieze einer Gruppe übernehmen
+  _takeOver(r, share = 1) {
+    const s = this.state;
+    const n = clamp(Math.round(r.strength / 12 * share), 2, 8);
     const roles = ['schlaeger', 'dealer', 'laeufer', 'fahrer', 'vollstrecker'].filter((id) => CREW_ROLES.find((x) => x.id === id).minTier <= s.tier);
     for (let i = 0; i < n; i++) this._addMember(pick(roles), { type: 'uebernommen', loyal: rint(40, 60) });
     let taken = 0;
@@ -1008,8 +1161,30 @@ export class GameEngine {
     this._recalcControl(s);
     const msg = t('ÜBERNAHME: {gang} gehört jetzt zu {org}. {n} Leute laufen über{extra}.', { gang: r.name, org: s.orgName, n, extra: taken ? t(', {n} Kieze wechseln die Seite', { n: taken }) : '' });
     this.log(msg);
+    return msg;
+  }
+
+  // Ausgang einer Rivalengeschichte: 'bund', 'eingebunden', 'besiegt' oder 'gescheitert' (Zweikampf verloren)
+  rivalPact(rid, what) {
+    const s = this.state, r = this.rival(rid);
+    if (!r || !r.alive) return;
+    r.pact = what;
+    if (what === 'bund') {
+      r.allied = true; r.war = false; r.relation = Math.max(r.relation, 75);
+      this.log(t('Bündnis mit {gang}: Ihre Leute stehen jetzt auch an deinen Ecken.', { gang: r.name }));
+    } else if (what === 'eingebunden') {
+      this._takeOver(r, 0.5);
+    } else if (what === 'besiegt') {
+      const k = s.kieze.find((x) => x.owner === rid);
+      r.strength = Math.max(10, Math.round(r.strength * 0.6)); r.allied = false; r.war = false; r.relation = -40;
+      if (k) { k.owner = null; k.defense = 0; k.inf = Math.max(k.inf, 45); }
+      this.log(k ? t('{gang} ist geschlagen und räumt {kiez}.', { gang: r.name, kiez: KIEZ_DEF.get(k.id).name }) : t('{gang} ist geschlagen.', { gang: r.name }));
+    } else {
+      r.war = true; r.allied = false; r.strength = Math.min(130, r.strength + 4);
+      this.log(t('{gang} hat gesehen, dass man dich schlagen kann. Es ist Krieg.', { gang: r.name }));
+    }
+    this._recalcControl(s);
     this._emit();
-    return { ok: true, msg };
   }
 
   // -------------------------------------------------------------------------
@@ -1085,7 +1260,7 @@ export class GameEngine {
       // Einfluss im Kiez wächst durch Präsenz
       if (k && !k.owner && (m.task === 'dealen' || m.task === 'schutzgeld')) k.inf = clamp(k.inf + 0.15, 0, 100);
       // Ärger in fremden Revieren
-      if (k && k.owner && k.owner !== 'player') {
+      if (k && k.owner && k.owner !== 'player' && !this.mates.has(k.owner)) {
         const r = this.rival(k.owner);
         if (r) r.relation = Math.max(-100, r.relation - 0.15);
         if (Math.random() < 0.012) {
@@ -1160,7 +1335,10 @@ export class GameEngine {
     this._releaseGuard(m);
     this.state.ops.forEach((op) => { op.members = op.members.filter((x) => x !== uid); });
     this.state.crew = this.state.crew.filter((x) => x.uid !== uid);
+    this.crewLife.lost(uid);
   }
+
+  fmt(v) { return fmt(v); }
 
   fireMember(uid) {
     const m = this.member(uid);
@@ -1367,12 +1545,14 @@ export class GameEngine {
   }
 
   _takeKiez(k, fromRival) {
+    if (this.mates.has(k.owner)) return;
     k.owner = 'player';
     k.inf = 100;
     k.rackets = [];
     k.guards = [];
     k.defense = 0;
     this.state.stats.kiezeTaken += 1;
+    this.street.note('kiez', KIEZ_DEF.get(k.id).districtId);
     this.state.respect += 30 * KIEZ_DEF.get(k.id).wealth;
     if (fromRival) {
       fromRival.relation = Math.max(-100, fromRival.relation - 30);
@@ -1631,6 +1811,9 @@ export class GameEngine {
     if (mode === 'breakAlliance') {
       r.allied = false;
       r.relation -= 40;
+      if (r.pact) r.pact = 'gebrochen';
+      // Wortbruch spricht sich herum
+      s.rivals.forEach((x) => { if (x.alive && x.id !== r.id) x.relation -= x.allied ? 15 : 6; });
       const msg = t('Bündnis mit {gang} aufgekündigt.', { gang: r.name });
       this.log(msg);
       this._emit();
@@ -1682,13 +1865,16 @@ export class GameEngine {
       if (daily && !r.war && !r.allied && r.relation > -10) r.relation -= 1;
       if (daily && r.allied) {
         s.respect += 1;
-        if (r.relation < 20) { r.allied = false; this.log(t('Das Bündnis mit {gang} ist zerbrochen.', { gang: r.name })); }
+        // Verrat kündigt sich an: Erst wird der Ton kühl, dann bricht das Bündnis
+        if (r.relation < 45 && r.relation >= 20 && !r.cool) { r.cool = true; this.log(t('{leader} grüßt nicht mehr. Bei {gang} wird über dich geredet.', { leader: r.leader, gang: r.name })); if (this.cb.onToast) this.cb.onToast(t('{leader} grüßt nicht mehr.', { leader: r.leader }), 'info'); }
+        if (r.relation >= 45) r.cool = false;
+        if (r.relation < 20) { r.allied = false; r.cool = false; r.pact = 'verraten'; r.relation = -30; this.log(t('Das Bündnis mit {gang} ist zerbrochen.', { gang: r.name })); }
       }
 
       // Angriff auf ein Revier des Spielers
       const hostile = !r.allied && (r.war || r.relation <= -25);
       const mine = this.ownedKieze();
-      if (!daily && hostile && mine.length && Math.random() < (r.war ? 0.4 : 0.18)) {
+      if (!daily && hostile && mine.length && Math.random() < (r.war ? 0.4 : 0.18) * (1 - this.mods().rivalCalm)) {
         const homeDistricts = new Set(owned.map((k) => KIEZ_DEF.get(k.id).districtId).concat([r.district]));
         const near = mine.filter((k) => homeDistricts.has(KIEZ_DEF.get(k.id).districtId));
         const target = near.length ? pick(near) : (r.war && Math.random() < 0.3 ? pick(mine) : null);
@@ -1890,6 +2076,7 @@ export class GameEngine {
       this._takeOut(guard, 'haft', 72 * (1 + this.mods().jailMult));
     }
     this.addHeat(-10);
+    this.street.note('razzia', kd.districtId);
     this.log(t('RAZZIA in {kiez}: {racket} hochgenommen, {sum} beschlagnahmt{extra}.', { kiez: kd.name, racket: rname, sum: fmt(seized), extra: guard ? t(', {name} verhaftet', { name: guard.name }) : '' }));
     if (this.cb.onToast) this.cb.onToast(t('Razzia in {kiez}!', { kiez: kd.name }), 'error');
     if (this.cb.onPolicePatrol) this.cb.onPolicePatrol(kd.districtId);
@@ -1910,7 +2097,7 @@ export class GameEngine {
 
   _indictment() {
     const s = this.state;
-    const lawyer = Math.round(20000 * s.tier);
+    const lawyer = this.mods().lawyerFree ? 0 : Math.round(20000 * s.tier);
     this._openEvent({
       id: 'anklage', title: t('Haftbefehl gegen dich'), tag: t('JUSTIZ'),
       desc: t('Die Staatsanwaltschaft hat genug gesammelt. Ein Haftbefehl gegen dich ist unterschrieben.'),
@@ -1939,8 +2126,10 @@ export class GameEngine {
     }
     this.eventTimer -= dt * this.speed;
     if (this.eventTimer <= 0) {
-      this.eventTimer = 50 + Math.random() * 40;
-      this._maybeEvent();
+      // nicht mitten in eine Begegnung platzen
+      const busy = this.street.busy && this.street.busy();
+      this.eventTimer = busy ? 12 : 180 + Math.random() * 160;
+      if (!busy) this._maybeEvent();
     }
   }
 
@@ -1948,13 +2137,16 @@ export class GameEngine {
     const s = this.state;
     s.hour += 1;
     if (s.hour >= 24) { s.hour = 0; s.day += 1; }
+    this.street.tick();
     const now = this.now;
     const daily = this.getDailySummary();
     const f = 1 / 24;
 
     s.dirtyCash += daily.racket * f;
     s.cleanCash += daily.clean * f;
-    const launder = Math.min(s.dirtyCash, daily.launderCap * f);
+    // Löhne und Beamte werden schwarz bezahlt: Was drei Runden kosten, bleibt in der Kasse und wird nicht gewaschen
+    const reserve = (daily.crewWages + daily.officialWages + daily.upkeep + daily.overhead) * 3;
+    const launder = Math.min(Math.max(0, s.dirtyCash - reserve), daily.launderCap * f);
     if (launder > 0) {
       s.dirtyCash -= launder;
       s.cleanCash += launder * 0.85;
@@ -1981,6 +2173,7 @@ export class GameEngine {
     this._runTasks();
     this._ensureOffers(false);
     this._expireOffers();
+    this._windowOffers();
 
     // Aufträge
     const done = s.ops.filter((o) => o.endsAt <= now);
@@ -1995,6 +2188,7 @@ export class GameEngine {
   }
 
   _newDay(daily) {
+    this.story.arrangeWeather();
     const s = this.state;
     s.yesterday = { tasks: Math.round(s.today.tasks || 0) };
     s.today = { tasks: 0 };
@@ -2004,12 +2198,16 @@ export class GameEngine {
       if (s.dirtyCash + s.cleanCash >= costs) {
         this._pay(costs, false);
         s.unpaidDays = 0;
-        s.crew.forEach((m) => { if (m.uid !== 'boss' && m.type !== 'soeldner' && m.type !== 'erpresst') m.loyal = Math.min(100, m.loyal + 1); });
+        this.crewLife.paid();
       } else {
         this._unpaid();
       }
     }
-    this._loyaltyChecks();
+    const loyal = this.mods().crewLoyal;
+    if (loyal) s.crew.forEach((m) => { if (m.uid !== 'boss') m.loyal = Math.min(100, m.loyal + loyal); });
+    if (s.respect > 200) s.crew.forEach((m) => { if (m.uid !== 'boss' && m.type === 'uebernommen') m.loyal = Math.min(100, m.loyal + 0.5); });
+    this.crewLife.round();
+    this.hunter.round();
     // Beamte
     Object.entries(s.officials).forEach(([id, o]) => {
       const def = OFFICIALS.find((x) => x.id === id);
@@ -2051,6 +2249,7 @@ export class GameEngine {
       this.log(t('{name} arbeitet nicht umsonst und ist weg.', { name: m.name }));
     });
     s.crew.forEach((m) => { if (m.uid !== 'boss') m.loyal = Math.max(0, m.loyal - 15); });
+    this.crewLife.feel('pleite');
     s.respect = Math.max(0, s.respect - 5 * s.unpaidDays);
     s.crew.filter((m) => m.uid !== 'boss' && m.loyal <= 0 && m.status !== 'einsatz').forEach((m) => {
       this.removeMember(m.uid);
@@ -2081,33 +2280,6 @@ export class GameEngine {
     }
   }
 
-  // Illoyale Leute klauen, petzen oder laufen über
-  _loyaltyChecks() {
-    const s = this.state;
-    s.crew.slice().forEach((m) => {
-      if (m.uid === 'boss' || m.status === 'haft') return;
-      const shaky = m.loyal < 25 || (m.type === 'erpresst' && m.loyal < 40);
-      if (!shaky || Math.random() > (m.type === 'erpresst' ? 0.05 : 0.06)) return;
-      const x = Math.random();
-      if (x < 0.4) {
-        const stolen = Math.round(s.dirtyCash * 0.06);
-        s.dirtyCash -= stolen;
-        this.log(t('{name} hat {sum} aus der Kasse abgezweigt.', { name: m.name, sum: fmt(stolen) }));
-      } else if (x < 0.75) {
-        this.addHeat(8);
-        this.log(t('{name} hat bei der Polizei geplaudert. Akte +8.', { name: m.name }));
-      } else {
-        const r = s.rivals.filter((y) => y.alive).sort(() => Math.random() - 0.5)[0];
-        this.removeMember(m.uid);
-        if (r) r.strength += 2;
-        this.log(t('{name} ist zu {gang} übergelaufen.', { name: m.name, gang: r ? r.name : t('der Konkurrenz') }));
-        if (this.cb.onToast) this.cb.onToast(t('{name} ist übergelaufen!', { name: m.name }), 'error');
-      }
-    });
-    // Gute Stimmung: Leute mit Aufgabe und Respekt der Organisation werden treuer
-    if (s.respect > 200) s.crew.forEach((m) => { if (m.uid !== 'boss' && m.type === 'uebernommen') m.loyal = Math.min(100, m.loyal + 0.5); });
-  }
-
   _pay(amount, preferClean) {
     const s = this.state;
     const a = preferClean ? 'cleanCash' : 'dirtyCash';
@@ -2120,7 +2292,7 @@ export class GameEngine {
   _checkVictory() {
     const s = this.state;
     if (s.victory) return;
-    if (s.tier >= VICTORY.tier && this.ownedKieze().length >= VICTORY.kieze && VICTORY.officials.every((id) => s.officials[id])) {
+    if (s.tier >= VICTORY.tier && this.cityKieze().length >= VICTORY.kieze && VICTORY.officials.every((id) => s.officials[id])) {
       s.victory = true;
       this.log(t('{org} regiert die Unterwelt Berlins.', { org: s.orgName }));
       if (this.cb.onVictory) this.cb.onVictory();
@@ -2131,9 +2303,9 @@ export class GameEngine {
   // Ereignisse
   // -------------------------------------------------------------------------
   _maybeEvent() {
-    const pool = EVENTS.filter((ev) => !ev.when || ev.when(this));
-    if (!pool.length) return;
-    const ev = pick(pool);
+    const ev = this.street.nextEvent();
+    if (!ev) return;
+    this.street.opened(ev.id);
     const data = ev.setup ? ev.setup(this) : {};
     this._openEvent({ ...ev, desc: ev.descFn ? ev.descFn(this, data) : ev.desc, data });
   }
@@ -2153,6 +2325,7 @@ export class GameEngine {
     const choice = ev.choices[idx];
     if (!choice || !this.eventChoiceUsable(choice)) return null;
     const text = choice.effect(this, ev.data || {});
+    this.street.picked(ev.id, idx);
     this.activeEvent = null;
     this.log(text);
     this._recalcControl(this.state);

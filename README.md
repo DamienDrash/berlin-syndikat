@@ -17,7 +17,7 @@ mit Tastatur und Maus, Gamepad oder Touch, auf Deutsch und Englisch.
 [![auf itch.io](https://img.shields.io/badge/itch.io-berlin--syndikat-fa5c5c?style=flat-square&logo=itchdotio&logoColor=white)](https://damiendrash.itch.io/berlin-syndikat)
 [![Mitmachen erwünscht](https://img.shields.io/badge/mitmachen-erw%C3%BCnscht-a855f7?style=flat-square)](CONTRIBUTING.md)
 ![Empfohlen ab 18](https://img.shields.io/badge/empfohlen%20ab-18-d62828?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.0.0-f4c430?style=flat-square)
+[![Version](https://img.shields.io/badge/version-2.0.0-f4c430?style=flat-square)](CHANGELOG.md)
 [![Tests und Pages](https://github.com/DamienDrash/berlin-syndikat/actions/workflows/pages.yml/badge.svg)](https://github.com/DamienDrash/berlin-syndikat/actions/workflows/pages.yml)
 ![three.js](https://img.shields.io/badge/three.js-r170-000000?style=flat-square)
 ![Lizenz MIT](https://img.shields.io/badge/Code-MIT-3c527a?style=flat-square)
@@ -92,9 +92,10 @@ Du beginnst **allein** an einer Straßenecke deiner Wahl. Zwei Ebenen greifen in
 
 **Die Welt** ist durchgehend Pixel-Art, zu Fuß und in Innenräumen isometrisch: begrenzte Farbpalette, harte Pixel, warme Lichtinseln
 bei Nacht. Häuser, die deine Figur verdecken, klappen auf und zeigen einen Grundriss (erfunden, keine echten Wohnungen).
-Fernsehturm, Brandenburger Tor, Siegessäule, Gedächtniskirche und Oberbaumbrücke haben eigene Modelle. **Vier Innenräume**
-sind begehbar: Hinterzimmer und Späti an der Sonnenallee, Club am Kottbusser Tor, Werkstatt an der Hermannstraße.
-Sie sind Schauplätze ohne eigene Aufträge oder Belohnungen und bleiben zu, solange du gesucht wirst oder ein Auftrag läuft.
+Fernsehturm, Brandenburger Tor, Siegessäule, Gedächtniskirche und Oberbaumbrücke haben eigene Modelle. **Zehn Innenräume**
+sind begehbar: Hinterzimmer, Späti und Hassans Kiosk an der Sonnenallee, Club und Imbiss am Kottbusser Tor, Werkstatt an der Hermannstraße,
+dazu Taxizentrale, Boxkeller, Restaurant und Kanzlei. Die Coups haben eigene Räume.
+Einige Kapitel spielen dort, im Hinterzimmer kann man Zeit absitzen. Sie bleiben zu, solange du gesucht wirst oder ein Auftrag läuft.
 
 **Aufstieg in fünf Stufen:** Einzelgänger → Clique → Straßenbande → Syndikat → **Großfamilie**.
 Mit jeder Stufe wird auch die Gegenseite härter: vom Polizeiabschnitt bis zu LKA, BKA und Bundesanwaltschaft.
@@ -102,6 +103,31 @@ Mit jeder Stufe wird auch die Gegenseite härter: vom Polizeiabschnitt bis zu LK
 **Deine Figur** stellst du zu Beginn selbst zusammen: Aussehen, sechs Eigenschaften (Nahkampf, Schießen, Fahren,
 Knacken, Charisma, Ausdauer) mit 8 freien Punkten, Startkiez und Vorleben – Taxifahrer, Kleindealer, Schläger,
 Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Die drehbare Vorschau zeigt sie so, wie sie im Spiel aussieht. Eigenschaften wachsen durch Tun und Training-Aufträge.
+
+**Einstieg:** „Sofort spielen“ startet mit fertiger Figur ein paar Schritte vor Hassans Kiosk, „Eigene Figur erstellen“ öffnet den Editor. Hassans erste Runde liegt immer im gewählten Startkiez und führt in Laufen, Reden, Fahren und Fahndung ein; Tipps erscheinen erst, wenn man sie braucht, passend zu Tastatur, Gamepad oder Touch. Aussehen und Namen ändert man später am Spiegel im Hinterzimmer.
+
+**Geschichten:** Neun Bekannte – Hassan vom Kiosk, Mehmet mit seinem Taxi, der Schrauber Dragan, Kalle, Lena, Ivo, Dr. Sommerfeld, Aziz und
+Kommissar Overbeck – haben je eine eigene Geschichte in fünf Kapiteln, dazu kommt eine zu jedem Vorleben. Man redet, wartet auf Nacht oder Nebel,
+beschattet, sucht Spuren, begleitet, verteidigt, fährt Rennen und entscheidet. Entscheidungen bleiben: als Einnahme, als Ärger, als Wagen
+in der Garage oder in dem, was die Leute später sagen. Alles steht in der Akte unter „Geschichten“, nichts davon ist Pflicht.
+
+**Geheimes Berlin:** Sechzig Überwachungskameras an echten Kreuzungen, zwölf Mixtapes mit eigener Musik fürs Autoradio, vierundzwanzig Aufkleber
+einer Sprüherin und fünfzehn Geheimnisse, die nur zur richtigen Zeit, beim richtigen Wetter oder für Geduldige da sind. Die Akte sammelt
+unter „Geheimes“ Fundstücke und Gerüchte. Lösungen stehen dort nicht, und hier auch nicht.
+
+**Lebendige Straße:** Auf dem Gehweg passiert etwas, ohne dass ein Menü aufgeht: ein Sofa blockiert die Kreuzung, ein Taschendieb rennt, ein Bus bleibt liegen.
+Zwanzig Bewohner haben einen Tagesablauf und merken sich, wie man sich im Kiez benimmt. Es gibt Markttage und vier Feste, zwölf Aufträge, die nur bei Nebel, Schnee,
+Gewitter oder zur richtigen Stunde gehen, und einen Schwarzmarkt mit eigenen Preisen je Bezirk. Hinweise darauf kommen aus dem Autoradio und aus der Morgenzeitung im Hinterzimmer.
+
+**Große Coups:** Fünf große Dinger, eines je Stufe: Wettbüro, Pfandhaus, Geldtransporter, Container im Westhafen und ein Auktionshaus am Kurfürstendamm.
+Erst sieht man sich den Ort selbst an, dann hängt alles an der Pinnwand im Hinterzimmer: Weg (leise, laut, getarnt), Leute, Fluchtwagen, Uhrzeit und Wetter.
+Drinnen gibt es Wachen mit Blickfeld, Kameras und jedes Mal etwas, das nicht im Plan stand. Danach kommen Abrechnung, Presse und Fahndung.
+
+**Crew und Rivalen:** Deine Leute haben Eigenschaften, ein Ziel und jemanden, an dem ihnen etwas liegt. Am Spieltisch im Hinterzimmer kann man mit ihnen reden; zwölf persönliche
+Aufträge ergeben sich daraus. Lohn allein hält niemanden: Wer gehen will, zeigt es vorher. Die acht Rivalengruppen haben Anführer, die man in ihrem Revier trifft und besiegen, zum Verbündeten machen oder einbinden kann.
+
+**Finale:** Ab Stufe 2 ermittelt KK Reimann vom LKA. Sie ist nicht käuflich und sucht nach Mustern. Nach Stufe 5 läuft eine letzte Woche, die auf eines von vier Enden zusteuert:
+Herrschaft, Friede, Ausstieg oder Fall. Der Rückblick nennt jede Entscheidung, danach geht das Spiel weiter. In der Akte stehen fünfzig Erfolge, fünfzehn davon verdeckt; sie bleiben auf dem Gerät.
 
 **Zeit:** Ein Spieltag dauert bei 1× rund 20 Minuten, das Licht wandert fließend mit. Abgerechnet wird je **Runde** (48 Spielminuten, rund 40 Sekunden).
 
@@ -133,6 +159,30 @@ verkürzen die Sicht der Polizei. „Weniger Bewegung“ schaltet Blitze ab und 
 |---|---|
 | <img src="docs/screenshots/wetter/gewitter-blitz.jpg" alt="Blitz schlägt neben einer Kreuzung ein"> | <img src="docs/screenshots/wetter/cockpit-regen.jpg" alt="Cockpit bei Regen mit Tropfen und Scheibenwischer"> |
 
+| Gespräch in Neukölln | Beschatten |
+|---|---|
+| <img src="docs/screenshots/geschichten/gespraech.jpg" alt="Gespräch mit Frau Kowalke mit drei Antworten zur Wahl"> | <img src="docs/screenshots/geschichten/beschatten.jpg" alt="Eine Person dreht sich beim Beschatten auf der Straße um"> |
+
+| Nachtöffnung am Kiosk | Geschichten in der Akte |
+|---|---|
+| <img src="docs/screenshots/geschichten/nachtoeffnung.jpg" alt="Nächtlicher Überfall auf den Kiosk bei Regen"> | <img src="docs/screenshots/geschichten/akte.jpg" alt="Akte mit den Tagebucheinträgen zweier Geschichten"> |
+
+| Plänterwald | Gerüchte in der Akte |
+|---|---|
+| <img src="docs/screenshots/geheimes/plaenterwald.jpg" alt="Stillgelegtes Riesenrad und Karussell auf einer Lichtung"> | <img src="docs/screenshots/geheimes/akte.jpg" alt="Akte mit einer Liste von Gerüchten, eines davon gelüftet"> |
+
+| Morgenzeitung im Hinterzimmer | Kiezfest am Reuterplatz |
+|---|---|
+| <img src="docs/screenshots/strasse/zeitung.jpg" alt="Aufgeschlagene Zeitung mit Schlagzeilen, Wetter und Markttagen"> | <img src="docs/screenshots/strasse/kiezfest.jpg" alt="Abendliches Fest mit Ständen und Besuchern auf einer Kreuzung"> |
+
+| Pinnwand im Hinterzimmer | Hafenbüro mit Wachen |
+|---|---|
+| <img src="docs/screenshots/coups/pinnwand.jpg" alt="Pinnwand mit Ausgespähtem und Plan für das Auktionshaus"> | <img src="docs/screenshots/coups/hafenbuero.jpg" alt="Büro im Westhafen mit zwei Wachen, eine mit sichtbarem Blickfeld"> |
+
+| Wer gerade am Spieltisch sitzt | Rückblick nach dem Finale |
+|---|---|
+| <img src="docs/screenshots/finale/spieltisch.jpg" alt="Liste der Crew mit Porträts, Treue und Eigenschaften über dem Gespräch"> | <img src="docs/screenshots/finale/rueckblick.jpg" alt="Rückblick mit Zahlen und den einzelnen Entscheidungen"> |
+
 ## Spielen
 
 **Im Browser:** [https://damiendrash.github.io/berlin-syndikat/](https://damiendrash.github.io/berlin-syndikat/) – ohne Installation, ohne Konto. Voraussetzungen:
@@ -141,6 +191,14 @@ verkürzen die Sicht der Polizei. „Weniger Bewegung“ schaltet Blitze ab und 
 - Tastatur und Maus, Gamepad (Xbox-/PlayStation-Belegung) oder Touch auf Handy und Tablet (Querformat); am Rechner empfohlen ab 1280 × 720
 - Sprache: Deutsch bei deutschem Browser, sonst Englisch; umstellbar unter Menü → Einstellungen
 - beim ersten Start ca. 3 MB Code und Stadtplan, danach Kartenkacheln nach Bedarf (insgesamt bis 90 MB, werden im Browser zwischengespeichert)
+
+**Gemeinsam spielen (Prototyp):** Bis zu vier Leute teilen sich ein Berlin, gleichzeitig oder jede Person, wann sie mag. Crew, Geld und Geschichten
+bleiben bei der eigenen Figur, die Kieze zählen für alle. Bisher verbindet das nur Fenster im selben Browser, zwischen Geräten hilft eine Datei.
+Wie es ins Internet käme, steht in [docs/mehrspieler.md](docs/mehrspieler.md).
+
+| Auf der Straße | Was sich getan hat |
+| --- | --- |
+| <img src="docs/screenshots/gemeinsam/strasse.jpg" alt="Eine zweite Spielfigur mit Namensschild auf dem Gehweg"> | <img src="docs/screenshots/gemeinsam/stadt.jpg" alt="Seite der gemeinsamen Stadt mit Ziel, Personen und Neuigkeiten"> |
 
 **Spielstände** liegen im Browser: Autosave alle 90 Sekunden und nach jeder Runde, drei weitere Plätze,
 je eine Rückfallkopie, Export/Import als Datei. Ältere Spielstände werden automatisch übernommen.
@@ -155,19 +213,22 @@ Alle Tasten sind unter **Menü → Einstellungen → Steuerung** frei belegbar.
 | `Shift` | sprinten | Boost |
 | Linksklick / `Leertaste` | Angriff auf Mausziel / nächstes Ziel | `Leertaste`: Handbremse (driften) |
 | `F` | Fahrzeug knacken | aussteigen |
-| `E` | ansprechen, beim Hehler verkaufen, Räume betreten und verlassen | |
+| `E` | ansprechen, im Hinterzimmer warten, beim Hehler verkaufen, Räume betreten und verlassen | |
 | `V` | | Ansicht: Verfolger, Cockpit, Draufsicht |
 | `G` | | Radiosender wechseln |
 | `R` · `1`–`9` | nachladen · Waffe wählen | |
 | `X` | Auftrag abbrechen | |
 | `Q` / `E` | Kamera drehen | |
+| Rechtsklick (doppelt) | zum Ziel gehen (rennen), auch in Räumen | zum Ziel fahren, bremst vor Wagen und Leuten (doppelt: schnell, ohne Rücksicht); auf den eigenen Wagen: aussteigen |
 | Mausrad | zoomen | |
 | `Tab` · `J` · `Esc` | Straße ↔ Stadt · Akte · Menü und Pause | |
 
 **Gamepad:** linker Stick laufen und lenken, rechter Stick Kamera, `RT` Gas bzw. Angriff, `LT` Bremse bzw. rennen,
 `A` Aktion, `B` Handbremse bzw. rennen, `X` Angriff, `Y` ein-/aussteigen, `LB`/`RB` Waffe bzw. Ansicht und Radio,
 Steuerkreuz: hoch Straße ↔ Stadt, runter nachladen, links/rechts Kamera; `Start` Pause, `Back` Akte.
-Menüs und Panels bedient man weiter mit Maus oder Touch.
+In Menüs: Steuerkreuz oder linker Stick wählt aus, `A` bestätigt, `B` zurück, `LB`/`RB` Reiter, rechter Stick rollt.
+
+Das Spiel lässt sich ganz mit der Maus, ganz mit der Tastatur (Menüs mit den Pfeiltasten) oder ganz mit dem Gamepad spielen.
 
 **Touch:** Stick links unten (im Fahrzeug hoch = Gas, runter = Bremse), Knöpfe rechts; Wischen dreht die Kamera
 bzw. verschiebt die Stadtkarte, zwei Finger zoomen, Tippen wählt Bezirke und greift auf der Straße an.
@@ -219,6 +280,11 @@ src/game.js             Verdrahtung von Welt, Spiellogik, Oberfläche, Ton und S
 src/config.js           Release-Werte: Version, Impressum, Altersgrenze, Repository für Fehlerberichte
 src/i18n/               Spracherkennung, t(), englische Wörterbücher (Deutsch ist Quellsprache)
 src/data/               Kataloge: Stufen, Kieze, Rivalen, Aufträge, Waffen, Aufgaben, Beamte
+src/data/story/         Geschichten: Figuren, Orte, Gespräche, Vorteile (wird nachgeladen)
+src/data/secrets/       Geheimes Berlin: Kameras, Mixtapes, Aufkleber, Geheimnisse (enthält Lösungen)
+src/data/coups/          Große Coups: Orte, Wege, Wendungen, Nachspiel (wird nachgeladen)
+src/data/crew/           Crew: Eigenschaften, Bindungen, Ziele, persönliche Aufträge (wird nachgeladen)
+src/data/street/         Lebendige Straße: Ereignisse, Begegnungen, Bewohner, Sätze, Meldungen, Kalender
 src/engine/
   gameState.js          Spiellogik (Wirtschaft, Crew, Rivalen, Polizei, Justiz, Aufträge) – ohne DOM
   saveStore.js          Speicherplätze, Rückfallkopien, Migration alter Spielstände
@@ -236,6 +302,17 @@ src/engine/
   berlinTraffic.js      Verkehr, Passanten, Bahnen, Polizei
   missions.js           Aufträge auf der Straße, Kampf, Fahrzeugklau, Fahndung
   streetLife.js         Leute mit Aufträgen, Hehler
+  story.js              Geschichten: Freischaltung, Bedingungen, Folgen, Entscheidungen
+  storySteps.js         Schrittarten: Gespräch, Beschatten, Suchen, Begleiten, Verteidigen, Liefern, Rennen
+  secrets.js            Geheimes Berlin: Zählung, Folgen, Spielstand
+  secretPlaces.js       eigene Bauwerke wie Riesenrad, alter Bahnsteig, Lauben
+  eggs/                 Ablauf, Modelle und Töne der Geheimnisse (wird nachgeladen)
+  coup/                 Große Coups: Regelwerk, Einbruch, Ausspähen (wird nachgeladen)
+  crew/                 Crew: Gespräche, Unruhe, Verrat (Inhalte werden nachgeladen)
+  multi/                gemeinsame Stadt: Dokument, Leitung, Abgleich, Figuren der anderen
+  finale/               Ermittlerin mit Mustererkennung, Erfolge
+  street/               Lebendige Straße: Gedächtnis, Ruf, Markt, Szenen, Feste (wird nachgeladen)
+  talk.js               Ablauf eines Gesprächs
   models.js             prozedurale Fahrzeug- und Figurenmodelle (instanziert)
   sound.js              synthetischer Ton: Effekte, Musik, Stadt, Motor, Sirene
   errorReport.js        lokale Fehlerberichte ohne personenbezogene Daten
@@ -243,7 +320,10 @@ src/engine/
 src/ui/
   uiController.js       Panels, HUD, Minimap, Charakter-Editor
   shell.js              Titel, Altersabfrage, Pause, Spielstände, Einstellungen, Rechtliches, U-Haft
-  tutorial.js           Einführung, die sich selbst abhakt
+  storyUi.js            Gespräche, Sprechblasen, Warten, Reiter „Geschichten“
+  streetUi.js           Radiomeldungen, Morgenzeitung, Preistafel, Räume im Kiez
+  portrait.js           Porträts: Büsten im Stil der Figuren
+  tutorial.js           Einführung: Tipps im passenden Moment
   touchControls.js      Touch-Stick, Knöpfe und Gesten
 public/osm/             Stadtplan-Übersicht und 4.151 Kartenkacheln (ODbL)
 public/sw.js            Service Worker: Kacheln und Code im Browser-Cache
@@ -266,7 +346,7 @@ tools/build_osm.py      Erzeugt die Kartendaten aus OpenStreetMap
 | Bereich | Umsetzung |
 |---|---|
 | Tests | Vitest: Spielstände und Migration, Haft-Folgen, Crew-Aufgaben, 30-Tage-Wirtschaft, Rivalen-Kriege/Bündnisse, Aufstieg ohne Festfahren, Katalog-Verweise, Fehlerbericht-Bereinigung, Tastenbelegung und Tastenhinweise, Spieluhr und Tageslicht, Wetter und Bremswege, Übersetzungen, Iso-Darstellung (Kamera, Palette, Requisiten, Hausaufschnitt, Eingänge, Ufer) |
-| Leistung | Kartenübersicht zur Laufzeit statt im Bundle, Spielcode rund 180 kB und three.js rund 132 kB (gzip) in getrennten Paketen, Kachel-Streaming in Web Workern, instanzierte Modelle, Grafikstufen nach Gerät, dynamische Auflösung zum Halten der Bildrate, Service-Worker-Cache |
+| Leistung | Kartenübersicht zur Laufzeit statt im Bundle, Spielcode rund 256 kB und three.js rund 132 kB (gzip) in getrennten Paketen, Kachel-Streaming in Web Workern, instanzierte Modelle, Grafikstufen nach Gerät, dynamische Auflösung zum Halten der Bildrate, Service-Worker-Cache |
 | Sicherheit | strenge Content-Security-Policy im Build, keine externen Skripte oder Schriften, einzige erlaubte Fremdadresse ist der Spielstart-Zähler, `no-referrer` |
 | Robustheit | Fehler pro Bild werden abgefangen; bei Wiederholung Absturzdialog mit gesichertem Spielstand; WebGL-Verlust wird erkannt; Rückfallkopie bei beschädigtem Spielstand |
 | Barrierefreiheit | Textgröße, Farbsehschwäche-Paletten, reduzierte Bewegung, sichtbarer Tastaturfokus, frei belegbare Tasten |

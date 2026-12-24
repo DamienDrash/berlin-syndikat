@@ -17,7 +17,7 @@ with keyboard and mouse, gamepad or touch, in English and German.
 [![on itch.io](https://img.shields.io/badge/itch.io-berlin--syndikat-fa5c5c?style=flat-square&logo=itchdotio&logoColor=white)](https://damiendrash.itch.io/berlin-syndikat)
 [![Contributions welcome](https://img.shields.io/badge/contributions-welcome-a855f7?style=flat-square)](CONTRIBUTING.md)
 ![Recommended 18+](https://img.shields.io/badge/recommended-18%2B-d62828?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.0.0-f4c430?style=flat-square)
+[![Version](https://img.shields.io/badge/version-2.0.0-f4c430?style=flat-square)](CHANGELOG.en.md)
 [![Tests and Pages](https://github.com/DamienDrash/berlin-syndikat/actions/workflows/pages.yml/badge.svg)](https://github.com/DamienDrash/berlin-syndikat/actions/workflows/pages.yml)
 ![three.js](https://img.shields.io/badge/three.js-r170-000000?style=flat-square)
 ![License MIT](https://img.shields.io/badge/code-MIT-3c527a?style=flat-square)
@@ -92,9 +92,10 @@ You start **alone** on a street corner of your choice. Two layers interlock:
 
 **The world** is pixel art throughout, isometric on foot and indoors: a limited palette, hard pixels, warm pools of light at night.
 Buildings that hide your character open up and show a floor plan (invented, not real homes). The TV Tower, Brandenburg Gate,
-Victory Column, Memorial Church and Oberbaum Bridge have their own models. **Four interiors** can be entered: a back room and
-a corner shop on Sonnenallee, a club at Kottbusser Tor and a garage on Hermannstraße. They are scenery without jobs or
-rewards of their own, and stay closed while you are wanted or on a job.
+Victory Column, Memorial Church and Oberbaum Bridge have their own models. **Ten interiors** can be entered: a back room,
+a corner shop and Hassan's kiosk on Sonnenallee, a club and a snack bar at Kottbusser Tor, a garage on Hermannstraße, plus a taxi office,
+a boxing cellar, a restaurant and a law office. The heists have rooms of their own. Some chapters take place there, and you
+can sit out the time in the back room. They stay closed while you are wanted or on a job.
 
 **Rise through five tiers:** Lone wolf → Clique → Street gang → Syndicate → **Crime family**.
 Each tier brings a tougher opponent: from the local precinct up to state and federal investigators and the federal prosecutor.
@@ -102,6 +103,31 @@ Each tier brings a tougher opponent: from the local precinct up to state and fed
 **Your character** is yours to build: looks, six attributes (melee, shooting, driving, lockpicking, charisma,
 stamina) with 8 free points, home turf and background – taxi driver, small-time dealer, thug, car thief,
 ex-soldier, con artist or bouncer. The rotatable preview shows them exactly as they look in the game. Attributes grow by doing and through training jobs.
+
+**Getting started:** "Play now" drops a ready-made character a few steps from Hassan's kiosk, "Create your own character" opens the editor. Hassan's first round always takes place in your chosen home turf and teaches walking, talking, driving and losing the police; tips only appear when you need them and match keyboard, gamepad or touch. Change your look and names later at the mirror in the back room.
+
+**Stories:** nine people you know – Hassan from the kiosk, Mehmet with his taxi, Dragan the mechanic, Kalle, Lena, Ivo, Dr. Sommerfeld, Aziz and
+Inspector Overbeck – each have a story of their own in five chapters, plus one for every background. You talk, wait for night or fog,
+tail people, look for clues, escort, defend, race and decide. Decisions stay with you: as income, as trouble, as a car
+in the garage or in what people say later on. Everything is in the case file under “Stories”, and none of it is compulsory.
+
+**Secret Berlin:** sixty surveillance cameras at real junctions, twelve mixtapes with original music for the car radio, twenty-four stickers
+by a graffiti artist, and fifteen secrets that only show up at the right hour, in the right weather or for patient people. The case file
+collects finds and rumours under “Secrets”. It doesn't give the solutions away, and neither does this page.
+
+**A living street:** things happen on the pavement without a menu opening: a sofa blocks the junction, a pickpocket bolts, a bus breaks down.
+Twenty residents follow a daily routine and remember how you behave in their neighbourhood. There are market days and four festivals, twelve jobs that only work in fog, snow,
+thunderstorms or at the right hour, and a black market with its own prices in every district. The car radio and the morning paper in the back room drop hints about them.
+
+**Big jobs:** five of them, one per tier: a betting shop, a pawnshop, a cash transport, a container in the Westhafen docks and an auction house on Kurfürstendamm.
+First you scout the place yourself, then everything goes up on the pinboard in the back room: approach (quiet, loud, in disguise), people, getaway car, time and weather.
+Inside there are guards with a field of view, cameras, and every time something that wasn't in the plan. Afterwards come the split, the press and the police.
+
+**Crew and rivals:** your people have traits, a goal and someone they care about. Talk to them at the card table in the back room; twelve personal jobs
+come out of it. Pay alone won't keep anyone: people who want to leave show it first. The eight rival groups have leaders you can meet on their turf and beat, ally with or bring in.
+
+**The ending:** from tier 2 on, Detective Reimann of the state police is on your case. She can't be bought and she looks for patterns. After tier 5 one last week leads to one of four endings:
+Power, Peace, Way Out or Fall. The look back lists every decision you made, and the game continues afterwards. The case file holds fifty achievements, fifteen of them hidden; they stay on your device.
 
 **Time:** an in-game day takes about 20 minutes at 1×, and the light changes gradually with it. Accounts are settled every **round** (48 in-game minutes, about 40 seconds).
 
@@ -133,7 +159,31 @@ shorten how far the police can see. "Reduce motion" turns lightning off and calm
 |---|---|
 | <img src="docs/screenshots/wetter/gewitter-blitz.jpg" alt="Lightning strikes next to a junction"> | <img src="docs/screenshots/wetter/cockpit-regen.jpg" alt="Cockpit in the rain with drops and a windscreen wiper"> |
 
+| A talk in Neukölln | Tailing someone |
+|---|---|
+| <img src="docs/screenshots/geschichten/gespraech.jpg" alt="Conversation with Frau Kowalke offering three replies"> | <img src="docs/screenshots/geschichten/beschatten.jpg" alt="A person being tailed turns round in the street"> |
+
+| Night shift at the kiosk | Stories in the case file |
+|---|---|
+| <img src="docs/screenshots/geschichten/nachtoeffnung.jpg" alt="Night-time raid on the kiosk in the rain"> | <img src="docs/screenshots/geschichten/akte.jpg" alt="Case file with diary entries from two stories"> |
+
+| Plänterwald | Rumours in the case file |
+|---|---|
+| <img src="docs/screenshots/geheimes/plaenterwald.jpg" alt="Disused Ferris wheel and carousel in a clearing"> | <img src="docs/screenshots/geheimes/akte.jpg" alt="Case file listing rumours, one of them uncovered"> |
+
+| Morning paper in the back room | Neighbourhood party at Reuterplatz |
+|---|---|
+| <img src="docs/screenshots/strasse/zeitung.jpg" alt="Open newspaper with headlines, weather and market days"> | <img src="docs/screenshots/strasse/kiezfest.jpg" alt="Evening party with stalls and visitors at a junction"> |
+
 Screenshots show the German interface; the game switches to English automatically in non-German browsers.
+
+| Pinboard in the back room | Harbour office with guards |
+|---|---|
+| <img src="docs/screenshots/coups/pinnwand.jpg" alt="Pinboard with scouted details and the plan for the auction house"> | <img src="docs/screenshots/coups/hafenbuero.jpg" alt="Office at Westhafen with two guards, one with a visible field of view"> |
+
+| Who's at the card table | Looking back after the ending |
+|---|---|
+| <img src="docs/screenshots/finale/spieltisch.jpg" alt="List of the crew with portraits, loyalty and traits above the conversation"> | <img src="docs/screenshots/finale/rueckblick.jpg" alt="Look back with figures and every single decision"> |
 
 ## Playing
 
@@ -143,6 +193,14 @@ Screenshots show the German interface; the game switches to English automaticall
 - keyboard and mouse, gamepad (Xbox/PlayStation layout) or touch on phone and tablet (landscape); on desktop 1280 × 720 or more is recommended
 - language: German for German browsers, English for everything else; switchable under Menu → Settings
 - first start loads about 3 MB of code and city map, then map tiles as needed (up to 90 MB in total, cached in the browser)
+
+**Play together (prototype):** up to four people share one Berlin, at the same time or whenever each of you likes. Crew, money and stories
+stay with your own character, neighborhoods count for everyone. For now this only connects windows in the same browser; between devices, use a file.
+How it could go online is described in [docs/mehrspieler.md](docs/mehrspieler.md) (German).
+
+| On the street | What has been going on |
+| --- | --- |
+| <img src="docs/screenshots/gemeinsam/strasse.jpg" alt="A second player character with a name tag on the sidewalk"> | <img src="docs/screenshots/gemeinsam/stadt.jpg" alt="Shared city page with goal, people and news"> |
 
 **Saves** live in the browser: autosave every 90 seconds and after every round, three more slots,
 a fallback copy for each, export/import as a file. Older saves are migrated automatically.
@@ -157,19 +215,22 @@ All keys can be rebound under **Menu → Settings → Controls**.
 | `Shift` | sprint | boost |
 | Left click / `Space` | attack the mouse target / nearest target | `Space`: handbrake (drift) |
 | `F` | break into a vehicle | get out |
-| `E` | talk, sell to the fence, enter and leave interiors | |
+| `E` | talk, wait in the back room, sell to the fence, enter and leave interiors | |
 | `V` | | view: chase, cockpit, top-down |
 | `G` | | change radio station |
 | `R` · `1`–`9` | reload · choose weapon | |
 | `X` | cancel job | |
 | `Q` / `E` | rotate camera | |
+| right click (double) | walk (run) to the spot, indoors too | drive to the spot, brakes for cars and people (double: fast, brakes for nobody); on your own car: get out |
 | Mouse wheel | zoom | |
 | `Tab` · `J` · `Esc` | street ↔ city · case file · menu and pause | |
 
 **Gamepad:** left stick walks and steers, right stick turns the camera, `RT` gas or attack, `LT` brake or run,
 `A` action, `B` handbrake or run, `X` attack, `Y` get in/out, `LB`/`RB` weapon or view and radio,
 D-pad: up street ↔ city, down reload, left/right camera; `Start` pause, `Back` case file.
-Menus and panels are still used with mouse or touch.
+In menus: D-pad or left stick selects, `A` confirms, `B` goes back, `LB`/`RB` switch tabs, right stick scrolls.
+
+The whole game can be played with just the mouse, just the keyboard (arrow keys in menus) or just the gamepad.
 
 **Touch:** stick at the bottom left (in a vehicle up = gas, down = brake), buttons on the right; swipe to turn
 the camera or pan the city map, pinch to zoom, tap to select districts and to attack on the street.
@@ -221,6 +282,11 @@ src/game.js             Wires world, game logic, UI, sound and the game loop
 src/config.js           Release values: version, legal notice, age limit, repository for error reports
 src/i18n/               Language detection, t(), English dictionaries (German is the source language)
 src/data/               Catalogues: tiers, turfs, rivals, jobs, weapons, tasks, officials
+src/data/story/         Stories: people, places, dialogue, perks (loaded after start)
+src/data/secrets/       Secret Berlin: cameras, mixtapes, stickers, secrets (contains spoilers)
+src/data/coups/          Big jobs: places, approaches, twists, aftermath (loaded after start)
+src/data/crew/           Crew: traits, bonds, goals, personal jobs (loaded after start)
+src/data/street/         Living street: events, encounters, residents, chatter, news, calendar
 src/engine/
   gameState.js          Game logic (economy, crew, rivals, police, justice, jobs) – no DOM
   saveStore.js          Save slots, fallback copies, migration of old saves
@@ -238,6 +304,17 @@ src/engine/
   berlinTraffic.js      Traffic, pedestrians, trains, police
   missions.js           Street jobs, combat, car theft, wanted level
   streetLife.js         People with jobs, fences
+  story.js              Stories: unlocking, conditions, consequences, decisions
+  storySteps.js         Step types: talk, tail, search, escort, defend, deliver, race
+  secrets.js            Secret Berlin: counting, consequences, saved state
+  secretPlaces.js       Custom structures such as the Ferris wheel, old platform, garden huts
+  eggs/                 Behaviour, models and sounds of the secrets (loaded after start)
+  coup/                 Big jobs: rules, break-ins, scouting (loaded after start)
+  crew/                 Crew: conversations, unrest, betrayal (texts loaded after start)
+  multi/                shared city: document, transport, syncing, the others' characters
+  finale/               the detective's pattern matching, achievements
+  street/               Living street: memory, reputation, market, scenes, festivals (loaded after start)
+  talk.js               Runs a conversation
   models.js             Procedural vehicle and character models (instanced)
   sound.js              Synthesised sound: effects, music, radio, city, engine, siren
   errorReport.js        Local error reports without personal data
@@ -245,7 +322,10 @@ src/engine/
 src/ui/
   uiController.js       Panels, HUD, minimap, cockpit, character editor
   shell.js              Title, age gate, pause, saves, settings, legal, custody
-  tutorial.js           Tutorial that ticks itself off
+  storyUi.js            Dialogue, speech bubbles, waiting, “Stories” tab
+  streetUi.js           Radio bulletins, morning paper, price board, neighbourhood rooms
+  portrait.js           Portraits: busts in the style of the characters
+  tutorial.js           Tutorial: tips at the right moment
   touchControls.js      Touch stick, buttons and gestures
 public/osm/             City map overview and 4,151 map tiles (ODbL)
 public/sw.js            Service worker: tiles and code in the browser cache
@@ -268,7 +348,7 @@ tools/build_osm.py      Generates the map data from OpenStreetMap
 | Area | Implementation |
 |---|---|
 | Tests | Vitest: saves and migration, custody consequences, crew tasks, 30-day economy, rival wars/alliances, promotion without dead ends, catalogue references, error-report sanitising, key bindings and prompts, game clock and daylight, weather and braking distances, translations, isometric rendering (camera, palette, props, cutaway, entrances, waterfronts) |
-| Performance | City overview loaded at runtime instead of bundled, game code about 180 kB and three.js about 132 kB (gzip) in separate chunks, tile streaming in web workers, instanced models, quality levels per device, dynamic resolution to hold the frame rate, service-worker cache |
+| Performance | City overview loaded at runtime instead of bundled, game code about 256 kB and three.js about 132 kB (gzip) in separate chunks, tile streaming in web workers, instanced models, quality levels per device, dynamic resolution to hold the frame rate, service-worker cache |
 | Security | strict Content Security Policy in the build, no external scripts or fonts, the game-start counter is the only third-party address allowed, `no-referrer` |
 | Robustness | per-frame errors are caught; on repetition a crash dialog with a saved game; WebGL context loss is detected; fallback copy for corrupted saves |
 | Accessibility | text size, colour-blind palettes, reduced motion, visible keyboard focus, rebindable keys |

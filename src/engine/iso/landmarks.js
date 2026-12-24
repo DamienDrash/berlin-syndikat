@@ -121,7 +121,75 @@ function gedaechtnis() {
   return k;
 }
 
-const MODELS = { fernsehturm: [fernsehturm, 0], tor: [tor, -84], siegessaeule: [siegessaeule, 0], gedaechtnis: [gedaechtnis, 81] };
+// Kuppel aus Kegelstümpfen, Unterkante bei y; panel gibt jedem zweiten Ring eine andere Farbe
+export function dome(k, r, x, y, z, color, panel = color, low = -0.35, rings = 7) {
+  const a0 = low * Math.PI / 2, step = (Math.PI / 2 - a0) / rings, base = Math.sin(a0) * r;
+  for (let i = 0; i < rings; i++) {
+    const a = a0 + i * step, b = a + step;
+    k.cyl(Math.max(0.2, Math.cos(b) * r), Math.cos(a) * r, (Math.sin(b) - Math.sin(a)) * r, x, y + Math.sin(a) * r - base, z, i % 2 ? panel : color, S.PLASTER, 14);
+  }
+  return k;
+}
+
+function funkturm() {
+  // Stahlgitter auf vier Füßen, Restaurant auf halber Höhe, Plattform und Mast
+  const k = new Kit(), steel = '#6f6a60', dark = '#4a463e';
+  const half = (y) => 2.1 + 7.9 * Math.pow(1 - Math.min(1, y / 118), 1.9);
+  [-1, 1].forEach((a) => [-1, 1].forEach((b) => k.box(4, 2.2, 4, a * 10, 0, b * 10, '#a59067', S.BRICK)));
+  for (let y = 2; y < 118; y += 5.8) {
+    const w = half(y + 2.9), len = Math.hypot(5.8, w * 2), tilt = Math.atan2(w * 2, 5.8);
+    [-1, 1].forEach((a) => [-1, 1].forEach((b) => k.box(0.9, 6.1, 0.9, a * w, y, b * w, steel, S.METAL)));
+    [0, 1, 2, 3].forEach((q) => {
+      const r = q * Math.PI / 2, x = Math.sin(r) * w, z = Math.cos(r) * w;
+      k.box(q % 2 ? 0.4 : w * 2, 0.45, q % 2 ? w * 2 : 0.4, x, y, z, dark);
+      if (y > 7) [-1, 1].forEach((s) => k.box(0.3, len, 0.3, x, y + 2.9 - len / 2, z, dark, S.PLAIN, r + Math.PI / 2, tilt * s));
+    });
+  }
+  k.box(15, 1, 15, 0, 48, 0, dark).box(14, 4.2, 14, 0, 49, 0, '#a5503a', S.METAL).box(14.3, 1.5, 14.3, 0, 50.4, 0, '#ffdf7e', S.GLOW).box(15.4, 0.8, 15.4, 0, 53.2, 0, '#c9a871');
+  k.box(9, 0.8, 9, 0, 118, 0, dark).box(8, 3, 8, 0, 118.8, 0, '#a5503a', S.METAL).box(8.3, 1.1, 8.3, 0, 119.9, 0, '#ffdf7e', S.GLOW).box(9, 0.6, 9, 0, 121.8, 0, dark);
+  for (let i = 0; i < 6; i++) k.cyl(0.7 - i * 0.08, 0.75 - i * 0.08, 4.2, 0, 122.4 + i * 4.2, 0, i % 2 ? '#e6d6b2' : '#bd2f26', S.PLAIN, 6);
+  return k;
+}
+
+function gasometer() {
+  // Führungsgerüst mit 24 Stützen; innen steht ein runder Neubau
+  const k = new Kit(), R = 29.5, n = 24, steel = '#7a4a3a', dark = '#53342a';
+  k.cyl(31, 31, 1.6, 0, 0, 0, '#8b7a5c', S.BRICK, 24).cyl(23, 23, 50, 0, 1.6, 0, '#8e9a98', S.METAL, 24).cyl(21, 21, 1, 0, 51.6, 0, '#5c5a50', S.PLAIN, 24);
+  for (let y = 5; y < 50; y += 5) k.cyl(23.25, 23.25, 2.2, 0, y, 0, y % 10 ? '#2f4a58' : '#ffdf7e', y % 10 ? S.PLAIN : S.GLOW, 24);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, b = a + Math.PI / n, seg = 2 * R * Math.sin(Math.PI / n);
+    k.box(1.1, 76, 1.1, Math.sin(a) * R, 1.6, Math.cos(a) * R, steel, S.METAL, a);
+    for (let y = 14; y <= 77; y += 12.6) k.box(seg, 1.0, 0.5, Math.sin(b) * R * 0.992, y, Math.cos(b) * R * 0.992, y > 70 ? steel : dark, S.METAL, b);
+    for (let y = 1.6; y < 70; y += 12.6) if ((i + Math.round(y)) % 2) k.box(0.22, 14.6, 0.22, Math.sin(b) * R * 0.99, y - 1, Math.cos(b) * R * 0.99, dark, S.PLAIN, b + Math.PI / 2, Math.atan2(seg, 12.6));
+  }
+  return k;
+}
+
+function juliusturm() {
+  const k = new Kit(), brick = '#a5503a', dark = '#7d3a2c';
+  k.cyl(7.2, 7.8, 5, 0, 0, 0, '#8b7a5c', S.COBBLE, 16).cyl(6.7, 7.1, 23.5, 0, 5, 0, brick, S.BRICK, 16);
+  k.cyl(7.6, 6.8, 1.6, 0, 28.5, 0, dark, S.BRICK, 16).cyl(7.6, 7.6, 1.2, 0, 30.1, 0, brick, S.BRICK, 16);
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; k.box(2.0, 2.1, 1.1, Math.sin(a) * 7.0, 31.3, Math.cos(a) * 7.0, brick, S.BRICK, a).box(2.2, 0.3, 1.3, Math.sin(a) * 7.0, 33.4, Math.cos(a) * 7.0, '#c9a871', S.PLAIN, a); }
+  [[0.7, 9], [2.4, 14], [4.0, 19], [5.5, 11], [1.4, 22], [3.2, 24]].forEach(([a, y]) => k.box(0.8, 2.2, 0.5, Math.sin(a) * 6.95, y, Math.cos(a) * 6.95, DARK, S.PLAIN, a));
+  k.cyl(6.4, 6.4, 0.3, 0, 31.3, 0, '#6c5a44', S.PLAIN, 16).cyl(0.12, 0.16, 8, 0, 31.6, 0, '#e6d6b2', S.PLAIN, 6);
+  return k;
+}
+
+function abhoerstation() {
+  // Türme und Kuppeln der alten Abhörstation; der Sockel kommt aus dem Grundriss
+  const k = new Kit(), skin = '#e6e0d0', torn = '#c4bca8', beton = '#8d8a86';
+  k.cyl(6.6, 6.6, 26, 0, 12, 0, beton, S.PLASTER, 12);
+  for (let y = 17; y < 36; y += 6) k.cyl(6.9, 6.9, 0.7, 0, y, 0, '#5c5a58', S.PLAIN, 12).cyl(6.75, 6.75, 2.4, 0, y + 1.6, 0, DARK, S.PLAIN, 12);
+  k.cyl(8.6, 8.6, 1, 0, 38, 0, '#5c5a58', S.PLAIN, 14);
+  dome(k, 8.4, 0, 39, 0, skin, torn);
+  [[-17, 5, 8.2, 4], [15, -6, 7.6, 3]].forEach(([x, z, r, h]) => { k.cyl(r * 0.9, r * 0.9, h, x, 14, z, beton, S.PLASTER, 14); dome(k, r, x, 14 + h, z, skin, torn); });
+  // gerissene Bespannung: dunkle Löcher und flatternde Bahnen
+  [[-14, 22, 11.6], [-20.5, 25, 11], [18, 21, 0.2], [3.4, 45, 7.4]].forEach(([x, y, z], i) => k.box(2.2, 2.8, 0.7, x, y, z, DARK, S.PLAIN, i * 0.3).box(0.5, 3.6, 0.3, x + 1.2, y - 1.6, z + 0.4, skin, S.PLAIN, i * 0.4));
+  k.cyl(0.18, 0.24, 9, 7, 14, 9, '#4a463e', S.METAL, 6).box(3, 0.2, 0.2, 7, 21, 9, '#4a463e').box(2, 0.2, 0.2, 7, 19.4, 9, '#4a463e');
+  return k;
+}
+
+const MODELS = { funkturm: [funkturm, 32], gasometer: [gasometer, 0], juliusturm: [juliusturm, 0], abhoerstation: [abhoerstation, 0],  fernsehturm: [fernsehturm, 0], tor: [tor, -84], siegessaeule: [siegessaeule, 0], gedaechtnis: [gedaechtnis, 81] };
 
 export function buildLandmarks(scene, material) {
   const out = {};

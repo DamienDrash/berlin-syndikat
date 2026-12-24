@@ -1,4 +1,5 @@
 import { localize } from '../i18n/index.js';
+import { WEATHER_JOBS } from './weatherJobs.js';
 
 // ---------------------------------------------------------------------------
 // Straßen-Katalog: Figur, Hintergründe, Waffen, Fahrzeuge, Kontakte, Aufträge,
@@ -167,7 +168,8 @@ export const MISSION_CATS = {
   fahren: { name: 'FAHREN', color: '#4cc9f0' },
   klau: { name: 'AUTOKLAU', color: '#f4c430' },
   training: { name: 'TRAINING', color: '#b388ff' },
-  crew: { name: 'CREW', color: '#f72585' }
+  crew: { name: 'CREW', color: '#f72585' },
+  geschichte: { name: 'GESCHICHTE', color: '#ffd166' }
 };
 
 export const MISSIONS = [
@@ -334,5 +336,6 @@ localize(STREET_NPCS, ['name']);
 localize(MISSION_CATS, ['name']);
 localize(MISSIONS, ['name', 'desc']);
 MISSIONS.forEach((m) => localize(m.steps, ['text']));
+MISSIONS.push(...WEATHER_JOBS);          // schon übersetzt
 localize(TASKS, ['name', 'desc']);
 localize(POLICE_LEVELS, ['name']);

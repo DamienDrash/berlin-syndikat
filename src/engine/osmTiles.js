@@ -10,6 +10,7 @@ export class OsmTileManager {
     this.available = new Set(OSM_OVERVIEW.tiles);
     this.tiles = new Map();      // key -> { group, collision, roads, rails, cells }
     this.pending = new Set();
+    this.failed = new Map();     // key -> { n, at }: Fehlversuche und Zeitpunkt des nächsten
     this.queue = [];
     this.maxTiles = 110;
     this.baseUrl = new URL('osm/tiles/', document.baseURI).href;
@@ -28,7 +29,7 @@ export class OsmTileManager {
 
   // Kacheln im Radius um (x, z) anfordern, ferne entladen
   update(x, z, radius) {
-    const want = [];
+    const want = [], now = performance.now();
     if (radius > 0) {
       const r = Math.ceil(radius / TILE_SIZE);
       const cix = Math.floor(x / TILE_SIZE), ciz = Math.floor(z / TILE_SIZE);
@@ -46,7 +47,7 @@ export class OsmTileManager {
     }
     want.sort((a, b) => a.d - b.d);
     const wantSet = new Set(want.map((w) => w.k));
-    this.queue = want.filter((w) => !this.tiles.has(w.k) && !this.pending.has(w.k)).map((w) => w.k);
+    this.queue = want.filter((w) => !this.tiles.has(w.k) && !this.pending.has(w.k) && !(this.failed.get(w.k)?.at > now)).map((w) => w.k);
     this._pump();
 
     // Entladen: nur wenn zu viele geladen sind, die entferntesten zuerst
@@ -85,10 +86,16 @@ export class OsmTileManager {
     this.pending.delete(key);
     if (!msg.ok) {
       console.warn('[OSM] Kachel fehlgeschlagen', key, msg.error);
-      this.available.delete(key);
+      // Fehlt die Kachel wirklich, nicht noch einmal fragen. Bei einem Aussetzer der Verbindung später wieder.
+      if (/HTTP 4(04|10)/.test(msg.error)) this.available.delete(key);
+      else {
+        const n = (this.failed.get(key)?.n || 0) + 1;
+        this.failed.set(key, { n, at: performance.now() + Math.min(15000, 500 * 2 ** n) });
+      }
       this._pump();
       return;
     }
+    this.failed.delete(key);
     this._addTile(msg.res);
     this._pump();
   }
@@ -147,9 +154,11 @@ export class OsmTileManager {
       group,
       ix, iz,
       collision: res.collision,
+      water: res.water || [],
       roads: res.roads,
       rails: res.rails,
-      props: res.props
+      props: res.props,
+      trees: res.treeAt
     };
     this.tiles.set(res.key, tile);
     this.version++;
@@ -180,7 +189,25 @@ export class OsmTileManager {
     return this.tiles.has(OsmTileManager.key(Math.floor(x / TILE_SIZE), Math.floor(z / TILE_SIZE)));
   }
 
+  // Kommt rund um (x, z) noch etwas nach? Erst danach steht fest, welche Straße die nächste ist
+  isSettledAt(x, z) {
+    if (!this.isLoadedAt(x, z)) return false;
+    const cix = Math.floor(x / TILE_SIZE), ciz = Math.floor(z / TILE_SIZE);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const k = OsmTileManager.key(cix + dx, ciz + dz);
+        if (this.pending.has(k) || this.queue.includes(k)) return false;
+      }
+    }
+    return true;
+  }
+
   // Steht an (x, z) ein Gebäude?
+  // Liegt der Punkt auf Wasser? Brücken zählen mit, dort fragt man besser nach Straßen
+  onWater(x, z) {
+    return this._nearTiles(x, z).some((t) => t.water.some(({ bb, rings }) => x > bb[0] && x < bb[2] && z > bb[1] && z < bb[3] && pointInFlatRing(x, z, rings[0]) && !rings.slice(1).some((r) => pointInFlatRing(x, z, r))));
+  }
+
   insideBuilding(x, z) {
     const near = this._nearTiles(x, z);
     for (let t = 0; t < near.length; t++) {
@@ -259,11 +286,34 @@ export class OsmTileManager {
         const p = r.pts;
         for (let i = 0; i < p.length; i += 2) {
           const d = Math.hypot(p[i] - x, p[i + 1] - z);
-          if (d < bestD) { bestD = d; best = { x: p[i], z: p[i + 1] }; }
+          if (d < bestD) { bestD = d; best = { x: p[i], z: p[i + 1], w: r.w }; }
         }
       });
     });
     return best;
+  }
+
+  // Treffpunkt nahe einer Stelle: eine echte Straße (Klasse bis 5). Hofzufahrten und Parkwege nur, wenn
+  // die Straße deutlich weiter weg ist, sonst liegt das Ziel unerreichbar wirkend hinter Häusern.
+  meetingPoint(x, z) {
+    const any = this.nearestRoadPoint(x, z, 6), street = this.nearestRoadPoint(x, z, 5);
+    if (!any || !street) return any;
+    return Math.hypot(street.x - x, street.z - z) < Math.hypot(any.x - x, any.z - z) + 65 ? street : any;
+  }
+
+  // Stehen aus Blickrichtung yaw (Figur → Kamera) Bäume oder Häuser vor dem Punkt? 0 = frei sichtbar
+  coverAt(x, z, yaw) {
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    let n = 0;
+    this._nearTiles(x, z).forEach((t) => {
+      const p = t.trees || [];
+      for (let i = 0; i < p.length; i += 2) {
+        const ax = p[i] - x, az = p[i + 1] - z, along = ax * dx + az * dz;
+        if (along > -2 && along < 13 && Math.abs(ax * dz - az * dx) < 3) n += 1;
+      }
+    });
+    for (let d = 2; d <= 26; d += 4) if (this.insideBuilding(x + dx * d, z + dz * d)) n += 0.6;
+    return n;
   }
 
   // Alle geladenen Straßen/Gleise innerhalb eines Radius

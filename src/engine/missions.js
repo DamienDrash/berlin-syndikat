@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { Crowd } from './models.js';
+import { Crowd, makeVehicleGroup } from './models.js';
+import { STEP_KINDS, Stage, standNear } from './storySteps.js';
+import { CAST } from '../data/story/cast.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
 import { MISSION_CATS, WEAPONS, VEHICLE_STATS, VEHICLE_CLASSES } from '../data/streetCatalog.js';
 import { sfx } from './sound.js';
@@ -13,12 +15,16 @@ import { t } from '../i18n/index.js';
 // ---------------------------------------------------------------------------
 
 const MAX_ENEMIES = 10;
-const MAX_ESCORTS = 4;
+const MAX_ESCORTS = 6;
+const MAX_ACTORS = 8;
+const CONE_Y = 0.34;
 const MAX_TRACERS = 16;
 const HOSPITAL = geoToWorld(52.5262, 13.3770);   // Charité
 const PRECINCT = geoToWorld(52.4766, 13.3853);   // Polizeigewahrsam Tempelhofer Damm
 const SEEN_RADIUS = 55;
 const ARREST_RADIUS = 5;
+export const WAYS = ['deliver', 'drive', 'race', 'tail', 'chase', 'escort'];   // Schritte, die vor allem aus einem Weg bestehen
+const PATROL_FROM = 0.3;    // darunter liegt nur Blechschaden: dafür fährt keine Streife los
 const W = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 
 const ENEMY_LOOKS = {
@@ -29,6 +35,13 @@ const ENEMY_LOOKS = {
 };
 
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+
+// Nur wer wirklich vor oder unter dem Wagen ist, wird angefahren, nicht, wer auf dem Gehweg daneben läuft
+export function underCar(pos, heading, q) {
+  const dx = q.x - pos.x, dz = q.z - pos.z, s = Math.sin(heading), c = Math.cos(heading);
+  const ahead = dx * s + dz * c;
+  return ahead > -1 && ahead < 2.6 && Math.abs(dx * c - dz * s) < 1.15;
+}
 
 export class MissionRunner {
   constructor(world, cb = {}) {
@@ -69,6 +82,11 @@ export class MissionRunner {
     // Gegner und Begleiter als instanzierte Figuren
     this.enemyCrowd = new Crowd(this.root, MAX_ENEMIES);
     this.escortCrowd = new Crowd(this.root, MAX_ESCORTS);
+    // Figuren der Geschichten: Gesprächspartner, Verfolgte, Wachen
+    this.castCrowd = new Crowd(this.root, MAX_ACTORS);
+    this.castCrowd.scaleVar.fill(1);
+    this.actors = [];
+    this.stage = new Stage(this.root);
     this.enemies = [];
     this.escorts = [];
     this.enemyRings = [];
@@ -122,7 +140,7 @@ export class MissionRunner {
     this.ringMat.color.set(color);
     this.active = {
       job,
-      stepIdx: -1,
+      stepIdx: (ctx.from || 0) - 1,
       step: null,
       target: null,
       holdT: 0,
@@ -145,6 +163,7 @@ export class MissionRunner {
   _endMission(reportEscorts = false) {
     this._clearEnemies();
     this._clearEscorts(reportEscorts);
+    this._clearStage();
     this.marker.visible = false;
     this.active = null;
     this.tempWeapon = null;
@@ -160,7 +179,7 @@ export class MissionRunner {
 
   _complete() {
     const a = this.active;
-    const escorts = this.escorts.map((e) => ({ uid: e.uid, down: e.hp <= 0 }));
+    const escorts = this.escorts.filter((e) => e.uid).map((e) => ({ uid: e.uid, down: e.hp <= 0 }));
     this._endMission(true);
     sfx.levelUp();
     if (this.cb.onComplete) this.cb.onComplete(a.job.uid, a.kiezId, escorts);
@@ -168,27 +187,52 @@ export class MissionRunner {
 
   _nextStep() {
     const a = this.active;
+    const before = a.step;
     a.stepIdx += 1;
+    // Schritte, die auf diesem Zweig der Geschichte nicht vorkommen, werden übersprungen
+    while (a.job.steps[a.stepIdx]?.if && !this.cb.test(a.job.steps[a.stepIdx].if)) a.stepIdx += 1;
     if (a.stepIdx >= a.job.steps.length) { this._complete(); return; }
     const step = a.job.steps[a.stepIdx];
+    if (a.job.story) {
+      // Nach Gesprächen und Entscheidungen beginnt ein neuer Abschnitt
+      const talked = before && (before.type === 'talk' || before.type === 'choice');
+      const late = step.need && !this.cb.needMet(step.need);
+      // Eine geschaffte Fahrt zählt, sobald danach geredet wird: Wer auf dem Rückweg verunglückt, fährt sie nicht noch einmal
+      const driven = before && WAYS.includes(before.type) && (step.type === 'talk' || step.type === 'choice');
+      if (talked || driven || step.save || late) this.cb.onCheckpoint(a.stepIdx);
+      if (late) { this._endMission(true); this.cb.onPauseStory(step); return; }
+    }
+    this._clearStage();
     a.step = step;
     a.holdT = 0;
+    a.tough = 1;
+    a.actor = a.walker = a.spots = a.phase = null;
+    a.talking = a.blocked = false;
     if (step.wantedOnStart && this.cb.addWanted) this.cb.addWanted(step.wantedOnStart);
+    if (step.coupStars && this.cb.addWanted && this.cb.coupStars) this.cb.addWanted(this.cb.coupStars());
+    if (step.type === 'evade') this.spawnT = 0;   // die Streife ist sofort da
     if (step.giveWeapon && !(this.cb.hasWeapon && this.cb.hasWeapon(step.giveWeapon))) {
       this.tempWeapon = { id: step.giveWeapon, ammo: 60 };
       this.mag[step.giveWeapon] = W[step.giveWeapon].mag;
     }
 
-    if (step.type === 'goto' || step.type === 'drive') {
+    const kind = STEP_KINDS[step.type];
+    if (kind) {
+      this.marker.visible = false;
+      kind.enter(this, a, step);
+    } else if (step.type === 'goto' || step.type === 'drive') {
+      if (step.ride) this.giveRide(step.ride);
       a.target = this._pickTarget(step);
       this.marker.visible = true;
       this.marker.position.set(a.target.x, 0, a.target.z);
     } else if (step.type === 'hold') {
+      if (step.at) this._setTarget(step.at);
       this.marker.visible = true;
     } else if (step.type === 'fight') {
       this.marker.visible = false;
-      this._spawnEnemies(step);
-      this._spawnEscorts();
+      const q = step.at && this.cb.place(step.at), p = this.player.pos;
+      // Nach einem Abbruch geht der Kampf am richtigen Ort weiter, nicht da, wo man gerade steht
+      if (q && Math.hypot(q.x - p.x, q.z - p.z) > 45) { this._setTarget(step.at); a.phase = 'hin'; } else this._startFight(step);
     } else if (step.type === 'evade' || step.type === 'steal') {
       this.marker.visible = false;
       // schon im passenden geklauten Fahrzeug?
@@ -205,8 +249,162 @@ export class MissionRunner {
     return (VEHICLE_CLASSES[vclass] || []).includes(type);
   }
 
+  // Festes Ziel aus der Ortsliste der Geschichten; rückt nach dem Laden auf die Straße
+  spotOf(q) { return typeof q === 'string' ? this.cb.place(q) : q; }
+
+  // Ziel eines Schritts: fester Ort (at) oder irgendwo in der Nähe (dist)
+  _aim(step, type = 'goto') {
+    if (step.at) { this._setTarget(step.at); return; }
+    const a = this.active, q = a.target = this._pickTarget({ dist: step.dist, type });
+    a.dist = Math.hypot(q.x - this.player.pos.x, q.z - this.player.pos.z);
+    this.marker.visible = true;
+    this.marker.position.set(q.x, 0, q.z);
+  }
+
+  // Rundkurs aus Straßenpunkten in der Nähe, jeder so weit vom vorigen wie leg angibt
+  circuit(n, leg) {
+    const net = this.world.traffic.nets.car, out = [];
+    let q = this.player.pos;
+    for (let i = 0; i <= n; i++) {
+      const s = net.randomSpot(q.x, q.z, i ? leg[0] : 60, i ? leg[1] : 160, 40);
+      q = s ? { x: s.line.pts[s.vi * 2], z: s.line.pts[s.vi * 2 + 1] } : { x: q.x + leg[0], z: q.z };
+      out.push(q);
+    }
+    return out;
+  }
+
+  _setTarget(id) {
+    const q = this.spotOf(id);
+    this.active.target = { x: q.x, z: q.z, snapped: false, id };
+    this.active.dist = Math.hypot(q.x - this.player.pos.x, q.z - this.player.pos.z);
+    this.marker.visible = true;
+    this.marker.position.set(q.x, 0, q.z);
+  }
+
+  // --- Bühne der Geschichten ---------------------------------------------------
+  addActor(who, x, z, car = null, cone = false) {
+    const used = new Set(this.actors.map((c) => c.slot));
+    const slot = Array.from({ length: MAX_ACTORS }, (_, i) => i).find((i) => !used.has(i)) ?? 0;
+    const ac = { slot, who, x, z, heading: 0, speed: 0, car: car ? this.stage.car(car) : null, cone: cone ? this.stage.cone() : null };
+    if (CAST[who]) this.castCrowd.setLook(slot, CAST[who].look);
+    this.actors.push(ac);
+    return ac;
+  }
+
+  removeActor(ac) {
+    this.actors = this.actors.filter((c) => c !== ac);
+    this.castCrowd.write(ac.slot, this._proxy, false);
+    this.castCrowd.commit(this.time);
+  }
+
+  moveActor(ac, x, z, heading, speed) { Object.assign(ac, { x, z, heading, speed }); }
+
+  faceActor(ac, p) { ac.heading = Math.atan2(p.x - ac.x, p.z - ac.z); ac.speed = 0; }
+
+  say(ac, text) { if (this.cb.say) this.cb.say(ac, text); }
+
+  showClues(spots) { this.stage.spots = spots; }
+
+  _clearStage() {
+    this.stage.clear();
+    this.actors = [];
+    for (let i = 0; i < MAX_ACTORS; i++) this.castCrowd.write(i, this._proxy, false);
+    this.castCrowd.commit(this.time);
+  }
+
+  _writeStage(now) {
+    this.actors.forEach((c) => {
+      const px = this._proxy;
+      px.rotation.set(0, c.heading, 0);
+      if (c.car) { c.car.position.set(c.x, 0, c.z); c.car.rotation.y = c.heading; }
+      px.position.set(c.x, 0.28, c.z);
+      this.castCrowd.setAnim(c.slot, c.slot * 1.7, c.speed > 0.2 ? Math.min(1.3, 0.7 + c.speed * 0.1) : 0, 0);
+      this.castCrowd.write(c.slot, px, !c.car);
+      if (c.cone) { c.cone.position.set(c.x, CONE_Y, c.z); c.cone.rotation.y = c.heading; }
+    });
+    if (this.actors.length) this.castCrowd.commit(now);
+    // Bodenring unter der verfolgten Person, damit man sie im Gedränge nicht verwechselt
+    const w = this.active && this.active.walker ? this.active.actor : null;
+    this.stage.ring.visible = Boolean(w);
+    if (w) { this.stage.ring.position.set(w.x, 0.33, w.z); this.stage.ring.scale.setScalar(w.car ? 2.6 : 1); }
+    this.stage.update(now, this.sight || 1);
+  }
+
+  // Person, die man begleitet: läuft wie Leibwachen mit, kämpft aber nicht
+  addVip(who, at = null) {
+    if (this.escorts.some((e) => e.vip)) return;
+    const p = at || { x: this.player.pos.x + 1.5, z: this.player.pos.z + 1.5 }, i = MAX_ESCORTS - 1;
+    this.escortCrowd.setLook(i, CAST[who].look);
+    this.escorts.push({ uid: null, vip: true, who, i, x: p.x, z: p.z, hp: 130, maxHp: 130, dmg: 0, cd: 0, heading: 0 });
+  }
+
+  // Nachbarn, Freunde: kämpfen mit, ohne zur Crew zu gehören
+  addHelpers(n, looks) {
+    const p = this.player.pos;
+    for (let k = 0; k < n; k++) {
+      const i = [4, 3, 2].find((j) => !this.escorts.some((e) => e.i === j));
+      if (i === undefined) return;
+      const who = looks[k % Math.max(1, looks.length)];
+      this.escortCrowd.setLook(i, CAST[who] ? CAST[who].look : CAST.herr_brandt.look);
+      this.escorts.push({ uid: null, i, x: p.x + Math.cos(k * 2) * 3, z: p.z + Math.sin(k * 2) * 3, hp: 85, maxHp: 85, dmg: 13, cd: 0, heading: 0 });
+    }
+  }
+
+  // Bestimmten Wagen neben die Figur stellen (außer man sitzt schon darin)
+  giveRide(ride) {
+    const pl = this.player;
+    if (pl.inVehicle && pl.vehicleType === ride.type && pl.vehicleColor === ride.color) return;
+    if (pl.parked && pl.parked.type === ride.type && pl.parked.color === ride.color && Math.hypot(pl.parked.x - pl.pos.x, pl.parked.z - pl.pos.z) < 60) return;
+    if (pl.inVehicle) pl.exitVehicle();
+    pl.clearParked();
+    pl.anim = null;
+    const s = standNear(this.world, pl.pos.x, pl.pos.z, 5);
+    const mesh = makeVehicleGroup(ride.type, ride.color);
+    mesh.position.set(s.x, 0, s.z);
+    mesh.rotation.y = pl.heading;
+    this.world.scene.add(mesh);
+    pl.parked = { mesh, type: ride.type, color: ride.color, x: s.x, z: s.z, hp: 9999, maxHp: 9999, burn: 0, tough: (ride.tough || 1) * (this.active?.tough || 1) };
+    pl.stolen = false;
+    if (this.active) this.active.rideLate = this.world.pendingSnap;   // die Figur rückt gleich noch an ihren Platz
+  }
+
+  // Der bereitgestellte Wagen darf nie unerreichbar sein: nach Krankenhaus oder Haft, nach einer Taxifahrt
+  // oder wenn man zwischendurch ein anderes Fahrzeug genommen hat, steht er wieder in der Nähe
+  _keepRide() {
+    const a = this.active, st = a.step, pl = this.player;
+    if (!st.ride || pl.inVehicle || this.crack || this.world.pendingSnap) return;
+    const car = this._waitingRide(st);
+    const far = car ? Math.hypot(car.x - pl.pos.x, car.z - pl.pos.z) : 0, late = a.rideLate;
+    a.rideLate = false;
+    if (car ? far < (late ? 60 : 300) : st.type !== 'deliver' || !pl.parked) return;
+    this.giveRide(st.ride);
+  }
+
+  _waitingRide(step) {
+    const p = this.player;
+    return step.ride && !p.inVehicle && p.parked && p.parked.type === step.ride.type ? p.parked : null;
+  }
+
+  // Wohin es gerade geht: zum bereitgestellten Wagen oder zum Ziel
+  goal() {
+    const a = this.active;
+    return a ? this._waitingRide(a.step) || a.target : null;
+  }
+
+  // Aktionstaste und Hinweis des laufenden Schritts
+  stepHint() {
+    const a = this.active, k = a && STEP_KINDS[a.step.type];
+    return k && k.hint ? k.hint(this, a, a.step) : null;
+  }
+
+  interact() {
+    const a = this.active, k = a && STEP_KINDS[a.step.type];
+    return Boolean(k && k.interact && k.interact(this, a, a.step));
+  }
+
   _pickTarget(step) {
     const p = this.player.pos;
+    if (step.at) { const q = this.cb.place(step.at); return { x: q.x, z: q.z, snapped: false, id: step.at }; }
     if (step.toKiez === 'rival' && this.active.rivalKiez) {
       const t = this.active.rivalKiez;
       return { x: t.x, z: t.z, snapped: false };
@@ -227,38 +425,68 @@ export class MissionRunner {
   // -------------------------------------------------------------------------
   // Gegner & Begleiter
   // -------------------------------------------------------------------------
-  _spawnEnemies(step) {
-    this._clearEnemies();
-    const p = this.player.pos;
+  // opt.keep: vorhandene Gegner bleiben; opt.at, opt.r: rund um diesen Punkt statt um die Figur
+  _startFight(step) {
+    this._spawnEnemies(step);
+    this._spawnEscorts();
+  }
+
+  _spawnEnemies(step, opt = {}) {
+    if (!opt.keep) this._clearEnemies();
+    else this.enemies = this.enemies.filter((e) => e.hp > 0 || (this.enemyCrowd.write(e.i, this._proxy, false), this.enemyRings[e.i].visible = false));
+    const slots = Array.from({ length: MAX_ENEMIES }, (_, i) => i).filter((i) => !this.enemies.some((e) => e.i === i));
+    const p = opt.at || this.player.pos;
     const spec = step.enemies || { count: step.count || 2, hp: step.hp || 60, weapon: 'faust', boss: step.boss };
     const tier = this.cb.getTier ? this.cb.getTier() : 1;
-    const n = Math.min(MAX_ENEMIES, spec.count + (spec.boss ? 1 : 0));
+    const n = Math.min(slots.length, spec.count + (spec.boss ? 1 : 0));
     const dummy = !!spec.dummy;
-    for (let i = 0; i < n; i++) {
-      const isBoss = spec.boss && i === 0;
+    for (let j = 0; j < n; j++) {
+      const i = slots[j];
+      const isBoss = spec.boss && j === 0;
       let x = p.x, z = p.z;
       for (let t = 0; t < 12; t++) {
-        const ang = dummy ? (i / n) * Math.PI * 1.2 + this.player.heading - 0.6 + t * 0.3 : Math.random() * Math.PI * 2;
-        const r = dummy ? 9 + i * 1.5 : 8 + Math.random() * 9;
+        const ang = dummy ? (j / n) * Math.PI * 1.2 + this.player.heading - 0.6 + t * 0.3 : Math.random() * Math.PI * 2;
+        const r = dummy ? 9 + j * 1.5 : (opt.r || 8) + Math.random() * 9;
         x = p.x + Math.sin(ang) * r;
         z = p.z + Math.cos(ang) * r;
-        if (this.world._canStandAt(x, z)) break;
+        // nicht in einem abgeschlossenen Hof: nach ein paar Versuchen genügt freier Boden
+        if (this.world._canStandAt(x, z) && (dummy || t > 8 || this._clearWay(x, z, p))) break;
       }
       const kind = dummy ? 'dummy' : (spec.look || 'thug');
       const look = { ...ENEMY_LOOKS[kind] };
       if (step.rival && this.active.rivalColor) look.accent = this.active.rivalColor;
       if (step.rival && this.active.rivalColor && Math.random() < 0.6) look.top = this.active.rivalColor;
       if (isBoss) { look.top = '#111111'; look.accent = '#d4af37'; }
-      this.enemyCrowd.setLook(i, look);
+      const who = isBoss ? spec.bossWho : null;
+      this.enemyCrowd.setLook(i, who && CAST[who] ? CAST[who].look : look);
       this.enemyCrowd.scaleVar[i] = isBoss ? 1.12 : 0.95 + Math.random() * 0.1;
       const hp = isBoss ? spec.boss : spec.hp;
       const wid = isBoss ? (spec.bossWeapon || spec.weapon) : spec.weapon;
-      const weapon = dummy || wid === 'none' ? null : (W[wid] || W.faust);
+      const weapon = dummy ? null : (W[wid] || W.faust);   // 'none' heißt unbewaffnet: dann eben mit Fäusten
       this.enemies.push({
         i, x, z, hp, maxHp: hp, weapon, dummy, boss: isBoss,
         dmg: weapon ? (weapon.type === 'gun' ? weapon.dmg * 0.42 : weapon.dmg * 0.45 + 4) * (isBoss ? 1.4 : 1) * (1 + (tier - 1) * 0.08) : 0,
         cd: 1 + Math.random() * 1.2, heading: 0, down: 0, phase: Math.random() * 6, strafe: Math.random() < 0.5 ? 1 : -1
       });
+    }
+  }
+
+  _clearWay(x, z, to) {
+    const n = Math.ceil(Math.hypot(to.x - x, to.z - z));
+    for (let i = 1; i < n; i++) if (!this.world._canStandAt(x + (to.x - x) * i / n, z + (to.z - z) * i / n)) return false;
+    return true;
+  }
+
+  // Wer lange nicht näher kommt, sitzt hinter einer Mauer fest und taucht an einer offenen Stelle wieder auf
+  _freeEnemy(e, tgt, bd, dt) {
+    // nah dran, näher gekommen oder die Figur läuft weg: alles in Ordnung
+    if (bd < 4 || e.near === undefined || Math.abs(bd - e.near) > (bd < e.near ? 1 : 4)) { e.near = bd; e.lost = 0; return; }
+    e.lost += dt;
+    if (e.lost < 9) return;
+    e.lost = 0;
+    for (let t = 0; t < 16; t++) {
+      const q = Math.random() * Math.PI * 2, r = 11 + Math.random() * 6, x = tgt.x + Math.sin(q) * r, z = tgt.z + Math.cos(q) * r;
+      if (this.world._canStandAt(x, z) && this._clearWay(x, z, tgt)) { e.x = x; e.z = z; e.near = r; return; }
     }
   }
 
@@ -273,11 +501,12 @@ export class MissionRunner {
 
   _spawnEscorts() {
     const a = this.active;
-    if (this.escorts.length || !a.escortsPending.length) return;
+    if (!a.escortsPending.length || this.escorts.some((e) => e.uid)) return;
     const p = this.player.pos;
-    a.escortsPending.slice(0, MAX_ESCORTS).forEach((e, i) => {
+    a.escortsPending.slice(0, 4).filter((_, i) => !this.escorts.some((e) => e.i === i)).forEach((e, i) => {
       const ang = (i / MAX_ESCORTS) * Math.PI * 2;
-      this.escortCrowd.setLook(i, {
+      const own = e.uid && this.cb.crewLook && this.cb.crewLook(e.uid);
+      this.escortCrowd.setLook(i, own || {
         skin: ['#c68e5f', '#e0b08a', '#8d5524', '#f1c27d'][i % 4],
         hair: '#151110',
         top: ['#16181c', '#26292e', '#3b0d0d', '#0f172a'][i % 4],
@@ -292,7 +521,7 @@ export class MissionRunner {
 
   _clearEscorts(report = false) {
     if (report && this.cb.onEscortDown) {
-      this.escorts.forEach((e) => { if (e.hp <= 0) this.cb.onEscortDown(e.uid); });
+      this.escorts.forEach((e) => { if (e.uid && e.hp <= 0) this.cb.onEscortDown(e.uid); });
     }
     this.escorts = [];
     for (let i = 0; i < MAX_ESCORTS; i++) this.escortCrowd.write(i, this._proxy, false);
@@ -303,6 +532,8 @@ export class MissionRunner {
   // Waffen des Spielers
   // -------------------------------------------------------------------------
   currentWeapon() {
+    // Im Zweikampf zählen nur Fäuste
+    if (this.active && this.active.step && this.active.step.duel) return { def: W.faust, ammo: 0 };
     if (this.tempWeapon) return { def: W[this.tempWeapon.id], ammo: this.tempWeapon.ammo, temp: true };
     return this.cb.getWeapon ? this.cb.getWeapon() : { def: W.faust, ammo: 0 };
   }
@@ -427,6 +658,8 @@ export class MissionRunner {
       } else if (hit.ped) {
         const killed = this.world.traffic.damagePed(hit.ped, dmg, p.x, p.z);
         if (this.cb.addWanted) this.cb.addWanted(killed ? 0.45 : 0.15);
+      } else if (hit.camera) {
+        this.world.streetLife.secrets.smash(hit.camera);
       } else if (hit.vehicle) {
         const v = hit.vehicle;
         this.world.traffic.damageVehicle(v, dmg * 0.8);
@@ -488,6 +721,7 @@ export class MissionRunner {
     this.enemies.forEach((e) => { if (e.hp > 0) test(e.x, e.z, 0.6, { enemy: e }); });
     this.world.traffic.policeCars.forEach((c) => { if (c.life > 0) test(c.mesh.position.x, c.mesh.position.z, 1.5, { police: c }); });
     this.world.traffic.rayTargets(ox, oz, dx, dz, range, test);
+    if (this.world.streetLife.secrets) this.world.streetLife.secrets.rayTargets(test);
     // Wände halten Kugeln auf
     if (best) {
       const steps = Math.floor(best.t / 2);
@@ -583,7 +817,7 @@ export class MissionRunner {
     if (!twoWheel) this._explosion(x, z, 7, null, null, true);
     this._hurtPlayer(twoWheel ? 12 : 30);
     if (this.cb.onToast) this.cb.onToast(twoWheel ? t('{vehicle} ist Schrott.', { vehicle: name }) : t('{vehicle} explodiert!', { vehicle: name }), 'error');
-    if (this.cb.addWanted) this.cb.addWanted(0.3);
+    this._accident(0.3);
   }
 
   // Unfälle, Feuer und Rauch am eigenen Fahrzeug, abgestellte brennende Autos, Wracks
@@ -624,22 +858,23 @@ export class MissionRunner {
           // zurückprallen
           const bx = p.x - v.mesh.position.x, bz = p.z - v.mesh.position.z;
           const bl = Math.hypot(bx, bz) || 1;
-          pl.teleport(p.x + (bx / bl) * 1.2, p.z + (bz / bl) * 1.2);
+          const tx = p.x + (bx / bl) * 1.2, tz = p.z + (bz / bl) * 1.2;
+          if (this.world._canStandAt(tx, tz)) pl.teleport(tx, tz);   // nicht in die Hauswand
           pl.bounce(0.35);
           if (pl.damageVehicle(dmg * (v.type === 'bus' || v.type === 'tram' ? 1.4 : 0.8))) { this._destroyPlayerVehicle(); return; }
           if (!car) this._hurtPlayer(dmg * 0.6);
-          if (this.cb.addWanted) this.cb.addWanted(0.08);
+          this._accident(0.08);
           break;
         }
       }
       // Passanten anfahren
       if (speed > 5) {
-        const ped = traffic.nearestPed(p.x, p.z, car ? 1.9 : 1.2);
+        const ped = traffic.nearestPed(p.x, p.z, car ? 2.9 : 1.2, car ? (q) => underCar(p, pl.heading, q) : null);
         if (ped) {
           const killed = traffic.damagePed(ped, speed * 5, p.x - Math.sin(pl.heading) * 3, p.z - Math.cos(pl.heading) * 3);
           sfx.hit();
           pl.damageVehicle(2);
-          if (this.cb.addWanted) this.cb.addWanted(killed ? 0.5 : 0.2);
+          this._accident(killed ? 0.5 : 0.2);
         }
       } else if (speed > 0.5) {
         // langsam: Leute springen zur Seite
@@ -792,6 +1027,8 @@ export class MissionRunner {
     const stats = this.cb.getPlayerStats ? this.cb.getPlayerStats() : { maxHp: 100, ausdauer: 3 };
     this.maxHp = stats.maxHp;
 
+    if (this.active && street) this._keepRide();
+
     if (this.reloadT > 0) {
       this.reloadT -= dt;
       if (this.reloadT <= 0) {
@@ -815,7 +1052,8 @@ export class MissionRunner {
 
     const a = this.active;
     if (!a) { if (street && this.health <= 0) this._knockout(); return; }
-    this.marker.visible = street && (a.step.type === 'goto' || a.step.type === 'drive' || a.step.type === 'hold');
+    const kind = STEP_KINDS[a.step.type];
+    this.marker.visible = street && Boolean(a.target) && (kind ? !a.walker && !a.spots && a.phase !== 'halten' : ['goto', 'drive', 'hold', 'fight'].includes(a.step.type));
     this.ring.scale.setScalar(1 + Math.sin(now * 4) * 0.08);
     this.markerMat.opacity = 0.25 + Math.sin(now * 3) * 0.08;
 
@@ -828,16 +1066,19 @@ export class MissionRunner {
 
     // Weit entfernte Ziele nachträglich auf eine Straße setzen, sobald die Kachel geladen ist
     if (a.target && !a.target.snapped && this.world.tiles.isLoadedAt(a.target.x, a.target.z)) {
-      const r = this.world.tiles.nearestRoadPoint(a.target.x, a.target.z, 6);
-      if (r) { a.target.x = r.x; a.target.z = r.z; this.marker.position.set(r.x, 0, r.z); }
+      const r = this.world.tiles.meetingPoint(a.target.x, a.target.z);
+      if (r) { a.target.x = r.x; a.target.z = r.z; a.target.w = r.w; this.marker.position.set(r.x, 0, r.z); }
       a.target.snapped = true;
     }
 
     const st = a.step;
     const dist = a.target ? Math.hypot(a.target.x - p.x, a.target.z - p.z) : 0;
-    a.dist = dist;
 
-    if (st.type === 'goto') {
+    if (!a.walker || a.target) a.dist = dist;
+    if (kind) {
+      kind.update(this, a, st, dt);
+      if (this.active !== a) return;
+    } else if (st.type === 'goto') {
       if (dist < (this.player.inVehicle ? 7 : 4.5)) {
         a.kiezId = this.cb.kiezAt ? this.cb.kiezAt(p.x, p.z) : null;
         sfx.click();
@@ -857,7 +1098,10 @@ export class MissionRunner {
       }
     } else if (st.type === 'hold') {
       const okPos = st.inVehicle ? (dist < 8 && this.player.inVehicle) : (dist < 6 && !this.player.inVehicle);
-      if (okPos) {
+      // Bei Donner hört niemand die Brechstange: nur dann geht es voran
+      const loud = !st.thunder || !this.cb.storm?.() || this.time - (this.world.thunderAt ?? -99) < 5.5;
+      a.waiting = okPos && !loud;
+      if (okPos && !loud) { /* warten */ } else if (okPos) {
         a.holdT += dt;
         if (a.holdT >= st.secs) {
           if (st.wanted && this.cb.addWanted) this.cb.addWanted(st.wanted);
@@ -866,8 +1110,11 @@ export class MissionRunner {
       } else {
         a.holdT = Math.max(0, a.holdT - dt * 0.5);
       }
+    } else if (st.type === 'fight' && a.phase === 'hin') {
+      if (a.target.snapped && dist < 8 && !this.player.inVehicle) { a.phase = null; a.target = null; this._startFight(st); }
     } else if (st.type === 'fight') {
       this._updateFight(dt);
+      if (st.duel && this._duel(a, st)) return;
       if (this.active && this.enemies.length && this.enemies.every((e) => e.hp <= 0)) {
         if (this.cb.addWanted && a.job.cat === 'gewalt') this.cb.addWanted(0.6);
         this._nextStep();
@@ -876,16 +1123,24 @@ export class MissionRunner {
       if ((this.cb.getWanted ? this.cb.getWanted() : 0) <= 0.01) this._nextStep();
     }
 
-    if (this.active && this.escorts.length && st.type !== 'fight') this._updateEscortsFollow(dt);
+    if (this.active && this.escorts.length && st.type !== 'fight' && !kind) this._updateEscortsFollow(dt);
+    // Steht der Wagen für diesen Schritt bereit, zeigt der Ring erst auf ihn
+    const cur = this.active;
+    if (cur && cur.step.ride && cur.target && this.marker.visible) {
+      const car = this._waitingRide(cur.step);
+      this.marker.position.set((car || cur.target).x, 0, (car || cur.target).z);
+    }
     this._writeCrowds(now);
+    this._writeStage(now);
 
     if (this.active && this.health <= 0) this._knockout();
   }
 
-  _updateFight(dt) {
+  // spot: Ort mit hp, den die Gegner ebenfalls angreifen (Verteidigung)
+  _updateFight(dt, spot = null) {
     const p = this.player.pos;
     const tier = this.cb.getTier ? this.cb.getTier() : 1;
-    const targets = [{ x: p.x, z: p.z, player: true }].concat(this.escorts.filter((e) => e.hp > 0));
+    const targets = [{ x: p.x, z: p.z, player: true }].concat(this.escorts.filter((e) => e.hp > 0), spot ? [spot] : []);
     // Nahkämpfer: höchstens zwei (+ je Begleiter einer) greifen gleichzeitig an
     const alive = this.enemies.filter((e) => e.hp > 0 && e.weapon && e.weapon.type !== 'gun')
       .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
@@ -927,14 +1182,20 @@ export class MissionRunner {
         }
         return;
       }
+      this._freeEnemy(e, tgt, bd, dt);
       const waiting = !attackers.has(e);
       const keep = waiting ? 3.4 : 1.3;
       e.moving = bd > keep;
       if (e.moving) {
         const sp = (waiting ? 2.2 : 3.4) * dt;
-        const nx = e.x + (dx / bd) * sp;
-        const nz = e.z + (dz / bd) * sp;
-        if (this.world._canStandAt(nx, nz)) { e.x = nx; e.z = nz; }
+        // Steht etwas im Weg, geht es seitlich daran entlang, notfalls andersherum
+        const free = [0, 0.8, 1.5, 2, 2.5].some((turn) => {
+          const q = Math.atan2(dx, dz) + turn * e.strafe, nx = e.x + Math.sin(q) * sp, nz = e.z + Math.cos(q) * sp;
+          if (!this.world._canStandAt(nx, nz)) return false;
+          e.x = nx; e.z = nz;
+          return true;
+        });
+        if (!free) e.strafe *= -1;
       }
       if (!waiting && bd < (e.weapon.range > 1.9 ? 1.9 : 1.6) && e.cd <= 0) {
         e.cd = 1.5 + Math.random() * 0.6;
@@ -948,6 +1209,7 @@ export class MissionRunner {
     // Begleiter greifen den nächsten Gegner an
     this.escorts.forEach((s) => {
       if (s.hp <= 0) return;
+      if (s.vip) { s.moving = false; return; }
       let tgt = null;
       let bd = Infinity;
       this.enemies.forEach((e) => {
@@ -979,6 +1241,22 @@ export class MissionRunner {
         if (tgt.hp <= 0) tgt.down = 0.001;
       }
     });
+  }
+
+  // Zweikampf ohne Krankenhaus: gewonnen, verloren oder abgebrochen (Ring verlassen); alles geht weiter
+  _duel(a, st) {
+    const p = this.player.pos;
+    if (!a.duelAt || a.duelStep !== a.stepIdx) { a.duelAt = { x: p.x, z: p.z }; a.duelStep = a.stepIdx; }
+    let out = null;
+    if (this.health <= this.maxHp * 0.15) out = 'verloren';
+    else if (this.enemies.every((e) => e.hp <= 0)) out = 'gewonnen';
+    else if (Math.hypot(p.x - a.duelAt.x, p.z - a.duelAt.z) > 22) out = 'abgebrochen';
+    if (!out) return false;
+    this.cb.setFlag(st.duel, out);
+    this.health = Math.max(this.health, this.maxHp * 0.4);
+    this._clearEnemies();
+    this._nextStep();
+    return true;
   }
 
   _updateEscortsFollow(dt) {
@@ -1065,7 +1343,7 @@ export class MissionRunner {
       // Streifen nachführen, je Stern eine; ab SEK-Stufe gepanzerte Einheiten
       this.spawnT -= dt;
       const want = Math.min(6, stars + (lvl >= 4 ? 1 : 0));
-      if (traffic.policeCars.length < want && this.spawnT <= 0) {
+      if (wanted >= PATROL_FROM && traffic.policeCars.length < want && this.spawnT <= 0) {
         this.spawnT = Math.max(1.8, 3.5 - (lvl - 1) * 0.35);
         traffic.spawnPoliceNear(p.x, p.z, { sek: stars >= pl.sekStars, max: lvl >= 4 ? 6 : 5 });
       }
@@ -1084,8 +1362,21 @@ export class MissionRunner {
     }
   }
 
+  // Läuft gerade das Kapitel, das in die Steuerung einführt?
+  _intro() { return Boolean(this.active && this.active.job.intro); }
+
+  // Fahrunfälle rufen die Polizei, nur nicht bei den ersten Metern in der Einführung
+  _accident(stars) { if (this.cb.addWanted && !this._intro()) this.cb.addWanted(stars); }
+
   _arrest() {
     this.arrestT = 0;
+    // Welpenschutz: Während der Einführung bleibt es bei einer Verwarnung
+    if (this._intro() && this.cb.onWarning) {
+      this.cb.onWarning();
+      this.world.traffic.policeCars.forEach((c) => { c.life = 0; });
+      sfx.alert();
+      return;
+    }
     if (this.active) this._endMission(true);
     this._cancelCrack();
     this.player.dropVehicle();
@@ -1129,12 +1420,24 @@ export class MissionRunner {
     const st = a.step;
     let text = st.text;
     let progress = null;
-    if (st.type === 'hold') progress = Math.min(1, a.holdT / st.secs);
-    if (st.type === 'fight') {
-      const left = this.enemies.filter((e) => e.hp > 0).length;
-      text = t('{text} – noch {n}', { text: st.text, n: left });
+    const kind = STEP_KINDS[st.type];
+    if (kind) {
+      const h = kind.hud(this, a, st);
+      return {
+        title: a.job.name, cat: a.job.cat, step: a.stepIdx + 1, steps: a.job.steps.length, text: withKeys(h.text || ''),
+        dist: h.dist === null || h.dist === undefined ? null : Math.round(h.dist), progress: h.progress ?? null, label: h.label || null, timeLeft: null, story: true
+      };
     }
-    if (st.type === 'drive' && !this.player.inVehicle) text = t('{text} (Fahrzeug knacken: {vehicle})', { text: st.text });
+    if (st.type === 'hold') progress = Math.min(1, a.holdT / st.secs);
+    if (st.type === 'fight' && a.phase !== 'hin') {
+      const left = this.enemies.filter((e) => e.hp > 0).length;
+      if (st.duel) progress = this.enemies.length ? Math.max(0, this.enemies[0].hp / this.enemies[0].maxHp) : null;
+      else text = t('{text} – noch {n}', { text: st.text, n: left });
+    }
+    const ride = this._waitingRide(st);
+    if (ride) text = t('Steig in den Wagen: {text}', { text: st.text });
+    else if (st.type === 'drive' && !this.player.inVehicle) text = t('{text} (Fahrzeug knacken: {vehicle})', { text: st.text });
+    if (a.waiting) text = t('Warte auf den Donner …');
     if (st.type === 'hold' && st.inVehicle && !this.player.inVehicle) text = t('{text} (im Fahrzeug)', { text: st.text });
     return {
       title: a.job.name,
@@ -1142,8 +1445,10 @@ export class MissionRunner {
       step: a.stepIdx + 1,
       steps: a.job.steps.length,
       text: withKeys(text),
-      dist: (st.type === 'goto' || st.type === 'drive') ? Math.round(a.dist || 0) : null,
+      dist: ride ? Math.round(Math.hypot(ride.x - this.player.pos.x, ride.z - this.player.pos.z)) : (st.type === 'goto' || st.type === 'drive' || a.phase === 'hin') ? Math.round(a.dist || 0) : null,
       progress,
+      label: st.duel && a.phase !== 'hin' && this.cb.castName ? this.cb.castName(st.enemies.bossWho) : null,
+      story: Boolean(a.job.story),
       timeLeft: a.job.timeLimit ? Math.max(0, Math.ceil(a.timeLeft)) : null
     };
   }

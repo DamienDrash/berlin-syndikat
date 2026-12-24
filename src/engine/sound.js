@@ -1,5 +1,6 @@
 // Ton: vollständig synthetisch (Web Audio), keine fremden Aufnahmen.
 // Kanäle: Effekte, Musik, Umgebung – jeweils mit eigener Lautstärke über einen Master.
+import { TAPES } from '../data/secrets/tapes.js';
 import { settings } from './settings.js';
 import { t } from '../i18n/index.js';
 
@@ -7,6 +8,8 @@ const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
 class PixelSound {
   constructor() {
+    this.tapes = [];     // Nummern der gefundenen Mixtapes
+    this.tapeAt = 0;
     this.enabled = true;
     this.ctx = null;
     this.bus = null;
@@ -16,7 +19,7 @@ class PixelSound {
     this.siren = null;
     this._hidden = false;
     settings.onChange(() => this._applyVolumes());
-    document.addEventListener('visibilitychange', () => {
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
       this._hidden = document.hidden;
       this._applyVolumes();
     });
@@ -58,6 +61,7 @@ class PixelSound {
   _tone(freq, duration = 0.08, type = 'square', vol = 0.05, delay = 0, out = 'sfx') {
     const ctx = this._ensureCtx();
     if (!ctx) return;
+    if (this.duck < 1) vol *= this.duck;          // leiser, solange im Radio jemand spricht
     const now = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -85,6 +89,7 @@ class PixelSound {
     const ctx = this._ensureCtx();
     if (!ctx) return;
     if (!this._nbuf) this._nbuf = this._noiseBuf(1);
+    if (this.duck < 1) vol *= this.duck;
     const now = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
     src.buffer = this._nbuf;
@@ -265,6 +270,74 @@ class PixelSound {
     }
   }
 
+  // Klangbild eines Kiezes: einzelne, leise Geräusche; near 0–1
+  kiezTone(kind, near, hour = 12) {
+    const A = 'ambient', v = near * near, r = Math.random(), night = hour < 6 || hour >= 22;
+    if (kind === 'werkstatt') {
+      if (night) return;
+      if (r < 0.6) for (let i = 0; i < 3 + r * 5; i++) { this._tone(1250, 0.07, 'triangle', 0.02 * v, i * 0.28, A); this._noise(0.03, 0.03 * v, 4200, i * 0.28, A, 'highpass'); }
+      else for (let i = 0; i < 12; i++) this._tone(190 + i * 9, 0.09, 'sawtooth', 0.009 * v, i * 0.07, A);       // Schlagschrauber
+    } else if (kind === 'ufer') {
+      if (r < 0.5) for (let i = 0; i < 3; i++) this._noise(0.7, 0.025 * v, 500 + i * 120, i * 0.55, A, 'bandpass');  // Plätschern
+      else if (!night) for (let i = 0; i < 3; i++) { this._tone(1500 - i * 130, 0.16, 'triangle', 0.012 * v, i * 0.2, A); this._tone(1150 - i * 90, 0.1, 'triangle', 0.01 * v, i * 0.2 + 0.1, A); }  // Möwe
+      else for (let i = 0; i < 4; i++) this._tone(240, 0.05, 'square', 0.006 * v, i * 0.12, A);                 // Frosch
+    } else if (kind === 'platte') {
+      if (night) { this._tone(2900, 0.05, 'sine', 0.004 * v, 0, A); return; }
+      if (r < 0.5) for (let i = 0; i < 7; i++) this._tone(i % 2 ? 900 : 1150, 0.03, 'triangle', 0.02 * v, i * (0.34 - i * 0.02), A);   // Tischtennis
+      else for (let i = 0; i < 3; i++) this._tone(620 + Math.random() * 500, 0.12, 'triangle', 0.009 * v, i * 0.16, A);               // Kinder rufen
+    } else if (kind === 'spaeti') {
+      if (r < 0.5) { this._tone(2300, 0.12, 'sine', 0.014 * v, 0, A); this._tone(3100, 0.1, 'sine', 0.01 * v, 0.02, A); }              // Flaschen
+      else { this._tone(1320, 0.18, 'sine', 0.014 * v, 0, A); this._tone(1050, 0.25, 'sine', 0.012 * v, 0.16, A); }                    // Ladenglocke
+    } else if (kind === 'markt') {
+      for (let i = 0; i < 4; i++) this._tone(210 + Math.random() * 190, 0.13, 'sawtooth', 0.008 * v, i * 0.15 + Math.random() * 0.05, A);  // Rufen
+      if (r < 0.4) this._noise(0.12, 0.02 * v, 3000, 0.7, A, 'bandpass');
+    } else if (!night) for (let i = 0; i < 4; i++) this._tone(2600 + Math.random() * 1200, 0.06, 'sine', 0.009 * v, i * 0.1, A);          // Spatzen
+  }
+
+  // Ein Takt Festmusik von weitem; gibt seine Länge in Sekunden zurück
+  feastBar(style, near) {
+    const st = RADIO.find((x) => x && x.style === style) || RADIO[3], s16 = 60 / st.bpm / 4;
+    if (!this.ctx) return 2;
+    this._bar = ((this._bar || 0) + 1) % st.prog.length;
+    const c = st.prog[this._bar], v = near * near;
+    for (let i = 0; i < 4; i++) {
+      this._tone(NOTE(c[0] - 12), s16 * 2.5, 'triangle', 0.05 * v, i * s16 * 4, 'ambient');
+      c.forEach((n) => this._tone(NOTE(n + 12), s16 * 2, 'triangle', 0.012 * v, (i * 4 + 2) * s16, 'ambient'));
+      this._tone(NOTE(c[(i * 2 + this._bar) % 3] + 24), s16 * 3, 'triangle', 0.018 * v, i * s16 * 4, 'ambient');
+    }
+    return s16 * 16;
+  }
+
+  // Durchsage: Erkennungston, dann eine Stimme ohne Worte (Silben aus Formanten). Die Musik tritt so lange zurück.
+  // Gibt die Dauer in Sekunden zurück; den Text zeigt die Oberfläche.
+  announce(text, kind) {
+    const ctx = this.ctx, secs = Math.min(9, 1.6 + text.length * 0.052);
+    if (!ctx) return secs;
+    this.talkUntil = ctx.currentTime + secs;
+    const jingle = { news: [523, 659, 784], traffic: [784, 784, 1047], ad: [659, 880, 659], market: [440, 554, 659], weather: [587, 494, 587], filler: [494, 587, 740] }[kind] || [523, 659, 784];
+    jingle.forEach((f, i) => this._tone(f, 0.16, 'triangle', 0.035, i * 0.13, 'music'));
+    const base = kind === 'ad' ? 185 : kind === 'traffic' ? 150 : 120;
+    let at = 0.62;
+    const words = text.split(' ');
+    for (const w of words) {
+      const syl = Math.max(1, Math.round(w.length / 3.4));
+      for (let i = 0; i < syl && at < secs - 0.3; i++) {
+        const h = (w.charCodeAt(i % w.length) * 7 + i * 13) % 10, now = ctx.currentTime + at, len = 0.09 + (h % 4) * 0.015;
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(base * (1 + h * 0.022), now);
+        o.frequency.linearRampToValueAtTime(base * (/[.!?]$/.test(w) ? 0.82 : 1), now + len);
+        g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.07, now + 0.02); g.gain.linearRampToValueAtTime(0.0001, now + len);
+        [420 + h * 38, 1100 + ((h * 3) % 10) * 110].forEach((f) => { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 6; o.connect(b); b.connect(g); });
+        g.connect(this.bus.music);
+        o.start(now); o.stop(now + len + 0.02);
+        at += len + 0.018;
+      }
+      at += /[.!?,:]$/.test(w) ? 0.2 : 0.035;
+    }
+    return secs;
+  }
+
   // Wetter: Regen als helles Rauschen, Wind als schwankendes Heulen; drinnen und im Auto dumpf und leiser
   setWeather(w, inside) {
     const rain = w ? w.rain : 0, wind = w ? Math.max(0, w.wind - 0.3) / 0.7 : 0;
@@ -309,11 +382,12 @@ class PixelSound {
     const tick = () => {
       if (!this.music) return;
       const m = this.music;
-      const st = this.station ? RADIO[this.station] : null;
+      let st = this.special || (this.station ? RADIO[this.station] : null);   // special: eigene Musik eines Geheimnisses
+      if (st && st.style === 'tape') st = { ...TAPES[this.tapes[this.tapeAt % this.tapes.length] ?? 0], style: 'tape' };
       const s16 = 60 / (st ? st.bpm : 84 + m.intensity * 18) / 4;
       while (m.next < ctx.currentTime + 0.25) {
         if (!st) this._musicStep(m.step, m.next, s16, m.intensity);
-        else if (st.style !== 'off') this._radioStep(st, m.step, m.next, s16);
+        else if (st.style !== 'off') { this.duck = m.next < (this.talkUntil || 0) ? 0.22 : 1; this._radioStep(st, m.step, m.next, s16); this.duck = 1; }
         m.next += s16;
         m.step = (m.step + 1) % 64;
       }
@@ -338,6 +412,7 @@ class PixelSound {
 
   // Radio im Fahrzeug: 0 = Spielmusik (zu Fuß), sonst Sender aus RADIO
   setStation(i) {
+    if (i === TAPE_STATION && !this.tapes.length) i = 1;
     this.station = i;
     if (i && this.ctx) this._noise(0.25, 0.03, 3000, 0, 'music', 'bandpass'); // Rauschen beim Umschalten
   }
@@ -348,7 +423,19 @@ class PixelSound {
     const bar = Math.floor(step / 16) % st.prog.length;
     const chord = st.prog[bar];
     const M = 'music';
-    if (st.style === 'techno') {
+    if (st.style === 'tape') {
+      const sw = st.swing && s % 4 === 2 ? s16 * st.swing : 0, on = (row) => (row[s] === 'x' ? 1 : row[s] === 'o' ? 0.45 : 0);
+      const kick = on(st.kick), snare = on(st.snare), hat = on(st.hat), b = st.bass[s], l = st.lead[s];
+      const note = (d) => (d === '3' ? chord[0] + 12 : chord[Number(d)]);
+      if (kick) { this._tone(54, 0.2, 'sine', 0.1 * kick, delay, M); this._tone(108, 0.035, 'sine', 0.045 * kick, delay, M); }
+      if (snare) this._noise(0.1, 0.045 * snare, 2100, delay + sw, M, 'bandpass');
+      if (hat) this._noise(0.03, 0.02 * hat, 8200, delay + sw, M, 'highpass');
+      if (b !== '.') this._tone(NOTE(note(b) - 12), s16 * 2.2, 'triangle', 0.075, delay, M);
+      if (s === 0) chord.forEach((n) => this._tone(NOTE(n + 12), s16 * 13, 'sine', 0.011, delay, M));
+      // die Melodie setzt jeden vierten Takt aus, damit sie nicht leiert
+      if (l !== '.' && bar !== 3) this._tone(NOTE(note(l) + 24), s16 * 1.9, st.wave, st.wave === 'sine' ? 0.03 : st.wave === 'triangle' ? 0.026 : 0.012, delay + sw, M);
+      if (s === 0) this._noise(0.4, 0.004, 5200, delay, M, 'highpass');   // Bandrauschen
+    } else if (st.style === 'techno') {
       if (s % 4 === 0) { this._tone(50, 0.16, 'sine', 0.11, delay, M); this._tone(100, 0.03, 'sine', 0.05, delay, M); }
       if (s % 4 === 2) this._noise(0.05, 0.03, 9000, delay, M, 'highpass');
       if (s === 4 || s === 12) this._noise(0.1, 0.035, 1800, delay, M, 'bandpass');
@@ -396,7 +483,10 @@ export const RADIO = [
   { name: 'Spree Swing', bpm: 116, style: 'swing', prog: [[50, 53, 57], [43, 47, 50], [48, 52, 55], [45, 48, 52]] },
   { name: 'Schlagerwelle Ost', bpm: 124, style: 'schlager', prog: [[48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48]] },
   { name: t('Funkscanner'), bpm: 90, style: 'scanner', prog: [[45, 48, 52]] },
-  { name: t('Radio aus'), bpm: 90, style: 'off', prog: [[45, 48, 52]] }
+  { name: t('Radio aus'), bpm: 90, style: 'off', prog: [[45, 48, 52]] },
+  { name: t('Mixtape'), bpm: 90, style: 'tape', prog: [[45, 48, 52]] }   // nur mit gefundenen Bändern
 ];
+
+export const TAPE_STATION = RADIO.length - 1;
 
 export const sfx = new PixelSound();

@@ -1,6 +1,6 @@
 # ROADMAP · Berlin Syndikat
 
-**Stand:** 2026-12-10 · **Fortschritt: 97 %** (gewichtet, belegt)
+**Stand:** 2026-12-24 · **Fortschritt: 97 %** (gewichtet, belegt)
 
 Browserspiel ab 18: selbst auf der echten Karte Berlins spielen und gleichzeitig ein Syndikat vom Einzelgänger zur Großfamilie führen. „Fertig“ heißt: öffentlich auf GitHub Pages spielbar, rechtlich sauber gekennzeichnet, ausbalanciert und getestet.
 
@@ -15,9 +15,15 @@ Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 - [x] **M1.5 Haft-Folgen (geschwächt, Beobachtung)** — Beleg: Test „U-Haft und Beobachtung“ grün, Commit `b823bae`
 - [x] **M1.6 Aufstieg ohne Festfahren** — Beleg: Tests „Kein Festfahren im Aufstieg“ grün, Commit `31af7ff`
 - [x] **M1.7 Zusätzliche Aufträge** — Beleg: 6 neue Aufträge, Katalog-Test grün, Commit `81c8293`
-- [x] **M1.8 Balance** — Beleg: `npm run sim:balance` 4/4 Vorleben siegen an Tag 93–130 (Stufe 5), nie pleite (2026-12-10), Commit `6948dde`
+- [x] **M1.8 Balance** — Beleg: `npm run sim:balance` 4/4 Vorleben siegen an Tag 93–130 (Stufe 5), nie pleite (2026-12-10), Commit `6948dde`; mit neuem Computerspieler und Hürden 7.000/18.000 Respekt: ohne Geschichten 100/100 Siege, Median 5,7 h (3,3–7,3), mit Geschichten 60/60 Siege, Median 5,0 h (3,1–6,8), nie pleite (2026-12-24, Commit `cc25eaf`)
 - [x] **M1.9 Englische Sprachfassung** — `src/i18n/`: Deutsch bei deutscher Browsersprache, sonst Englisch, umschaltbar in den Einstellungen; README.en.md
 - [x] **M1.10 Iso-Pixel-Stil** — Etappe 1 (Straße, ein Innenraum) und Etappe 2 (Figuren, Fahrzeuge, Hausaufschnitt, Wahrzeichen, Ufer, Parks, drei weitere Innenräume) und Etappe 3 (Nachbesserungen: Eingänge, Raumdetails, Club, Torhäuser, Schnittflächen, Brückenpfeiler, belebte Straße nach Ortssprung) — Beleg: [PR 1](https://github.com/DamienDrash/berlin-syndikat/pull/1), Commit `41874d5`. Regeln: [docs/stil-iso-pixel.md](docs/stil-iso-pixel.md)
+- [~] **M1.11 Geschichten** — neun Bekannte mit je fünf Kapiteln und sieben Vorleben mit je zwei, zusammen 59 Kapitel, Deutsch und Englisch, alles freiwillig. Beleg: Tests in `tests/story.test.js` grün, alle 59 Kapitel mit einem Testspieler im Browser durchlaufen (2026-12-24), Branch `feature/geschichten`, veröffentlicht mit 2.0.0 (2026-12-24)
+- [~] **M1.12 Geheimes Berlin** — 60 Kameras, 12 Mixtapes, 24 Aufkleber, 15 Geheimnisse, sieben eigene Bauwerke, Reiter „Geheimes“ in der Akte, Deutsch und Englisch. Beleg: Tests in `tests/secrets.test.js` grün, jedes Geheimnis einmal im Browser ausgelöst (2026-12-24), Branch `feature/geheimes-berlin`, veröffentlicht mit 2.0.0 (2026-12-24)
+- [~] **M1.13 Lebendige Straße** — 35 Ereignisse mit Nachgeschichte, 26 Begegnungen, 12 Wetter- und Zeitaufträge, 20 Bewohner, 225 Sätze, Radio, Morgenzeitung, Märkte und Feste, sechs Räume, Schwarzmarkt je Bezirk. Beleg: Tests in `tests/street.test.js` grün, Branch `feature/lebendige-strasse`, veröffentlicht mit 2.0.0 (2026-12-24)
+- [~] **M1.14 Große Coups** — fünf Coups mit Ausspähen, Pinnwand, drei Wegen, sieben Räumen, Wendung und Nachspiel, Deutsch und Englisch. Beleg: Tests in `tests/coups.test.js` grün, alle fünf Coups im Browser bis zur Abrechnung gespielt (2026-12-24), Branch `feature/coups`, veröffentlicht mit 2.0.0 (2026-12-24)
+- [~] **M1.15 Crew, Rivalen und Finale** — Crew mit Eigenschaften, Bindungen und 12 persönlichen Aufträgen, acht Rivalen mit je drei Begegnungen und drei Wegen, Ermittlerin mit Mustererkennung, letzte Woche mit vier Enden und Rückblick, 50 Erfolge. Beleg: Tests in `tests/crew.test.js` grün, alle Rivalen-, Crew- und Finalkapitel im Browser durchlaufen (2026-12-24), Branch `feature/crew-endspiel`, veröffentlicht mit 2.0.0 (2026-12-24)
+- [~] **M1.16 Gemeinsam spielen** — lokaler Prototyp: bis zu vier Leute in einer Stadt, gleichzeitig oder zeitversetzt, Konzept in `docs/mehrspieler.md`. Beleg: `tests/multi.test.js` grün, mit zwei Fenstern im Browser geprüft (2026-12-24), Branch `feature/mehrspieler`. Offen: Verbindung über das Internet (Offene Frage 15)
 
 ## M2 · Stabilität und Qualität · Gewicht 15 · erfüllt: 13
 
@@ -53,7 +59,7 @@ Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 
 - [x] **M6.1 Textgröße, Farbsehschwäche, weniger Bewegung, Tastenbelegung** — Beleg: Menü → Einstellungen
 - [x] **M6.2 Ton mit Kanälen und Musik** — Beleg: `src/engine/sound.js`, Commit `cda51ae`
-- [x] **M6.3 Einführung** — Beleg: `src/ui/tutorial.js`, Fenstertest Schritte 1–4 abgehakt
+- [x] **M6.3 Einführung** — Beleg: `src/ui/tutorial.js`, Hassans erstes Kapitel führt in die Steuerung ein, „Sofort spielen“ im Titelmenü; mit frischem Speicher per Eingabeereignissen gespielt (2026-12-24): erstes Gespräch nach unter 10 s, Kapitel 1 nach 7:27 min (Tastatur) und 7:27 min (Touch-Ansicht 812×375)
 - [x] **M6.6 Einheitliche Retro-Gestaltung (Holz/Papier-Oberfläche, Pixelwelt mit Konturen, warme Tageszeiten, Akte statt Seitenleisten)** — Beleg: Commits `d0b123c`, `e85e756`, `docs/screenshots/*`
 - [x] **M6.4 Animationen und Schaden** — Treffer-Aufblitzen, Umfallen, Ein-/Aussteigen, Panik; Fahrzeuge mit Rauch, Feuer, Explosion — Beleg: `src/engine/effects.js`, Browsertest 2026-12-10
 - [x] **M6.5 Bedienung per Gamepad und Touch** — Gamepad (Standardbelegung) und Touch (Stick, Knöpfe, Gesten), Handy-Querformat; Menüs per Maus/Touch

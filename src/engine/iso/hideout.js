@@ -38,6 +38,9 @@ export class Hideout {
     this.heading = Math.PI / 2;
   }
 
+  // Räume, deren Modelle erst nach dem Start geladen werden: { id, build, x, z, enter, color }
+  addRooms(list) { list.forEach((r) => this.rooms.push({ ...r, home: { x: r.x, z: r.z }, door: null, scan: -1 })); }
+
   get doors() { return this.rooms.filter((r) => r.door).map((r) => r.door); }
 
   // Eingang in Sichtweite der Figur (die Türen liegen weiter auseinander als dieser Umkreis)
@@ -102,15 +105,41 @@ export class Hideout {
 
   _atRoomDoor() { return Math.hypot(this.pos.x + W / 2, this.pos.z - DOOR_Z) < REACH; }
 
+  // Im Hinterzimmer kann man Zeit absitzen
+  // Spiegel neben der Tür: Aussehen und Namen ändern
+  _atMirror() {
+    const m = this.room.plan.mirror;
+    if (!m || !this.onMirror) return false;
+    const d = Math.hypot(this.pos.x - m.x, this.pos.z - m.z);
+    return d < 2 && d < Math.hypot(this.pos.x + W / 2, this.pos.z - DOOR_Z);
+  }
+
+  // Stelle im Raum, an der die Aktionstaste etwas auslöst
+  _spot() {
+    const s = this.onSpot && this.room.plan.spots;
+    return (s && s.find((q) => Math.hypot(this.pos.x - q.x, this.pos.z - q.z) < q.r)) || null;
+  }
+
+  _canWait() { return this.room.id === 'hinterzimmer' && Boolean(this.onWait); }
+
   hint() {
-    if (this.active) return this._atRoomDoor() ? { action: 'interact', text: t('Zurück auf die Straße'), anchor: { x: this.pos.x, y: 4.1, z: this.pos.z } } : null;
+    if (this.active) {
+      const anchor = { x: this.pos.x, y: 4.1, z: this.pos.z };
+      if (this.guest) { const text = this.guest.hint(); return text ? { action: 'interact', text, anchor } : null; }
+      if (this._atMirror()) return { action: 'interact', text: t('In den Spiegel schauen'), anchor };
+      if (this._atRoomDoor()) return { action: 'interact', text: t('Zurück auf die Straße'), anchor };
+      const spot = this._spot();
+      if (spot) return { action: 'interact', text: t(spot.text), anchor };
+      return this._canWait() ? { action: 'interact', text: t('Hinsetzen und warten'), anchor } : null;
+    }
     const r = this._streetRoom();
     return r ? { action: 'interact', text: t(r.enter), anchor: { x: r.door.x, y: 5.4, z: r.door.z } } : null;
   }
 
   // Aktionstaste: hinein oder hinaus. true = Eingabe verbraucht
   interact() {
-    if (this.active) { if (this._atRoomDoor()) this.leave(); return true; }
+    if (this.active && this.guest) { this.guest.interact(); return true; }
+    if (this.active) { if (this._atMirror()) this.onMirror(); else if (this._atRoomDoor()) this.leave(); else if (this._spot()) this.onSpot(this._spot().act); else if (this._canWait()) this.onWait(); return true; }
     const r = this._streetRoom();
     if (!r) return false;
     const w = this.world;
@@ -126,16 +155,35 @@ export class Hideout {
   enter(id = 'hinterzimmer') {
     const r = this.room = this.rooms.find((o) => o.id === id) || this.rooms[0];
     if (!r.scene) this._build(r);
+    if (r.plan.refresh) r.plan.refresh(this.flags ? this.flags() : {}, this.secrets ? this.secrets() : null);
     this.pos.set(-W / 2 + 1.4, 0, DOOR_Z);
     this.heading = Math.PI / 2;
-    const look = this.world.player.look;
-    if (look) r.crowd.setLook(0, { ...look, hair: look.bald ? look.skin : look.hair });
+    this.dress();
     this.active = true;
     this.world.fireHeld = false;
     this.resize();
   }
 
-  leave() { this.active = false; }
+  // Eigene Figur im Raum so anziehen wie auf der Straße
+  dress() {
+    const look = this.world.player.look, r = this.room;
+    if (look && r && r.crowd) r.crowd.setLook(0, { ...look, hair: look.bald ? look.skin : look.hair });
+  }
+
+  leave() { this.active = false; this.guest = null; }
+
+  // Raum ohne Tür zur Straße, nur für einen Einbruch: guest führt Regie (engine/coup/raid.js)
+  enterSet(def, guest, start) {
+    const r = this.room = def;
+    if (!r.scene) this._build(r);
+    this.staged = true;
+    this.guest = guest;
+    this.pos.set(start[0], 0, start[1]);
+    this.dress();
+    this.active = true;
+    this.world.fireHeld = false;
+    this.resize();
+  }
 
   // --- Raum ------------------------------------------------------------------
 
@@ -183,6 +231,8 @@ export class Hideout {
     this.cam.updateProjectionMatrix();
   }
 
+  get yaw() { return YAW; }
+
   _free(x, z) {
     const r = 0.45;
     if (x < -W / 2 + r || x > W / 2 - r || z < -D / 2 + r || z > D / 2 - r) return false;
@@ -190,7 +240,7 @@ export class Hideout {
   }
 
   update(dt, time, keys) {
-    if (this.world.missions.active || this.world.mode !== 'street') { this.leave(); return; }
+    if ((this.world.missions.active && !this.staged) || this.world.mode !== 'street') { this.leave(); return; }
     let f = (keys.has('up') ? 1 : 0) - (keys.has('down') ? 1 : 0);
     let r = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0);
     if (!f && !r) { r = keys.analog.x; f = -keys.analog.y; }
@@ -204,6 +254,8 @@ export class Hideout {
       if (this._free(this.pos.x, this.pos.z + dz * v)) this.pos.z += dz * v;
       this.heading = Math.atan2(dx, dz);
     }
+    if (this.guest) this.guest.update(dt, time, { moving, sprint: keys.has('sprint') });
+    if (!this.active) return;
     const { crowd, plan } = this.room;
     const lively = !settings.values.reduceMotion;
     const p = this._proxy;

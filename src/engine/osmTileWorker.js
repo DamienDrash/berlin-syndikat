@@ -4,7 +4,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import { S } from './iso/surfaceCodes.js';
 import { placeProps } from './iso/propPlacement.js';
 import { pierNotches } from './iso/piers.js';
-import { siteAt, SITES, LANDMARK_ID, STONE_CAP } from './iso/landmarkSites.js';
+import { inClearing, siteAt, SITES, LANDMARK_ID, STONE_CAP } from './iso/landmarkSites.js';
 
 const TILE = 500;
 
@@ -638,7 +638,24 @@ function addStyled(buf, rings, h, minH, style) {
       const p = (s, y) => [a.x + ux * s + nx * off, y, a.y + uz * s + nz * off];
       addFace(buf, [p(s0, y0), p(s1, y0), p(s1, y1), p(s0, y1)], col, ref);
     };
-    face(0, len, minH, top, 0, style === 'waben' ? beton : brick, style === 'waben' ? S.WABEN : S.BRICK);
+    face(0, len, minH, top, 0, style === 'waben' || style === 'station' ? beton : brick, style === 'waben' ? S.WABEN : style === 'station' ? S.PLASTER : S.BRICK);
+    if (style === 'festung') {
+      // Bastionsmauer: Werksteinkante, Gesims und schmale Scharten
+      face(0, len, h * 0.86, h * 0.9, 0.14, stone, S.PLAIN);
+      face(0, len, minH, minH + 0.9, 0.12, stone, S.PLAIN);
+      for (let s = 4; s < len - 3; s += 9) face(s - 0.3, s + 0.3, h * 0.45, h * 0.62, 0.08, dark, S.PLAIN);
+      return;
+    }
+    if (style === 'station') {
+      // Leere Fensterhöhlen und großflächige, abstrakte Wandfarben
+      const spray = ['#d9922c', '#5e958c', '#c2352a', '#f2bd48', '#875180', '#3a659a'].map(hexToRgb);
+      for (let s = 3, q = i * 5; s < len - 2; s += 5.5, q++) {
+        face(s - 1.5, s + 1.5, h * 0.55, h * 0.8, 0.08, dark, S.PLAIN);
+        if (q % 3) face(s - 2.4, s + 1.2 + (q % 4) * 0.5, 0.4, 2.2 + (q % 5) * 0.55, 0.1, spray[q % 6], S.PLAIN);
+        if (q % 3 === 1) face(s - 1.2, s + 0.6, 1.0, 2.0 + (q % 2), 0.14, spray[(q + 3) % 6], S.PLAIN);
+      }
+      return;
+    }
     if (style !== 'arkaden') return;
     const n = Math.floor(len / 5.2);
     for (let k = 0; k < n; k++) {
@@ -1009,10 +1026,13 @@ function buildTile(key, data) {
 
   // Bäume: echte Einzelbäume + zufällige Bäume in Parks/Wäldern
   const trees = new Buf(false, true, true);
+  const treeAt = [];                       // Standorte [x, z, …], damit Figuren nicht unter Kronen verschwinden
   const tr = data.t || [];
   for (let i = 0; i < tr.length; i += 3) {
     const x = ox + tr[i] / 10, z = oz + tr[i + 1] / 10;
+    if (inClearing(x, z)) continue;
     addTree(trees, x, z, tr[i + 2], hash(x, z));
+    treeAt.push(x, z);
   }
   let budget = 1800;
   (data.g || []).forEach(([kind, ringsF]) => {
@@ -1034,7 +1054,8 @@ function buildTile(key, data) {
       let inHole = false;
       for (let hI = 1; hI < rings.length; hI++) if (pointInRing2(x, z, rings[hI])) { inHole = true; break; }
       if (inHole) continue;
-      addTree(trees, x, z, kind === 1 ? 16 + rnd() * 10 : 0, rnd());
+      const height = kind === 1 ? 16 + rnd() * 10 : 0, form = rnd();
+      if (!inClearing(x, z)) { addTree(trees, x, z, height, form); treeAt.push(x, z); }
       n--; budget--;
     }
   });
@@ -1048,9 +1069,15 @@ function buildTile(key, data) {
     key,
     props,
     trees: trees.out(),
+    treeAt: new Float32Array(treeAt),
     walls: walls.out(),
     roofs: roofs.out(),
     flat: flat.out(),
+    // Wasserflächen für Abfragen: Außenring und Inseln in Weltmetern
+    water: waters.map((rings) => {
+      const x = rings[0].map((p) => (Array.isArray(p) ? p[0] : p.x)), z = rings[0].map((p) => (Array.isArray(p) ? p[1] : p.y ?? p.z));
+      return { bb: [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)], rings: rings.map((r) => Float32Array.from(r.flatMap((p) => (Array.isArray(p) ? [p[0], p[1]] : [p.x, p.y ?? p.z])))) };
+    }),
     collision,
     roads,
     rails
@@ -1066,7 +1093,7 @@ function pointInFlat(x, z, r) {
 }
 
 function transferables(res) {
-  const list = [res.props.buffer];
+  const list = [res.props.buffer, res.treeAt.buffer];
   ['walls', 'roofs', 'flat', 'trees'].forEach((k) => {
     const b = res[k];
     [b.pos, b.nrm, b.uv, b.col, b.cell, b.bld, b.idx].forEach((a) => { if (a) list.push(a.buffer); });

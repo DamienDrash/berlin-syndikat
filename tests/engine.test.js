@@ -1,6 +1,20 @@
 import { describe, it, expect } from 'vitest';
 import { makeEngine, autoEvents, advance } from './helpers.js';
 
+describe('Geldwäsche', () => {
+  it('lässt genug Schwarzgeld für Löhne und Beamte in der Kasse', () => {
+    const { engine } = makeEngine();
+    autoEvents(engine);
+    const s = engine.state;
+    s.tier = 4;
+    engine.getDailySummary = () => ({ racket: 0, clean: 0, launderCap: 50000, tasks: 0, crewWages: 1000, officialWages: 800, upkeep: 200, overhead: 0, heatDelta: 0, respectDaily: 0 });
+    s.dirtyCash = 10000; s.cleanCash = 0; s.hour = 1;
+    advance(engine, 12);
+    expect(s.dirtyCash).toBeCloseTo(6000);
+    expect(s.cleanCash).toBeCloseTo(3400);
+  });
+});
+
 describe('U-Haft und Beobachtung', () => {
   it('zieht die Schusswaffe ein und entlässt geschwächt unter Beobachtung', () => {
     const { engine } = makeEngine({ background: 'ex_soldat' });
@@ -102,8 +116,9 @@ describe('Wirtschaft über 30 Tage', () => {
 
 describe('Rivalen untereinander', () => {
   it('Kriege halten über Tage, statt sofort zu enden', () => {
+    // Viele Läufe, damit nicht der Zufall einzelner Kriege entscheidet
     let ended = 0, started = 0, durations = [];
-    for (let run = 0; run < 6; run++) {
+    for (let run = 0; run < 40; run++) {
       const { engine } = makeEngine();
       autoEvents(engine);
       const alive = engine.state.rivals.filter((r) => r.alive);
@@ -118,13 +133,14 @@ describe('Rivalen untereinander', () => {
       if (warDays < 20) ended += 1;
     }
     const avg = durations.reduce((a, b) => a + b, 0) / durations.length;
-    expect(started).toBe(6);
+    expect(started).toBe(40);
     expect(avg).toBeGreaterThan(8);   // vorher: Kriege endeten oft nach 1-2 Tagen
   });
 
   it('Bündnisse halten im Schnitt über eine Woche', () => {
+    // Viele Läufe, damit nicht der Zufall einzelner Bündnisse entscheidet
     const durations = [];
-    for (let run = 0; run < 8; run++) {
+    for (let run = 0; run < 40; run++) {
       const { engine } = makeEngine();
       autoEvents(engine);
       const [a, b] = engine.state.rivals.filter((r) => r.alive);

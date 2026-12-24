@@ -27,6 +27,16 @@ const HANDLING = {
 };
 
 // Spielfigur: zu Fuß oder in jedem Fahrzeug, das sie geklaut hat
+export function freeSpot(free, x, z, reach = 8) {
+  for (let r = 0.5; r <= reach; r += 0.5) {
+    for (let k = 0; k < 16; k++) {
+      const q = { x: x + Math.sin(k * Math.PI / 8) * r, z: z + Math.cos(k * Math.PI / 8) * r };
+      if (free(q.x, q.z)) return q;
+    }
+  }
+  return null;
+}
+
 export class StreetPlayer {
   constructor(scene, startX, startZ) {
     this.scene = scene;
@@ -99,6 +109,7 @@ export class StreetPlayer {
     this.vehicleMaxHp = PLAYER_VEH_HP[type] || 130;
     this.vehicleHp = hp === null ? this.vehicleMaxHp : Math.max(1, Math.min(this.vehicleMaxHp, hp));
     this.vehicleBurn = 0;
+    this.vehicleTough = 1;
     this.fwdSpeed = 0; this.vel.x = 0; this.vel.z = 0; this.steer = 0;
     this.tintVehicle();
     // Animation: Figur geht von der Fahrertür hinein, das Auto federt ein
@@ -117,7 +128,7 @@ export class StreetPlayer {
 
   damageVehicle(dmg) {
     if (!this.inVehicle) return false;
-    this.vehicleHp -= dmg;
+    this.vehicleHp -= dmg / (this.vehicleTough || 1);
     this.tintVehicle();
     this.anim = this.anim || { kind: 'bump', t: 0, dur: 0.22 };
     return this.vehicleHp <= 0;
@@ -154,7 +165,7 @@ export class StreetPlayer {
     mesh.position.y = 0;
     mesh.rotation.y = this.heading;
     this.scene.add(mesh);
-    this.parked = { mesh, type, color: this.vehicleColor, x: this.pos.x, z: this.pos.z, hp: this.vehicleHp, maxHp: this.vehicleMaxHp, burn: this.vehicleBurn || 0 };
+    this.parked = { mesh, type, color: this.vehicleColor, x: this.pos.x, z: this.pos.z, hp: this.vehicleHp, maxHp: this.vehicleMaxHp, burn: this.vehicleBurn || 0, tough: this.vehicleTough };
     // neben das Fahrzeug treten
     const twoWheel = this.inVehicle === 'bike';
     this.pos.x += Math.cos(this.heading) * 1.8;
@@ -175,6 +186,7 @@ export class StreetPlayer {
     this.group.rotation.y = this.heading;
     this.group.position.copy(this.pos);
     this.enterVehicle(p.type, p.color, p.hp);
+    this.vehicleTough = p.tough || 1;
     this.vehicleBurn = p.burn || 0;
     return true;
   }
@@ -395,6 +407,11 @@ export class StreetPlayer {
     this.vel.z += (fz * f - this.vel.z) * g;
     this.drift = Math.abs(this.vel.x * fz - this.vel.z * fx); // Querrutschen in m/s
 
+    // Steht der Wagen doch einmal in einer Wand, rückt er auf den nächsten freien Fleck
+    if (canStandAt && !canStandAt(this.pos.x, this.pos.z)) {
+      const q = freeSpot(canStandAt, this.pos.x, this.pos.z);
+      if (q) { this.pos.x = q.x; this.pos.z = q.z; }
+    }
     let nx = this.pos.x + this.vel.x * dt;
     let nz = this.pos.z + this.vel.z * dt;
     if (bounds) {

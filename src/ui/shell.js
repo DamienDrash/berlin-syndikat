@@ -75,6 +75,7 @@ export class Shell {
   open(view, push = true) {
     if (push && this.view && this.view !== view) this.stack.push(this.view);
     this.view = view;
+    this.confirmQuick = false;
     this.elBackdrop.classList.remove('hidden');
     this.elBackdrop.classList.toggle('title-mode', view === 'title' || view === 'age');
     this._render();
@@ -98,7 +99,7 @@ export class Shell {
   }
 
   _syncPause() {
-    const paused = Boolean(this.view) || this.creatorOpen() || Boolean(this.ui && this.ui.journalOpen);
+    const paused = Boolean(this.view) || this.creatorOpen() || Boolean(this.ui && (this.ui.journalOpen || this.ui.story?.open));
     this.engine.paused = paused;
     this.world.paused = paused;
     if (this.reporter) this.reporter.breadcrumb('menu', this.view || 'spiel');
@@ -133,7 +134,7 @@ export class Shell {
 
   // Wird von der Welt bei ESC/P aufgerufen
   togglePause() {
-    if (this.creatorOpen()) return;
+    if (this.creatorOpen()) { document.getElementById('btn-creator-back').click(); return; }
     if (this.view) this.back();
     else this.open('pause');
   }
@@ -149,7 +150,8 @@ export class Shell {
       settings: () => this._settingsHtml(),
       legal: () => this._legalHtml(),
       errors: () => this._errorsHtml(),
-      crash: () => this._crashHtml()
+      crash: () => this._crashHtml(),
+      multi: () => (this.multi ? this.multi.html() : '')
     }[v];
     this.elBox.className = `shell-box pixel-panel view-${v}`;
     this.elBox.innerHTML = html ? html() : '';
@@ -190,7 +192,9 @@ export class Shell {
         ${err}
         <div class="title-menu">
           ${latest ? `<button class="px-btn primary lg" data-shell="continue">${t('WEITERSPIELEN')}<small>${esc(meta?.bossName || '')} · ${t('Tag {day}', { day: meta?.day || '?' })} · ${esc(TIERS[(meta?.tier || 1) - 1]?.name || '')}</small></button>` : ''}
-          <button class="px-btn ${latest ? '' : 'primary'} lg" data-shell="new">${t('NEUES SPIEL')}</button>
+          <button class="px-btn ${latest ? '' : 'primary'} lg" data-shell="quick">${this.confirmQuick ? t('WIRKLICH NEU ANFANGEN?') : t('SOFORT SPIELEN')}<small>${this.confirmQuick ? t('Überschreibt den automatischen Spielstand') : t('Fertige Figur, los geht es an der Sonnenallee')}</small></button>
+          <button class="px-btn lg" data-shell="new">${t('EIGENE FIGUR ERSTELLEN')}</button>
+          <button class="px-btn lg" data-shell="multi">${t('GEMEINSAM SPIELEN')}<small>${t('Prototyp: bis zu vier Leute, eine Stadt')}</small></button>
           <button class="px-btn lg" data-shell="slots" ${store.hasAny() ? '' : 'disabled'}>${t('SPIELSTAND LADEN')}</button>
           <button class="px-btn lg" data-shell="settings">${t('EINSTELLUNGEN')}</button>
           <button class="px-btn lg" data-shell="legal">${t('IMPRESSUM · DATENSCHUTZ · LIZENZEN')}</button>
@@ -208,6 +212,7 @@ export class Shell {
         <div class="title-menu">
           <button class="px-btn primary lg" data-shell="resume">${t('WEITER')}</button>
           <button class="px-btn lg" data-shell="slots">${t('SPEICHERN / LADEN')}</button>
+          ${this.multi && this.multi.session.active ? `<button class="px-btn lg" data-shell="multi">${t('GEMEINSAME STADT')}</button>` : ''}
           <button class="px-btn lg" data-shell="settings">${t('EINSTELLUNGEN')}</button>
           <button class="px-btn lg" data-shell="help">${t('HILFE & STEUERUNG')}</button>
           <button class="px-btn lg" data-shell="legal">${t('RECHTLICHES & LIZENZEN')}</button>
@@ -282,7 +287,7 @@ export class Shell {
         <select data-set="driveView">
           ${[['verfolger', 'Verfolger (hinter dem Fahrzeug)'], ['cockpit', 'Cockpit mit Spiegeln und Navi'], ['oben', 'Draufsicht (genordet)']].map(([id, l]) => `<option value="${id}" ${v.driveView === id ? 'selected' : ''}>${t(l)}</option>`).join('')}
         </select></label>
-        <p class="dim">${t('Klicke auf eine Taste und drücke die neue Belegung (ESC bricht ab). Zusätzlich: Linksklick = Angriff auf Mausziel, 1–9 = Waffe, Mausrad = Zoom.')}</p>
+        <p class="dim">${t('Klicke auf eine Taste und drücke die neue Belegung (ESC bricht ab). Zusätzlich: Linksklick = Angriff auf Mausziel, Rechtsklick = dorthin gehen oder fahren, 1–9 = Waffe, Mausrad = Zoom.')}</p>
         <div class="keymap">${ACTIONS.map((a) => {
           const ks = v.keys[a.id] || [];
           const btn = (slot) => {
@@ -411,10 +416,20 @@ export class Shell {
   // ------------------------------------------------------------------ Aktionen
   _act(a, d) {
     const store = this.engine.store;
+    if (a.startsWith('mp-')) { this.multi.act(a, d); return; }
     switch (a) {
       case 'age-ok': localStorage.setItem(AGE_KEY, '1'); this.open('title', false); break;
       case 'age-no': window.location.href = 'about:blank'; break;
       case 'continue': this._loadSlot(store.latestSlot()); break;
+      case 'quick':
+        // Ein neues Spiel überschreibt den automatischen Spielstand
+        if (store.meta().auto && !this.confirmQuick) { this.confirmQuick = true; this._render(); return; }
+        this.confirmQuick = false;
+        countPlay();
+        this.view = null; this.stack = [];
+        this.elBackdrop.classList.add('hidden');
+        this.ui.quickStart();
+        break;
       case 'new':
         countPlay();
         this.view = null; this.stack = [];
@@ -425,12 +440,14 @@ export class Shell {
       case 'resume': this.close(); break;
       case 'back': this.back(); break;
       case 'slots': this.open('slots'); break;
+      case 'multi': if (this.multi) this.open('multi'); else this.ui.toast(t('Einen Moment, das lädt noch.'), 'info'); break;
       case 'settings': this.open('settings'); break;
       case 'legal': this.open('legal'); break;
       case 'errors': this.open('errors'); break;
       case 'help': this.close(); this.ui.setTab('help'); break;
       case 'to-title':
         this.engine.save('auto');
+        if (this.multi) this.multi.session.leave();
         this.inGame = false;
         this.stack = [];
         this.open('title', false);
@@ -489,15 +506,23 @@ export class Shell {
     }
   }
 
-  _loadSlot(slot) {
+  // Im Spiel ankommen, nachdem ein Stand geladen ist
+  entered() {
+    countPlay();
+    this.inGame = true;
+    this.view = null; this.stack = [];
+    this.elBackdrop.classList.add('hidden');
+    this.ui._afterLoad();
+    this._syncPause();
+  }
+
+  enter(slot) { const ok = this.engine.load(slot); if (ok) this.entered(); else this.ui.toast(this.engine.store.lastError || t('Spielstand konnte nicht geladen werden.'), 'error'); return ok; }
+
+  async _loadSlot(slot) {
     if (!slot) return;
+    if (this.multi && this.multi.session.active) await this.multi.session.leave();
     if (this.engine.load(slot)) {
-      countPlay();
-      this.inGame = true;
-      this.view = null; this.stack = [];
-      this.elBackdrop.classList.add('hidden');
-      this.ui._afterLoad();
-      this._syncPause();
+      this.entered();
       const warn = this.engine.store.lastError;
       this.ui.toast(warn || t('Geladen: {slot}', { slot: slotName(slot) }), warn ? 'error' : 'success');
     } else {
@@ -508,6 +533,8 @@ export class Shell {
 
   _onChange(e) {
     const el = e.target;
+    if (el.dataset.mp) { this.multi.input(el); return; }
+    if (el.dataset.shellFile === 'mp-import' && el.files && el.files[0]) { this.multi.import(el.files[0]); return; }
     if (el.dataset.shellFile === 'import' && el.files && el.files[0]) {
       const slot = SLOTS.find((s) => s !== 'auto' && !this.engine.store.has(s)) || '3';
       el.files[0].text().then((text) => {
@@ -539,6 +566,7 @@ export class Shell {
 
   _onInput(e) {
     const el = e.target;
+    if (el.dataset.mp) { this.multi.input(el); return; }
     if (el.type !== 'range' || !el.dataset.set) return;
     settings.set(el.dataset.set, Number(el.value));
     const b = el.parentElement.querySelector('b');

@@ -1,3 +1,8 @@
+import { COLS, PICTURE, PIC_H, PIC_W, SPATZ, TILE } from '../data/secrets/spatz.js';
+import { CODE, EGGS } from '../data/secrets/eggs.js';
+import { TAPES } from '../data/secrets/tapes.js';
+import { STICKER_SITES, TAPE_SITES } from '../engine/secrets.js';
+import { tx } from '../data/story/dsl.js';
 import { OSM_OVERVIEW } from '../data/berlinMapGeo.js';
 import {
   TIERS, KIEZE, CREW_ROLES, CREW_OPS, RACKETS, RACKET_SLOTS, FRONTS, OFFICIALS, VICTORY
@@ -16,7 +21,9 @@ import { settings } from '../engine/settings.js';
 import { sfx } from '../engine/sound.js';
 import { iconSvg, hydrateIcons } from './icons.js';
 import { Windshield } from './windshield.js';
-import { portraitFor, portraitImg } from './portrait.js';
+import { whenText } from '../data/weatherJobs.js';
+import { portraitFor, portraitImg, faceOf } from './portrait.js';
+import { CAST, RIVAL_CAST } from '../data/story/cast.js';
 import { t, num, eur, LANG, LOCALE } from '../i18n/index.js';
 
 const fmtEur = eur;
@@ -42,11 +49,10 @@ export function inkColor(hex) {
 }
 
 // Porträt-Merkmale für die eigene Figur aus dem Charakter-Editor
-function bossPortraitOpts(look) {
+export function bossPortraitOpts(look) {
   if (!look) return {};
-  const head = styleFor(look)[0];
-  const hairStyle = { [HEAD.GLATZE]: 'glatze', [HEAD.LANG]: 'lang', [HEAD.DUTT]: 'lang', [HEAD.KAPPE]: 'kappe', [HEAD.MUETZE]: 'kappe' }[head] || 'kurz';
-  return { skin: look.skin, hair: look.hair, shirt: look.top, hairStyle, beard: false };
+  const [head, wear] = styleFor(look);
+  return { skin: look.skin, hair: look.hair, shirt: look.top, accent: look.accent, head, wear, locken: false, beard: false, scar: false, shades: false };
 }
 
 // Auswahl im Charakter-Editor; slot = Stelle in look.style (Kopf, Oberteil, Gepäck)
@@ -304,7 +310,7 @@ export class UIController {
     this.elMissionHud = $('mission-hud');
     this.mh = {
       cat: $('mh-cat'), title: $('mh-title'), step: $('mh-step'), text: $('mh-text'),
-      dist: $('mh-dist'), time: $('mh-time'), prog: $('mh-prog')
+      dist: $('mh-dist'), time: $('mh-time'), prog: $('mh-prog'), label: $('mh-label')
     };
   }
 
@@ -412,23 +418,90 @@ export class UIController {
 
     document.getElementById('btn-start-new').addEventListener('click', () => {
       sfx.levelUp();
+      if (this.creator.edit) { this._applyMirror(); return; }
       const orgName = document.getElementById('input-org-name').value;
       const bossName = document.getElementById('input-boss-name').value;
       const startKiez = document.getElementById('input-start-district').value;
-      this.engine.startNewGame({ orgName, bossName, homeKiezId: startKiez, look: this.creator.look, attrs: this.creator.attrs, background: this.creator.bg });
+      this.engine.startNewGame({ orgName, bossName, homeKiezId: startKiez, look: this.creator.look, attrs: this.creator.attrs, background: this.creator.bg, hold: Boolean(this.multi && this.multi.pending) });
       this._afterLoad();
       if (this.tutorial) this.tutorial.reset();
-      this.toast(t('{name} ist allein auf der Straße. Schau in deine Aufträge oder sprich Leute mit gelbem ! an.', { name: this.engine.state.bossName }), 'success');
+      if (this.story) this.story.beginIntro();
+      if (this.multi) this.multi.started();
+    });
+
+    // Auch wenn ein Eingabefeld oder eine Farbe den Fokus hat, schließt Esc das Fenster
+    this.elStartModal.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault(); e.stopPropagation();
+      document.getElementById('btn-creator-back').click();
     });
 
     document.getElementById('btn-creator-back').addEventListener('click', () => {
       sfx.click();
       this.elStartModal.classList.add('hidden');
-      if (this.shell) this.shell.open('title', false);
+      if (this.creator.edit) this._closeMirror();
+      else if (this.shell) this.shell.open('title', false);
     });
   }
 
+  // „Sofort spielen“: fertige Figur, Start ein paar Schritte vor Hassans Kiosk
+  quickStart() {
+    this.engine.startNewGame({ homeKiezId: 'sonnenallee', background: 'tuersteher' });
+    this._afterLoad();
+    if (this.tutorial) this.tutorial.reset();
+    if (this.story) this.story.beginIntro({ near: true });
+  }
+
+  // Spiegel im Hinterzimmer: Aussehen und Namen des laufenden Spiels ändern
+  openMirror() {
+    const c = this.creator, s = this.engine.state;
+    c.saved = { look: c.look, tab: c.tab };
+    c.edit = true;
+    c.look = { ...s.player.look, style: styleFor(s.player.look).slice() };
+    c.tab = 'look';
+    document.getElementById('input-boss-name').value = s.bossName;
+    document.getElementById('input-org-name').value = s.orgName;
+    this._creatorMode();
+    this._renderCreator();
+    this.elStartModal.classList.remove('hidden');
+    if (this.shell) this.shell._syncPause();
+  }
+
+  _creatorMode() {
+    const edit = Boolean(this.creator.edit);
+    this.elStartModal.classList.toggle('mirror', edit);
+    document.getElementById('creator-title').textContent = edit ? t('VOR DEM SPIEGEL') : t('WER BIST DU?');
+    document.getElementById('ct-name').textContent = edit ? t('Name') : t('Name & Kiez');
+    document.getElementById('btn-start-new').textContent = edit ? t('ÜBERNEHMEN') : t('SPIEL STARTEN');
+  }
+
+  _applyMirror() {
+    const s = this.engine.state, c = this.creator;
+    const name = (id) => document.getElementById(id).value.trim();
+    s.player.look = { ...c.look, style: c.look.style.slice() };
+    s.bossName = name('input-boss-name') || s.bossName;
+    s.orgName = name('input-org-name') || s.orgName;
+    const boss = s.crew.find((m) => m.uid === 'boss');
+    if (boss) boss.name = s.bossName;
+    this.world.player.setLook(s.player.look);
+    this.world.hideout.dress();
+    this.elStartModal.classList.add('hidden');
+    this._closeMirror();
+    this.engine.save('auto');
+  }
+
+  _closeMirror() {
+    const c = this.creator;
+    Object.assign(c, c.saved);
+    c.edit = false;
+    this._creatorMode();
+    this._renderCreator();
+    if (this.shell) this.shell._syncPause();
+    this.renderAll();
+  }
+
   openCreator() {
+    if (this.creator.edit) { Object.assign(this.creator, this.creator.saved, { edit: false }); this._creatorMode(); this._renderCreator(); }
     this.engine.state = this.engine._fresh({});
     this._fillStartSelect();
     this.elStartModal.classList.remove('hidden');
@@ -444,6 +517,8 @@ export class UIController {
 
   _afterLoad() {
     const s = this.engine.state;
+    if (this.world.streetLife.secrets) this.world.streetLife.secrets.reset();
+    this.world.hideout.leave();
     this.world.missions.cancel(true);
     this.world.businessMeshes.forEach((b) => this.world.scene.remove(b.mesh));
     this.world.businessMeshes.clear();
@@ -471,6 +546,8 @@ export class UIController {
     this.setViewMode('street', true);
     this.renderAll();
   }
+
+  bossFace() { return bossPortraitOpts(this.engine.state.player.look); }
 
   setTab(tab) {
     this.activeTab = tab;
@@ -541,6 +618,8 @@ export class UIController {
     this.driveView = view;
     this._driveSig = null; // beim nächsten Bild neu aufbauen
   }
+
+  weatherName(kind) { return WEATHER_NAMES[kind] || kind; }
 
   showRadio(name) {
     this.radioName = name;
@@ -680,7 +759,7 @@ export class UIController {
     ctx.moveTo(W / 2, H * 0.62 - 9); ctx.lineTo(W / 2 + 7, H * 0.62 + 7); ctx.lineTo(W / 2, H * 0.62 + 3); ctx.lineTo(W / 2 - 7, H * 0.62 + 7);
     ctx.closePath(); ctx.fill(); ctx.stroke();
     const ms = this.world.missions;
-    const tg = ms.active && ms.active.target;
+    const tg = ms.goal();
     let txt = t('Frei fahren');
     if (tg) {
       const dx = tg.x - pl.pos.x, dz = tg.z - pl.pos.z;
@@ -755,7 +834,7 @@ export class UIController {
     this.elEventTag.textContent = ev.tag || 'BERLIN';
     this.elEventDesc.textContent = ev.desc;
     this.elEventDesc.style.whiteSpace = 'pre-line';
-    if (this.elEventPortrait) this.elEventPortrait.src = portraitFor(ev.who || ev.tag || ev.title || 'Berlin');
+    if (this.elEventPortrait) this.elEventPortrait.src = portraitFor(ev.who || ev.tag || ev.title || 'Berlin', {}, 48);
     this.elEventChoices.innerHTML = '';
     ev.choices.forEach((ch, idx) => {
       const btn = document.createElement('button');
@@ -785,7 +864,7 @@ export class UIController {
     const s = this.engine.state;
     this.elEventTitle.textContent = t('DIE UNTERWELT GEHÖRT DIR');
     this.elEventTag.textContent = t('SIEG');
-    if (this.elEventPortrait) this.elEventPortrait.src = portraitFor(s.bossName, bossPortraitOpts(s.player.look));
+    if (this.elEventPortrait) this.elEventPortrait.src = portraitFor(s.bossName, bossPortraitOpts(s.player.look), 48);
     this.elEventDesc.textContent = t('{org} kontrolliert {n} Kieze, die Senatsverwaltung steht auf der Gehaltsliste. In Berlin passiert nichts mehr ohne die Zustimmung von {boss}. Du kannst weiterspielen und die letzten Rivalen zerschlagen.', { org: s.orgName, n: this.engine.ownedKieze().length, boss: s.bossName });
     this.elEventChoices.innerHTML = '';
     const btn = document.createElement('button');
@@ -841,6 +920,7 @@ export class UIController {
     const s = e.state;
     switch (act) {
       case 'mission': this.startMission(d.uid); return;
+      case 'story': case 'track': case 'garage': this.story.action(act, d.id); return;
       case 'accept': this._result(e.acceptOffer(d.uid), 'click'); return;
       case 'decline': this._result(e.declineOffer(d.uid), 'click'); return;
       case 'filter': this.offerFilter = d.f; this.renderRightPanel(true); return;
@@ -995,11 +1075,12 @@ export class UIController {
     const e = this.engine;
     const offers = e.state.offers.filter((o) => o.status === 'neu' || o.status === 'angenommen');
     const active = !!this.world.missions.getHud();
-    const sig = `${active}|${offers.map((o) => o.uid + o.status).join(',')}|${e.isJailed()}`;
+    const story = (this.story ? this.story.quest() : '') + (this.coupLine ? this.coupLine() : '');
+    const sig = `${story.length}${story.slice(-90)}|${active}|${offers.map((o) => o.uid + o.status).join(',')}|${e.isJailed()}`;
     if (sig === this._questSig) return;
     this._questSig = sig;
     if (active) { this.elQuestOffers.innerHTML = ''; }
-    else if (!offers.length) {
+    else if (!offers.length && !story) {
       this.elQuestOffers.innerHTML = `<div class="qt-head"><span>${t('Aufträge')}</span></div>
         <div class="qt-more" data-quest="1">${withKeys(t('Gerade nichts. Sprich Leute mit gelbem ! an ({interact}) oder warte auf Anrufe.'))}</div>`;
     } else {
@@ -1009,7 +1090,7 @@ export class UIController {
         return `<div class="qt-item" data-quest="${o.uid}">${portraitImg(o.sourceName || o.sourceId || 'x', {}, 32)}
           <div><b>${tpl ? tpl.name : t('Auftrag')}</b><small>${(o.sourceName || '').split(' (')[0]} · ${kd ? kd.name : ''}</small></div></div>`;
       }).join('');
-      this.elQuestOffers.innerHTML = `<div class="qt-head"><span>${t('Aufträge')}</span><span>${offers.length}</span></div>${items}
+      this.elQuestOffers.innerHTML = `<div class="qt-head"><span>${t('Aufträge')}</span><span>${offers.length || ''}</span></div>${items}${story}
         <div class="qt-more">${withKeys(t('Alle in der Akte ansehen ({journal})'))}</div>`;
     }
   }
@@ -1124,7 +1205,9 @@ export class UIController {
       this.mh.step.textContent = `${hud.step}/${hud.steps}`;
       this.mh.text.textContent = hud.text;
       this.mh.dist.textContent = hud.dist !== null ? t('Ziel: {n} m', { n: hud.dist }) : '';
-      this.mh.time.textContent = hud.timeLeft !== null ? t('Zeit: {n} s', { n: hud.timeLeft }) : (stars > 0 ? t('Fahndung: {n} Sterne', { n: stars }) : '');
+      this.mh.time.textContent = hud.timeLeft !== null ? t('Zeit: {n} s', { n: hud.timeLeft }) : (stars > 0 ? (stars === 1 ? t('Fahndung: 1 Stern') : t('Fahndung: {n} Sterne', { n: stars })) : '');
+      this.mh.label.textContent = hud.label || t('Fortschritt');
+      this.mh.prog.parentElement.parentElement.classList.toggle('noprog', Boolean(hud.story) && hud.progress === null);
       this.mh.prog.style.width = `${Math.round((hud.progress || 0) * 100)}%`;
     }
   }
@@ -1184,12 +1267,15 @@ export class UIController {
     const tab = this.activeTab;
     let html = '';
     if (tab === 'missions') html = this._missionsTab();
+    else if (tab === 'stories') html = this.story ? this.story.tab((o) => this._card(o)) : '';
     else if (tab === 'me') html = this._meTab();
+    else if (tab === 'secrets') html = this._secretsTab();
     else if (tab === 'crew') html = this._crewTab();
     else if (tab === 'turf') html = this._turfTab();
     else if (tab === 'fronts') html = this._frontsTab();
     else if (tab === 'officials') html = this._officialsTab();
     else if (tab === 'rivals') html = this._rivalsTab();
+    else if (tab === 'erfolge') html = this.achTab ? this.achTab() : '';
     else if (tab === 'log') html = this._logTab();
     else html = this._helpTab();
     this.elTabContent.innerHTML = html;
@@ -1202,7 +1288,7 @@ export class UIController {
     const inner = `${desc ? `<div class="card-desc">${desc}</div>` : ''}${body}`;
     const acts = actions ? `<div class="card-actions">${actions}</div>` : '';
     if (portrait) {
-      return `<div class="card ${cls}">${head}<div class="card-offer">${portraitImg(portrait, portraitOpts, 48)}<div>${inner}</div></div>${acts}</div>`;
+      return `<div class="card ${cls}">${head}<div class="card-offer">${portraitImg(portrait, portraitOpts, 64)}<div>${inner}</div></div>${acts}</div>`;
     }
     return `<div class="card ${cls}">${head}${inner}${acts}</div>`;
   }
@@ -1213,10 +1299,11 @@ export class UIController {
     if (!next) {
       const s = e.state;
       const vk = e.ownedKieze().length;
+      const bund = s.kieze.filter((k) => k.owner && this.engine.rival(k.owner)?.allied).length;
       return this._card({
         title: t('ZIEL: DIE STADT REGIEREN'), tag: s.victory ? t('ERREICHT') : t('ENDSPIEL'), tagClass: s.victory ? 'green' : 'gold', cls: 'highlight',
         body: `<div class="checklist">
-          <span class="${vk >= VICTORY.kieze ? 'ok' : 'no'}">${vk >= VICTORY.kieze ? '✔' : '○'} ${t('{n} Kieze ({have})', { n: VICTORY.kieze, have: vk })}</span>
+          <span class="${vk >= VICTORY.kieze ? 'ok' : 'no'}">${vk >= VICTORY.kieze ? '✔' : '○'} ${t('{n} Kieze ({have})', { n: VICTORY.kieze, have: vk })}${vk < VICTORY.kieze && bund ? ` · ${t('{n} halten Verbündete. Bündnisse lassen sich lösen.', { n: bund })}` : ''}</span>
           <span class="${s.officials.senat ? 'ok' : 'no'}">${s.officials.senat ? '✔' : '○'} ${t('Staatssekretär für Inneres auf der Gehaltsliste')}</span></div>`
       });
     }
@@ -1316,6 +1403,7 @@ export class UIController {
           ${extras.map((x) => `<span class="pill clean">${x}</span>`).join('')}
           ${maxStars ? `<span class="pill heat">${t('Fahndung {n}★', { n: maxStars })}</span>` : ''}
           ${armed ? `<span class="pill heat">${t('bewaffnete Gegner')}</span>` : ''}
+          ${tpl.when ? `<span class="pill gold">${t('nur {when}', { when: whenText(tpl.when) })}</span>` : ''}
           ${tpl.timeLimit ? `<span class="pill">${tpl.timeLimit} s</span>` : ''}
         </div>`,
         actions
@@ -1429,6 +1517,7 @@ export class UIController {
       html += `<div class="card compact">
         <div class="member-row"><span class="card-title">${m.name}</span><span class="status ${status}">${label}${where}</span></div>
         <div class="member-stats">${role}${TYPE_TXT[m.type] ? ` (${TYPE_TXT[m.type]})` : ''} · ${t('Lvl {lvl} · Kampf {kampf} · Geschick {geschick} · Loyalität', { lvl: m.lvl, kampf: m.kampf, geschick: m.geschick })} <span style="color:${m.loyal < 30 ? 'var(--dirty)' : 'inherit'}">${Math.round(m.loyal)}%</span>${m.wage ? ` · ${t('{v}/Runde', { v: fmtEur(m.wage) })}` : ''}${inc ? ` · ${t('bringt ~{v}/Runde', { v: fmtEur(inc) })}` : ''}</div>
+        ${this.crewInfo && m.per ? `<div class="card-desc">${m.per.worry && m.per.worry.signs > 1 ? `<span class="pill dirty">${t('UNRUHIG')}</span> ` : ''}${this.crewInfo(m).join(' · ') || t('Rede im Hinterzimmer mit deinen Leuten, um sie kennenzulernen.')}</div>` : ''}
         ${actions ? `<div class="card-actions">${actions}</div>` : ''}
       </div>`;
     });
@@ -1504,6 +1593,9 @@ export class UIController {
       desc = t('Unorganisierter Kiez. Erledige hier Jobs oder schick deine Crew zum „Präsenz zeigen“, bis dein Einfluss 100 % erreicht. Dann kannst du ihn übernehmen.');
       body += `<div class="card-desc">${t('Dein Einfluss: {n} %', { n: Math.round(k.inf) })}</div><div class="bar"><div style="width:${k.inf}%;background:${PLAYER_COLOR}"></div></div>`;
       actions = `<button class="px-btn primary" data-act="claim" ${k.inf >= 100 && s.tier >= 2 ? '' : 'disabled'}>${s.tier < 2 ? t('AB CLIQUE (STUFE 2)') : t('ÜBERNEHMEN ({v})', { v: fmtEur(cost) })}</button>` + actions;
+    } else if (e.mates.has(k.owner)) {
+      const r = e.rival(k.owner);
+      desc = t('Revier von {org} in eurer gemeinsamen Stadt. Hier entscheidet {name}. Der Kiez zählt für euer gemeinsames Ziel.', { org: r.name, name: r.leader });
     } else if (k.owner !== 'player') {
       const r = e.rival(k.owner);
       const pv = e.attackPreview(k.id);
@@ -1519,7 +1611,7 @@ export class UIController {
       if (k.guards.length) body += `<div class="card-desc">${t('Wachen: {names}', { names: k.guards.map((u) => e.member(u)?.name).filter(Boolean).join(', ') })}</div>`;
       actions = `<button class="px-btn primary" data-act="best-guard" ${e.freeMembers().length ? '' : 'disabled'}>${t('BESTE FREIE WACHE')}</button>` + actions;
     }
-    let html = this._card({ title: kd.name.toUpperCase(), tag: k.owner === 'player' ? t('DEIN REVIER') : (k.owner ? t('FEINDLICH') : t('NEUTRAL')), tagClass: k.owner === 'player' ? 'green' : (k.owner ? 'red' : ''), cls: 'highlight', desc, body, actions });
+    let html = this._card({ title: kd.name.toUpperCase(), tag: k.owner === 'player' ? t('DEIN REVIER') : (e.mates.has(k.owner) ? t('GEMEINSAM') : k.owner ? t('FEINDLICH') : t('NEUTRAL')), tagClass: k.owner === 'player' || e.mates.has(k.owner) ? 'green' : (k.owner ? 'red' : ''), cls: 'highlight', desc, body, actions });
 
     if (k.owner === 'player') {
       html += `<div class="section-title">${t('RACKETS')}</div>`;
@@ -1584,6 +1676,13 @@ export class UIController {
       title: t('GEHALTSLISTE'), tag: t('KOMPROMAT: {n}', { n: s.kompromat }), tagClass: 'gold',
       desc: t('Wer bezahlt wird, schaut weg. Ein Antrittsgeld öffnet die Tür, danach fließt jede Runde Geld. Kompromat (Crew-Auftrag) halbiert das Antrittsgeld und erhöht die Chance – erpresste Beamte sind aber weniger loyal. Bleiben Zahlungen aus, packen sie aus.')
     });
+    if (s.tier >= 2) {
+      const hu = e.hunter, h = hu.s;
+      html += this._card({
+        title: 'KK Reimann, LKA', tag: t('FALL {n} %', { n: Math.round(h.fall) }), tagClass: h.fall > 60 ? 'red' : '', portrait: 'cast:kollegin', portraitOpts: faceOf(CAST.kollegin),
+        desc: h.muster ? t('Nicht käuflich. Sie hat ein Muster erkannt: {x}. Solange du dabei bleibst, wächst ihr Fall schnell.', { x: hu.label() }) : t('Nicht käuflich. Sie sucht nach Mustern: dieselbe Art von Auftrag, derselbe Bezirk, dieselbe Tageszeit. Wechsle ab.')
+      });
+    }
     OFFICIALS.forEach((o) => {
       const on = s.officials[o.id];
       const locked = s.tier < o.minTier;
@@ -1629,7 +1728,7 @@ export class UIController {
       const others = s.rivals.filter((x) => x.alive && x.id !== r.id).map((x) => ({ x, v: e.rivalRel(r.id, x.id) })).filter((o) => o.v <= -50 || o.v >= 45);
       const absorb = e.canAbsorb(r);
       html += this._card({
-        title: r.name, titleColor: r.color, tag: rel, tagClass: relCls,
+        title: r.name, titleColor: r.color, tag: rel, tagClass: relCls, portrait: `cast:${RIVAL_CAST[r.id]}`, portraitOpts: faceOf(CAST[RIVAL_CAST[r.id]]),
         desc: `<b>${r.type}</b> · ${r.leader}<br>${r.bio}`,
         body: `<div class="card-stats"><span class="pill heat">${t('Stärke {n}', { n: Math.round(r.strength) })}</span><span class="pill">${t('Beziehung zu dir {n}', { n: Math.round(r.relation) })}</span></div>
           ${others.length ? `<div>${others.map((o) => `<span class="rel-chip ${o.v <= -50 ? 'war' : 'ally'}">${o.v <= -50 ? t('Krieg mit') : t('verbündet mit')} ${o.x.name}</span>`).join('')}</div>` : ''}
@@ -1642,6 +1741,41 @@ export class UIController {
       });
     });
     return html;
+  }
+
+  // Geheimes Berlin: Zählung je Bezirk, ohne zu verraten, wo etwas ist
+  _secretsTab() {
+    const e = this.engine, b = e.secrets, total = e.state.districts.length * 5;
+    const rows = e.state.districts.map((d) => {
+      const n = b.brokenIn(d.id), of = b.camerasOf(d.id).length;
+      return this._card({ title: t(d.name), tag: `${n} / ${of}`, tagClass: n === of ? 'green' : '', cls: 'compact',
+        desc: n === of ? t('Blind. Die Fahndung steigt hier dauerhaft langsamer.') : `${'✖ '.repeat(n)}${'◉ '.repeat(of - n)}` });
+    }).join('');
+    // Bild und Geschichte von Spatz: Lücken bleiben Lücken, die Straße des Fehlenden wird genannt
+    const got = STICKER_SITES.map((x) => b.has(x));
+    let rects = '';
+    PICTURE.forEach((row, y) => { for (let x = 0; x < PIC_W;) {
+      const on = got[Math.floor(y / TILE) * COLS + Math.floor(x / TILE)], c = on ? row[x] : '#d8c08e';
+      let w = 1; while (x + w < PIC_W && (x + w) % TILE && (!on || row[x + w] === c)) w++;
+      rects += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${c}"/>`; x += w;
+    } });
+    const near = (site) => t('Vermutlich bei: {street}', { street: site.near });
+    const tale = STICKER_SITES.map((x, i) => `<li class="${got[i] ? '' : 'gap'}">${got[i] ? tx(SPATZ[i]) : near(x)}</li>`).join('');
+    const spatz = `<div class="section-title">${t('AUFKLEBER VON SPATZ')} · ${got.filter(Boolean).length} / ${got.length}</div>
+      <div class="spatz"><svg viewBox="0 0 ${PIC_W} ${PIC_H}" shape-rendering="crispEdges" role="img" aria-label="${t('Bild aus den gefundenen Aufklebern')}">${rects}</svg><ol>${tale}</ol></div>`;
+    const tapes = `<div class="section-title">${t('MIXTAPES')} · ${b.found('tape').length} / ${TAPE_SITES.length}</div>${TAPE_SITES.map((x) => {
+      const on = b.has(x), d = t(e.state.districts.find((o) => o.id === x.district).name);
+      return this._card({ title: on ? TAPES[x.i].name : t('Unbekanntes Band'), tag: d, tagClass: on ? 'green' : '', cls: 'compact', desc: on ? tx(TAPES[x.i].note) : near(x) });
+    }).join('')}`;
+    // Gerüchte: nur Andeutungen, solange das Geheimnis nicht gelüftet ist
+    const vars = b.rumorVars(LANG === 'en' ? 1 : 0), fill = (s) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+    const rumors = `<div class="section-title">${t('GERÜCHTE')} · ${b.eggsDone} / ${EGGS.length}</div>${EGGS.map((x) => {
+      const on = b.eggDone(x.id), s = b.s.eggs[x.id] || {};
+      const extra = x.id === 'zahlen' && s.heard && !on ? `<br><b>${CODE.join(' – ')}</b>` : x.id === 'doener' && s.n && !on ? `<br>${t('Buden probiert: {n} von 12', { n: Object.keys(s.n).length })}` : '';
+      return this._card({ title: on ? tx(x.name) : t('Gerücht'), tag: on ? t('GELÜFTET') : '', tagClass: on ? 'green' : '', cls: 'compact', desc: (on ? tx(x.after) : fill(tx(x.rumor))) + extra });
+    }).join('')}`;
+    return `${rumors}${spatz}${tapes}<div class="section-title">${t('ÜBERWACHUNGSKAMERAS')} · ${b.broken} / ${total}</div>
+      <div class="card-desc">${t('In der Nähe einer Kamera steigt die Fahndung schneller. Ein Stein oder ein Schuss genügt. Ist ein ganzer Bezirk blind, bleibt das ein Vorteil für immer.')}</div>${rows}`;
   }
 
   _logTab() {
@@ -1667,7 +1801,7 @@ export class UIController {
       title: t('SO SPIELST DU'),
       body: `<ul class="help-list">
         <li>${withKeys(t('<b>Aufträge:</b> kommen von deinen Kontakten (📱) und von Leuten auf der Straße mit gelbem <b>!</b> – hingehen und <b>{interact}</b> drücken. Du kannst annehmen, später erledigen oder ablehnen. Alle neuen und erledigten Aufträge stehen im Tab AUFTRÄGE.'))}</li>
-        <li>${withKeys(t('<b>Steuerung:</b> {up} {left} {down} {right} laufen/fahren, {sprint} rennen, <b>{vehicle}</b> Fahrzeug knacken bzw. aussteigen, <b>{interact}</b> ansprechen / Türen / beim Hehler verkaufen, <b>Linksklick</b> oder {attack} angreifen bzw. schießen (Maus zielt), <b>{reload}</b> nachladen, <b>1–9</b> Waffe wechseln, {cancel} Auftrag abbrechen, {rotLeft}/{rotRight} Kamera.'))}</li>
+        <li>${withKeys(t('<b>Steuerung:</b> {up} {left} {down} {right} laufen/fahren, {sprint} rennen, <b>{vehicle}</b> Fahrzeug knacken bzw. aussteigen, <b>{interact}</b> ansprechen / Türen / beim Hehler verkaufen, <b>Linksklick</b> oder {attack} angreifen bzw. schießen (Maus zielt), <b>Rechtsklick</b> hingehen oder hinfahren (doppelt: schnell), <b>{reload}</b> nachladen, <b>1–9</b> Waffe wechseln, {cancel} Auftrag abbrechen, {rotLeft}/{rotRight} Kamera.'))}</li>
         <li>${t('<b>Fahrzeuge:</b> jedes Auto, Taxi, Transporter, SUV, Sportwagen, Bus, Fahrrad, E-Scooter – sogar Streifenwagen. Knacken dauert je nach Fähigkeit; Alarmanlagen rufen die Polizei. Hehler (gelbe Quadrate) kaufen geklaute Wagen.')}</li>
         <li>${t('<b>Eigenschaften:</b> steigen durch Tun (Kämpfen, Schießen, Knacken, Fahren) und durch Training-Aufträge.')}</li>
         <li>${t('<b>Fahndung:</b> Sterne holen Streifen. Außer Sicht (über 55 m) sinkt die Fahndung. Aktuelle Polizei: <b>{police}</b> – schießt ab {gun} Sternen, SEK ab {sek}. Mit jeder Stufe wird die Polizei härter, schneller und die Staatsanwaltschaft hartnäckiger.', { police: pl.name, gun: pl.gunStars, sek: pl.sekStars })}</li>
@@ -1781,6 +1915,7 @@ export class UIController {
         const [mx, my] = toMap(p.x, p.z);
         ctx.fillStyle = this._ownerColor(k);
         ctx.fillRect(mx - 2.5, my - 2.5, 5, 5);
+        if (this.engine.rival(k.owner)?.allied) { ctx.strokeStyle = PLAYER_COLOR; ctx.lineWidth = 1.5; ctx.strokeRect(mx - 4, my - 4, 8, 8); }
       });
     }
 
@@ -1808,6 +1943,11 @@ export class UIController {
           ctx.fillStyle = '#f6c945';
           ctx.fillRect(mx - 1, my - 5, 2, 5);
           ctx.fillRect(mx - 1, my + 1, 2, 2);
+        } else if (m.kind === 'mate') {
+          ctx.fillStyle = m.color;
+          ctx.strokeStyle = '#fff7e0';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(mx, my, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         } else {
           ctx.fillStyle = '#f4c430';
           ctx.strokeStyle = '#3a2614';
@@ -1828,6 +1968,22 @@ export class UIController {
       }
     }
 
+    // Nächster Ort der verfolgten Geschichte: Raute, am Rand, wenn er außerhalb liegt
+    const sm = this.story && mode === 'street' ? this.story.marker() : null;
+    if (sm) {
+      let [mx, my] = toMap(sm.x, sm.z);
+      const dx = mx - cx, dy = my - cy, r = Math.hypot(dx, dy), maxR = w / 2 - 8;
+      if (r > maxR) { mx = cx + (dx / r) * maxR; my = cy + (dy / r) * maxR; }
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#ffd166';
+      ctx.strokeStyle = '#3a2614';
+      ctx.fillRect(-3.5, -3.5, 7, 7);
+      ctx.strokeRect(-3.5, -3.5, 7, 7);
+      ctx.restore();
+    }
+
     // Auftragsziel (am Rand, wenn außerhalb) und Gegner
     const ms = this.world.missions;
     if (ms.active && mode === 'street') {
@@ -1837,7 +1993,7 @@ export class UIController {
         ctx.fillStyle = '#b8432f';
         ctx.beginPath(); ctx.arc(mx, my, 2.5, 0, Math.PI * 2); ctx.fill();
       });
-      const tg = ms.active.target;
+      const tg = ms.goal();
       const st = ms.active.step;
       if (tg && (st.type === 'goto' || st.type === 'drive' || st.type === 'hold')) {
         let [mx, my] = toMap(tg.x, tg.z);
@@ -1903,9 +2059,10 @@ export class UIController {
       el.style.left = `${Math.round(sp.x)}px`;
       el.style.top = `${Math.round(sp.y)}px`;
       el.style.borderColor = this._ownerColor(k);
+      el.classList.toggle('bund', Boolean(this.engine.rival(k.owner)?.allied));
       el.classList.toggle('sel', k.id === state.selectedKiezId);
       const own = el.querySelector('.own');
-      const txt = k.owner === 'player' ? t('DEIN REVIER') : (k.owner ? this._ownerName(k) : t('EINFLUSS {n}%', { n: Math.round(k.inf) }));
+      const txt = k.owner === 'player' ? t('DEIN REVIER') : (k.owner ? `${this.engine.rival(k.owner)?.allied ? '+ ' : this.engine.rival(k.owner)?.war ? '! ' : ''}${this._ownerName(k)}` : t('EINFLUSS {n}%', { n: Math.round(k.inf) }));
       if (own.textContent !== txt) own.textContent = txt;
     });
   }

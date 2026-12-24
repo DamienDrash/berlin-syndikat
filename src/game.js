@@ -1,13 +1,19 @@
+import { TAPES } from './data/secrets/tapes.js';
+import { SPATZ } from './data/secrets/spatz.js';
+import { tx } from './data/story/dsl.js';
+import { SecretSites } from './engine/secretSites.js';
 import { DISTRICTS } from './data/gameCatalog.js';
 import { BerlinWorld } from './engine/berlinWorld.js';
 import { GameEngine } from './engine/gameState.js';
 import { UIController } from './ui/uiController.js';
-import { sfx, RADIO } from './engine/sound.js';
+import { sfx, RADIO, TAPE_STATION } from './engine/sound.js';
 import { settings } from './engine/settings.js';
 import { WEATHER } from './engine/weather.js';
 import { ErrorReporter } from './engine/errorReport.js';
+import { MenuNav } from './ui/menuNav.js';
 import { Shell } from './ui/shell.js';
 import { Tutorial } from './ui/tutorial.js';
+import { StoryUi } from './ui/storyUi.js';
 import { t } from './i18n/index.js';
 
 
@@ -99,6 +105,7 @@ export function startGame() {
   // Straße <-> Spiellogik
   const W_FIST = { def: { id: 'faust', name: t('Fäuste'), type: 'melee', dmg: 14, range: 1.6, rate: 0.35 }, ammo: 0 };
   world.missions.cb = {
+    storm: () => engine.weather.kind === 'gewitter',
     getWanted: () => engine.state.wanted,
     addWanted: (n) => { engine.addWanted(n); if (ui) ui.renderTopHud(); },
     decayWanted: (n) => engine.decayWanted(n),
@@ -129,6 +136,10 @@ export function startGame() {
       if (ui) { ui.toast(msg, 'error'); ui.renderAll(); }
     },
     onEscortDown: (uid) => engine.injureMember(uid, 18),
+    onWarning: () => {
+      const msg = engine.policeWarning();
+      if (ui) { ui.toast(msg, 'error'); ui.renderAll(); }
+    },
     onArrest: () => {
       const msg = engine.bossArrested();
       if (ui) { ui.toast(msg, 'error'); ui.renderAll(); }
@@ -168,23 +179,70 @@ export function startGame() {
     if (ui && res.ok) ui.toast(res.msg, 'info');
   };
 
+  // Geheimes Berlin: Kameras und Verstecktes auf der Straße
+  engine.secrets.where = () => (world.mode === 'street' ? { x: world.player.pos.x, z: world.player.pos.z, district: world.districtAt(world.player.pos.x, world.player.pos.z) } : null);
+  world.streetLife.secrets = new SecretSites(world, engine.secrets, {
+    onReset: () => { if (world.streetLife.eggs) world.streetLife.eggs.reset(); sfx.tapes = engine.secrets.found('tape').map((x) => x.i); sfx.tapeAt = 0; },
+    onFind: ({ site, n, of, complete, respect }) => {
+      const tape = site.kind === 'tape';
+      sfx.tapes = engine.secrets.found('tape').map((x) => x.i);
+      sfx.unlock();
+      if (ui) {
+        ui.toast(tape ? t('Mixtape „{name}“ gefunden ({n} von {m}). Es läuft jetzt im Autoradio. +{r} Respekt', { name: TAPES[site.i].name, n, m: of, r: respect })
+          : `${t('Aufkleber von Spatz, {n} von {m}:', { n, m: of })} ${tx(SPATZ[site.i])}`, 'success');
+        if (complete) ui.toast(tape ? t('Alle zwölf Mixtapes. Das Regal im Hinterzimmer ist voll.') : t('Das Bild von Spatz ist komplett. Es hängt im Hinterzimmer.'), 'success');
+        ui.renderAll();
+      }
+    },
+    onCamera: ({ cam, clear, broken, of, respect }) => {
+      const district = t(engine.state.districts.find((d) => d.id === cam.district).name);
+      if (ui) {
+        ui.toast(clear ? t('{district} ist blind: Alle Kameras sind aus, die Fahndung steigt hier ab jetzt langsamer. +{r} Respekt', { district, r: respect })
+          : t('Kamera zerstört: {district} {n} von {m}. +{r} Respekt', { district, n: broken, m: of, r: respect }), 'success');
+        ui.renderAll();
+      }
+    }
+  });
+
   ui = new UIController(engine, world);
   world.applyQuality();
   shell = new Shell({ engine, world, ui, reporter });
-  const tutorial = new Tutorial({ engine, world });
+  const tutorial = new Tutorial({ engine, world, story: () => ui.story });
+  tutorial.journalOpen = () => ui.journalOpen;
+  const story = new StoryUi({ engine, world, ui, bossFace: () => ui.bossFace() });
   ui.shell = shell;
+  ui.story = story;
+  world.streetLife.storyHint = () => story.hint();
   ui.tutorial = tutorial;
-  world.cb.onPause = () => { if (ui.journalOpen) ui.closeJournal(); else shell.togglePause(); };
-  world.cb.onJournal = () => { if (shell.inGame && !shell.view) ui.toggleJournal(); };
+  world.cb.onPause = () => { if (story.open) return; if (ui.journalOpen) ui.closeJournal(); else shell.togglePause(); };
+  world.cb.onJournal = () => { if (shell.inGame && !shell.view && !story.open) ui.toggleJournal(); };
   world.cb.onDriveView = (view) => ui.setDriveView(view);
   // Radio: G schaltet weiter; der Sender bleibt gespeichert
   world.cb.onRadio = () => {
-    const next = ((settings.values.radio || 1) % (RADIO.length - 1)) + 1;
+    // auf dem Mixtape-Platz erst alle Bänder durchgehen, dann wieder zum ersten Sender
+    const cur = settings.values.radio || 1, more = cur === TAPE_STATION && sfx.tapeAt + 1 < sfx.tapes.length;
+    let next = more ? cur : (cur % (RADIO.length - 1)) + 1;
+    if (next === TAPE_STATION && !sfx.tapes.length) next = 1;
+    sfx.tapeAt = more ? sfx.tapeAt + 1 : 0;
     settings.set('radio', next);
     sfx.setStation(next);
-    ui.showRadio(RADIO[next].name);
+    ui.showRadio(next === TAPE_STATION ? `${RADIO[next].name}: ${TAPES[sfx.tapes[sfx.tapeAt]].name}` : RADIO[next].name);
   };
-  world.inputBlocked = () => shell.blocksGame || ui.journalOpen || engine.isJailed();
+  // Menüs ohne Maus: das oberste offene Fenster bekommt Pfeiltasten und Gamepad
+  const el = (id) => document.getElementById(id), shown = (id) => !el(id).classList.contains('hidden');
+  world.nav = new MenuNav({
+    box: () => (shell.capture || story.open ? null : shell.creatorOpen() ? el('start-modal') : shell.view ? shell.elBox : shown('jail-screen') ? el('jail-screen') : shown('event-modal') ? el('event-modal') : ui.journalOpen ? ui.elJournal : null),
+    back: () => {
+      if (shell.creatorOpen()) el('btn-creator-back').click();
+      else if (shell.view) { if (shell.view !== 'title' && shell.view !== 'age') shell.back(); } else if (ui.journalOpen && !shown('event-modal') && !shown('jail-screen')) ui.closeJournal();
+    },
+    tab: (d) => {
+      const list = [...(shell.creatorOpen() ? document.querySelectorAll('#start-modal .ctab') : shell.view ? shell.elBox.querySelectorAll('.stab, [data-shell="stab"], [data-shell="ltab"]') : ui.journalOpen ? ui.elJournal.querySelectorAll('.tab-btn') : [])];
+      const i = list.findIndex((b) => b.classList.contains('active') || b.classList.contains('sel') || b.getAttribute('aria-selected') === 'true');
+      if (list.length) list[(Math.max(0, i) + d + list.length) % list.length].click();
+    }
+  });
+  world.inputBlocked = () => shell.blocksGame || story.open || ui.journalOpen || engine.isJailed();
   world.renderer.domElement.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     reporter.capture(new Error('WebGL-Kontext verloren (Grafiktreiber zurückgesetzt)'), { source: 'webgl', fatal: true });
@@ -199,6 +257,7 @@ export function startGame() {
     window.__world = world;
     window.__engine = engine;
     window.__ui = ui;
+    window.__story = story;
   }
 
   // Optionale Vorschau-Presets (?shot=street|city|mitte_car|night|innenraum|spaeti|club|werkstatt|syndikat)
@@ -258,7 +317,7 @@ export function startGame() {
   // Ton startet erst nach der ersten Eingabe (Browser-Regel)
   const startAudio = () => {
     sfx.startAmbient();
-    world.weatherView.onThunder = (dist) => sfx.thunder(dist, world.hideout.active || world.cockpitActive);
+    world.weatherView.onThunder = (dist) => { world.thunderAt = world.missions?.time; sfx.thunder(dist, world.hideout.active || world.cockpitActive); };
     sfx.startMusic();
     window.removeEventListener('pointerdown', startAudio);
     window.removeEventListener('keydown', startAudio);
@@ -286,6 +345,10 @@ export function startGame() {
     sfx.setWeather(running ? engine.weather : null, !street || world.cockpitActive);
   }
 
+  let multi = null;               // gemeinsame Stadt (kommt nach)
+  let crew = null;                // Gespräche mit der Crew, Rückblick, Erfolge (kommt nach)
+  let coups = null;               // Pinnwand und große Coups (kommt nach)
+  let street = null;              // Radio, Zeitung, Markt (kommt nach)
   function gameFrame(dt) {
     const startOpen = !document.getElementById('start-modal').classList.contains('hidden');
     if (!startOpen) engine.tick(dt);
@@ -310,13 +373,19 @@ export function startGame() {
     const inCar = !!world.player.inVehicle;
     if (inCar !== lastInCar) {
       lastInCar = inCar;
-      const st = inCar ? (settings.values.radio || 1) : 0;
+      let st = inCar ? (settings.values.radio || 1) : 0;
+      if (st === TAPE_STATION && !sfx.tapes.length) st = 1;
       sfx.setStation(st);
-      if (inCar) ui.showRadio(RADIO[st].name);
+      if (inCar) { ui.showRadio(RADIO[st].name); story.radio(); }
     }
     world.updateTimeOfDay(engine.clockHour, engine.weather);
     ui.drawCreator(dt);
     world.render(engine.getWantedStars());
+    story.update(dt, performance.now() / 1000);
+    if (street && !shell.blocksGame) street.update(dt);
+    if (coups && !shell.blocksGame) coups.update(dt);
+    if (crew && !shell.blocksGame) crew.update(dt);
+    if (multi) multi.update(dt, performance.now() / 1000);
     ui.updateCockpit(dt);
     ui.updateFloatingLabels();
     ui.updateFrameHud(dt);
@@ -341,6 +410,29 @@ export function startGame() {
     }
   }
 
+  story.load().catch((err) => reporter.capture(err, { source: 'geschichten' }));
+  // Bauwerke ohne Grundriss in der Karte und die Geheimnisse der Stadt kommen nach; das Spiel läuft auch ohne sie
+  import('./engine/secretPlaces.js').then(({ SecretPlaces }) => { world.streetLife.places = new SecretPlaces(world); }).catch((err) => reporter.capture(err, { source: 'orte' }));
+  import('./engine/eggs/index.js').then(({ Eggs }) => { world.streetLife.eggs = new Eggs({ world, engine, ui, story }); }).catch((err) => reporter.capture(err, { source: 'geheimnisse' }));
+  import('./ui/multiUi.js').then(({ MultiUi }) => { multi = new MultiUi({ world, engine, ui, story, shell }); }).catch((err) => reporter.capture(err, { source: 'mehrspieler' }));
+  // Ereignisse, Begegnungen, Nachrichten und Markt der lebendigen Straße
+  Promise.all([import('./data/street/index.js'), import('./engine/street/scenes.js'), import('./engine/street/fairs.js'), import('./ui/streetUi.js'), import('./engine/iso/rooms/kiez.js'), story.ready]).then(([data, { StreetScenes }, { Fairs }, { StreetUi }, { KIEZ_ROOMS }]) => {
+    engine.street.attach(data);
+    world.streetLife.scenes = new StreetScenes({ world, engine, ui, story });
+    world.streetLife.fairs = new Fairs({ world, engine, ui, story });
+    street = new StreetUi({ world, engine, ui, story });
+    world.hideout.addRooms(KIEZ_ROOMS.map((r) => { const q = engine.story.place(r.place); return { ...r, x: q.x, z: q.z }; }));
+    return Promise.all([import('./data/coups/index.js'), import('./ui/coupUi.js'), import('./engine/iso/rooms/coups.js')]);
+  }).then(([data, { CoupUi }, { COUP_ROOMS }]) => {
+    coups = new CoupUi({ world, engine, ui, story, data, rooms: COUP_ROOMS });
+    return Promise.all([import('./data/crew/index.js'), import('./data/story/index.js'), import('./ui/crewUi.js'), import('./engine/finale/achievements.js'), import('./engine/rivalSigns.js')]);
+  }).then(([data, { EPILOG }, { CrewUi }, { Achievements }, { RivalSigns }]) => {
+    world.streetLife.signs = new RivalSigns(world, engine);
+    const achievements = new Achievements(engine);
+    crew = new CrewUi({ world, engine, ui, story, data: { ...data, EPILOG }, achievements });
+    ui.achTab = () => CrewUi.tab(achievements, (o) => ui._card(o));
+  })
+    .catch((err) => reporter.capture(err, { source: 'strasse' }));
   if (shotPreset) { shell.inGame = true; shell._syncPause(); } else shell.boot();
   requestAnimationFrame(animate);
 }

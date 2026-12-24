@@ -13,6 +13,7 @@ be a pro – small contributions are just as welcome as big ones.
 | Suggest a mission, easter egg or feature | open an issue with the matching template |
 | Report a bug | in-game **Menu → Error reports** creates a pre-filled issue, or use the bug template |
 | Write a new street job | `src/data/streetCatalog.js` → `MISSIONS` (see below) |
+| Write a story with characters and decisions | `src/data/story/` (see “Writing a story”) |
 | Add a random event for the city map | `src/data/gameCatalog.js` → `EVENTS` |
 | Hide an easter egg | anywhere – see the rules below |
 | Improve balancing | `src/data/gameCatalog.js` (tiers, rackets, fronts, officials) and `npm run sim:balance` |
@@ -53,6 +54,89 @@ Then add its `id` to the `pool` of a contact (`CONTACTS`) or street character (`
 Texts are written in German in the catalogue; add the English translation of every new text to
 `src/i18n/en/data.js`. If you only speak one of the two languages, write that one – someone will help with the other.
 
+## Adding a secret (spoilers ahead)
+
+Secrets ("eggs") have an entry in `src/data/secrets/eggs.js` (name, rumour, epilogue, condition in `WHEN`), their dialogue in
+`eggTexts.js` and a small class in `src/engine/eggs/index.js` with `where()`, `start()`, `tick(dt)`, `hint()`, `use()` and `stop()`.
+Anything you hear must also be visible, and motion must respect `settings.values.reduceMotion`. The rumour hints, it never explains.
+The maintainer keeps the full list of solutions privately, outside this repository.
+Please keep solutions out of issues, pull request titles, commit messages, the README and screenshots.
+
+## Adding life to the street
+
+Everything lives in `src/data/street/`: `events.js` (random events, with `later` for consequences), `meets.js` (encounters played in the world, no menu),
+`residents.js` (people with a daily routine), `chatter.js` (one-liners of passers-by), `news.js` (radio and paper), `calendar.js` (markets, festivals, district props).
+Jobs tied to weather, hours or weekdays are in `src/data/weatherJobs.js`; give them a `when` window. Texts are pairs `[German, English]`.
+Goods are generic on purpose, and companies are made up. `tests/street.test.js` checks places, language pairs and that every spot in a room can be reached from its door.
+
+## Planning a big job
+
+Big jobs live in `src/data/coups/index.js`: things to scout (`marks`), one step list per approach (`ways`), a `twist`, the aftermath and the headlines.
+Their rooms are in `src/engine/iso/rooms/coups.js`; `b.heist` holds the guards' rounds, cameras, tasks and the exit. The rules are in `src/engine/coup/heist.js` and run without graphics.
+`tests/coups.test.js` sends two test players through every break-in: one fights, the other waits until nobody is looking. Keep the crimes vague; this is not a manual.
+
+## Crew, rivals and the ending
+
+Crew traits, bonds and the twelve personal jobs are in `src/data/crew/index.js`; the person in question speaks as `crew`. The rules (loyalty, warning signs, betrayal) are in `src/engine/crew/book.js`:
+nobody leaves without at least three signs the player could have noticed. Rival arcs are in `src/data/story/rivalen.js`, the detective and the last week in `finale.js`, the closing lines per ending in `EPILOG`.
+A new achievement goes into `src/data/achievements.js` with a `test(state, engine)`; keep the texts free of solutions if it is `hidden`. `tests/crew.test.js` plays every personal job and all four endings.
+
+## Writing a story
+
+Stories live in `src/data/story/`, one file per character. `hassan.js` is the pattern to copy; `cast.js` holds people,
+`places.js` real places (latitude/longitude), `perks.js` lasting effects. Register a new file in `index.js`.
+Every text is a pair `[German, English]`. Use the helpers from `dsl.js`:
+
+```js
+import { says, ICH, ERZ, opt, ask, when, flag } from './dsl.js';
+const H = says('hassan');                       // someone from cast.js; ICH = the player, ERZ = narrator
+
+export default {
+  id: 'my_story', contact: 'kiosk_hassan',      // or  who: 'some_cast_id'  for someone who isn't a contact
+  title: ['Titel', 'Title'],
+  chapters: [{
+    title: ['Kapitel', 'Chapter'],
+    when: { tier: 1, jobs: 3 },                 // opens from this tier and after this many jobs
+    note: ['Tagebuch vorher', 'Diary before'],  // must not give the ending away
+    after: [{ if: flag('my_choice', 'help'), t: ['Danach', 'Afterwards'] }],
+    steps: [ /* see below */ ],
+    reward: { dirty: 300, respect: 10, trust: { kiosk_hassan: 1 } }
+  }]
+};
+```
+
+**Lines:** `H('Na?', 'Well?')`, `ask(opt(…), opt(…))` for a question, `hub(…)` for several questions in any order
+(an option with `exit: true` ends it), `when(condition, lines, otherLines)`, `fx({…})` for an effect in passing.
+An option may carry its own lines plus `{ cost, if, fx, exit }`. All branches flow back into the shared list, so there are no dead ends.
+
+**Steps** – every step has `type` and `text`; `if` skips it when the condition fails, `need: { hours, weather }` pauses
+the story until the time is right, `save: true` makes it a checkpoint.
+
+| `type` | What happens | Fields |
+|---|---|---|
+| `talk` | conversation | `lines`, `who`, `at` (place; without it right where you stand), `phone`, `room` (interior) |
+| `choice` | decision that is remembered as `id` | `id`, `options: [{ id, t, lines, fx, if, cost }]`, otherwise like `talk` |
+| `goto`, `drive`, `hold` | go, drive, stay | `at` instead of `dist`; `secs`; `ride: { type, color, tough }` (`tough: 4` = a quarter of the damage) |
+| `fight` | fight | `enemies: { count, hp, weapon, look, boss, bossWho, bossWeapon, dummy }` (`hp` and `boss` are hit points, `bossWho` says who the boss is), `alone`, `giveWeapon`, `duel: 'flag'` (stores `gewonnen`, `verloren` or `abgebrochen`) |
+| `tail` | follow unnoticed | `from`, `to`, `who`, `car: { type, color }`, `speed` |
+| `chase` | catch someone | like `tail` |
+| `search` | look for clues | `at`, `radius`, `spots: [{ key, lines }]` (`key: true` is the one that counts), `guards`, `guardLook` |
+| `escort` | walk someone home | `at`, `who`, `waves: [0.4, 0.8]` (share of the way), `enemies` |
+| `defend` | hold a place | `at`, `secs`, `waves`, `hp`, `helpers: { flag, max, looks }`, `enemies` |
+| `deliver` | drive something fragile | `at`, `ride`, `cargo`, `fragile`, `score: 'flag'` (condition 0–100), `consume` |
+| `race` | race | `points: [places]`, `rivals: [{ who, car, speed }]`, `ride`, `flag` |
+
+**Conditions:** `flag('x')`, `flag('x', 'value')`, `atLeast('x', 2)`, `not(…)`, `any(…)`, or an object with `tier`, `jobs`,
+`respect`, `heat`, `crew`, `kieze`, `bg`, `official`, `perk`, `arc`, `wanted`, `hours`, `weather`.
+**Effects:** `dirty`, `clean`, `respect`, `heat`, `wanted`, `kompromat`, `xp`, `discount`, `trust`, `rel`, `strength`, `inf`,
+`crewLoyal`, `set`, `add`, `perk`, `unperk`, `garage`, `news`.
+
+**Rules:** two or three short sentences per bubble. Everything is invented: no real people, families, firms or brands;
+real places are fine. Nobody's origin is the joke. A decision costs something on both sides. No instructions for real
+crimes. On foot, tails should be 180–430 m and chases 400–1600 m; `tests/story.test.js` checks this, along with every
+branch, place, person and translation. Try it out with `/?shot=street&debug`; `__engine.state.story.arcs.my_story = { ch: 2, step: 0, done: false, jobs: 0 }`
+jumps to a chapter.
+
 ## Easter eggs
 
 Hidden things are very welcome: references to Berlin culture, secret places, funny encounters, rare events.
@@ -89,6 +173,7 @@ Ideen. Profi sein musst du nicht – kleine Beiträge sind genauso willkommen wi
 | eine Mission, ein Easter Egg oder ein Feature vorschlagen | Issue mit der passenden Vorlage öffnen |
 | einen Fehler melden | im Spiel **Menü → Fehlerberichte** (füllt das Issue vor) oder die Fehler-Vorlage |
 | einen Straßenauftrag schreiben | `src/data/streetCatalog.js` → `MISSIONS` (Beispiel oben) |
+| eine Geschichte mit Figuren und Entscheidungen schreiben | `src/data/story/`, Vorlage `hassan.js`; alle Schritte und Felder stehen oben unter „Writing a story“ |
 | ein Ereignis für die Stadtkarte bauen | `src/data/gameCatalog.js` → `EVENTS` |
 | ein Easter Egg verstecken | überall – Regeln siehe oben |
 | am Balancing drehen | `src/data/gameCatalog.js` und `npm run sim:balance` |

@@ -99,6 +99,7 @@
         <div id="mh-title" class="mh-title"></div>
         <div id="mh-text" class="mh-text"></div>
         <div class="mh-bottom"><span id="mh-dist"></span><span id="mh-time"></span></div>
+        <span id="mh-label" class="mh-label"></span>
         <div class="mh-prog-wrap"><div id="mh-prog" class="mh-prog"></div></div>
         <div class="mh-keys"><kbd data-key="cancel">X</kbd> <span>abbrechen</span></div>
       </div>
@@ -171,12 +172,15 @@
       <div class="journal-book">
         <nav class="tab-bar" aria-label="Kapitel der Akte">
           <button class="tab-btn active" data-tab="missions"><i data-icon="bang" data-size="20"></i>Aufträge</button>
+          <button class="tab-btn" data-tab="stories"><i data-icon="heart" data-size="20"></i>Geschichten</button>
+          <button class="tab-btn" data-tab="secrets"><i data-icon="street" data-size="20"></i>Geheimes</button>
           <button class="tab-btn" data-tab="me"><i data-icon="street" data-size="20"></i>Ich</button>
           <button class="tab-btn" data-tab="crew"><i data-icon="crew" data-size="20"></i>Crew</button>
           <button class="tab-btn" data-tab="turf"><i data-icon="flag" data-size="20"></i>Reviere</button>
           <button class="tab-btn" data-tab="fronts"><i data-icon="bank" data-size="20"></i>Firmen</button>
           <button class="tab-btn" data-tab="officials"><i data-icon="cash" data-size="20"></i>Gehaltsliste</button>
           <button class="tab-btn" data-tab="rivals"><i data-icon="badge" data-size="20"></i>Rivalen</button>
+          <button class="tab-btn" data-tab="erfolge"><i data-icon="badge" data-size="20"></i>Erfolge</button>
           <button class="tab-btn" data-tab="log"><i data-icon="clock" data-size="20"></i>Chronik</button>
           <button class="tab-btn" data-tab="help"><i data-icon="book" data-size="20"></i>Hilfe</button>
         </nav>
@@ -198,8 +202,8 @@
     <div id="start-modal" class="modal-backdrop hidden">
       <div class="modal-box paper-box creator-box">
         <div class="modal-title-bar">
-          <span>WER BIST DU?</span>
-          <span class="badge-gold">FIGUR ERSTELLEN</span>
+          <span id="creator-title">WER BIST DU?</span>
+          <span class="badge-gold new-only">FIGUR ERSTELLEN</span>
         </div>
         <div class="creator-main">
           <div class="creator-stage">
@@ -223,9 +227,9 @@
                 <div class="setup-grid">
                   <label class="setup-field"><span>Dein Straßenname</span><input id="input-boss-name" type="text" maxlength="20" value="Tarek" /></label>
                   <label class="setup-field"><span>Name deiner Organisation</span><input id="input-org-name" type="text" maxlength="24" value="Kiez-Kommando" /></label>
-                  <label class="setup-field"><span>Startkiez</span><select id="input-start-district"></select></label>
+                  <label class="setup-field new-only"><span>Startkiez</span><select id="input-start-district"></select></label>
                 </div>
-                <p class="intro-lead">
+                <p class="intro-lead new-only">
                   Du fängst <strong>allein</strong> an. Aufträge bekommst du von Kontakten und von Leuten auf der Straße.
                   Mit Respekt und Geld holst du dir Leute, wirst zur <strong>Straßenbande</strong>, sicherst Kiez um Kiez
                   und baust ein <strong>Syndikat</strong> auf – bis deine <strong>Großfamilie</strong> die Unterwelt regiert.
@@ -259,7 +263,7 @@
     </div>
 
     <!-- EINFÜHRUNG -->
-    <div id="tutorial-card" class="tutorial-card speech hidden" role="status" aria-live="polite">
+    <div id="tutorial-card" class="tutorial-card hidden" role="status" aria-live="polite">
       <img id="tutorial-portrait" class="portrait" width="56" height="56" alt="" />
       <div id="tutorial-step" class="tutorial-step"></div>
       <div id="tutorial-text" class="tutorial-text"></div>

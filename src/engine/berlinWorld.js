@@ -24,6 +24,7 @@ import { StreetPlayer } from './streetPlayer.js';
 import { settings } from './settings.js';
 import { DriveCams, DRIVE_VIEWS, VIEW_NAMES } from './driveViews.js';
 import { GamepadInput } from './gamepad.js';
+import { MouseGo } from './mouseGo.js';
 import { TouchControls, isTouchDevice } from '../ui/touchControls.js';
 import { t } from '../i18n/index.js';
 import { ISO_PITCH, ISO_ZOOM, yawForStreet, dominantStreet, snapToTexel } from './iso/isoCamera.js';
@@ -154,6 +155,7 @@ export class BerlinWorld {
     this.keys = new Set();
     this.analog = { x: 0, y: 0, gas: 0, brake: 0 };
     this.keys.analog = this.analog;
+    this.go = new MouseGo(this);
     this._padKeys = new Set();
     this.pad = new GamepadInput();
     this.pad.onConnect = (id, on) => { if (this.cb.onPlayerToast) this.cb.onPlayerToast(t(on ? 'Gamepad verbunden' : 'Gamepad getrennt')); };
@@ -578,6 +580,17 @@ export class BerlinWorld {
     }
   }
 
+  // Fehlt die Stadt um die Figur länger als drei Sekunden, sagt das Spiel es, statt eine leere Fläche zu zeigen
+  _cityNotice(dt) {
+    const p = this.player.pos, away = this.mode !== 'street' || this.hideout.active || this.tiles.isLoadedAt(p.x, p.z);
+    if (away) { this._cityWait = 0; return; }
+    const was = this._cityWait || 0;
+    this._cityWait = was + dt;
+    if (Math.floor((was + 9) / 12) !== Math.floor((this._cityWait + 9) / 12) && this.cb.onPlayerToast) {
+      this.cb.onPlayerToast(t(this.tiles.failed.size ? 'Die Stadt lädt nicht. Verbindung prüfen, es wird weiter versucht.' : 'Die Stadt wird noch geladen …'));
+    }
+  }
+
   districtAt(x, z) {
     for (const [id, polys] of this.districtPolysWorld.entries()) {
       for (let i = 0; i < polys.length; i++) {
@@ -720,7 +733,7 @@ export class BerlinWorld {
     this.hemiLight.intensity = d.hemi;
     this.fillLight.color.copy(d.fill);
     this.fillLight.intensity = d.fillI;
-    this.nightUniform.value = d.night;
+    this.nightUniform.value = d.night * (this.blackout ?? 1);   // Stromausfall
     this._applyNight();
   }
 
@@ -790,6 +803,7 @@ export class BerlinWorld {
         this.fireHeld = true;
         this.missions.attack(this.aimPoint);
       }
+      if (this.mode === 'street' && e.button === 0 && this.hideout.active && this.hideout.guest) this.hideout.guest.strike();
       this.isDragging = true;
       this.dragMoved = false;
       this.lastMouse = { x: e.clientX, y: e.clientY };
@@ -825,6 +839,11 @@ export class BerlinWorld {
 
     window.addEventListener('mouseup', (e) => {
       this.fireHeld = false;
+      // Rechtsklick ohne Ziehen: dorthin gehen oder fahren
+      if (e.button === 2 && this.isDragging && !this.dragMoved && e.target === dom && this.mode === 'street' && !this.paused) {
+        const p = this._floorAt(e);
+        if (p) this.go.click(p);
+      }
       if (this.isDragging && !this.dragMoved && e.target === dom && (this.mode !== 'street' || this.placementBizDef)) {
         const hit = this._raycastHit(e);
         if (hit && hit.object.userData.districtId) {
@@ -914,7 +933,7 @@ export class BerlinWorld {
       if (!handled && acts.includes('reload') && this.mode === 'street') { this.missions.reload(); handled = true; }
       if (!handled && acts.includes('attack')) {
         if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
-        this.missions.attack();
+        if (this.hideout.active) this.hideout.guest?.strike(); else this.missions.attack();
         handled = true;
       }
       if (!handled && acts.includes('cancel') && this.mode === 'street') { this.missions.cancel(); handled = true; }
@@ -945,7 +964,10 @@ export class BerlinWorld {
     const pressed = pad.poll();
     if (pressed.length || Math.abs(pad.axes.lx) + Math.abs(pad.axes.ly) + pad.axes.rt + pad.axes.lt > 0.5) input.use('pad', pad.id);
     if (this.touch) this.touch.update();
+    if (this.nav && this.nav.pad(pressed, pad, dt)) { Object.assign(this.analog, { x: 0, y: 0, gas: 0, brake: 0 }); return; }
     if (this.paused) {
+      // Offenes Gespräch: Knöpfe gehen an das Gesprächsfenster
+      if (pressed.length && this.cb.onPadPaused && this.cb.onPadPaused(pressed)) return;
       // Pausiert: nur Start (Pause beenden) zählt
       if (pressed.includes(9)) this.doActions('pause');
       return;
@@ -963,11 +985,12 @@ export class BerlinWorld {
       a.gas = Math.max(pad.axes.rt, ty < -0.2 ? -ty : 0, tc && tc.held.gas ? 1 : 0);
       a.brake = Math.max(pad.axes.lt, ty > 0.2 ? ty : 0, tc && tc.held.brake ? 1 : 0);
     } else { a.gas = 0; a.brake = 0; }
+    this.go.steer(dt, a, this.keys);
 
     // Gehaltene Funktionen: nur die selbst gesetzten Tasten wieder lösen
     const H = (i) => pad.connected && pad.isHeld(i);
     const want = new Set();
-    if (!inCar && (H(1) || H(10) || pad.axes.lt > 0.4 || (tc && tc.held.sprint))) want.add('sprint');
+    if (!inCar && (H(1) || H(10) || pad.axes.lt > 0.4 || (tc && tc.held.sprint) || this.go.running)) want.add('sprint');
     if (inCar && (H(1) || (tc && tc.held.sprint))) want.add('handbrake');
     this._padKeys.forEach((k) => { if (!want.has(k)) { this.keys.delete(k); this._padKeys.delete(k); } });
     want.forEach((k) => { if (!this.keys.has(k)) { this.keys.add(k); this._padKeys.add(k); } });
@@ -979,6 +1002,10 @@ export class BerlinWorld {
       else if (fire) this.missions.holdFire(null);
       this._padFire = fire;
       if (pad.axes.rx) this.camDesiredYaw -= pad.axes.rx * 2.4 * dt;
+    } else if (this.hideout.active && this.hideout.guest) {
+      const fire = (pad.connected && (pad.axes.rt > 0.5 || H(2))) || (tc && tc.held.fire);
+      if (fire && !this._padFire) this.hideout.guest.strike();
+      this._padFire = fire;
     } else this._padFire = false;
 
     if (!street) {
@@ -1000,6 +1027,17 @@ export class BerlinWorld {
       if (act !== 'pause' && act !== 'journal' && this.inputBlocked && this.inputBlocked({ key: '' })) return;
       this.doActions(act);
     });
+  }
+
+  // Punkt auf dem Boden unter der Maus, draußen wie im Raum
+  _floorAt(e) {
+    const room = this.hideout.active;
+    if (!room) { this._updateAim(e); return this.aimPoint; }
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.mouseNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.mouseNdc, this.hideout.cam);
+    const hit = this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    return hit ? { x: hit.x, z: hit.z } : null;
   }
 
   _updateAim(e) {
@@ -1055,7 +1093,8 @@ export class BerlinWorld {
   }
 
   _canStandAt(x, z) {
-    return !this.tiles.insideBuilding(x, z);
+    // solids: Hindernisse frei aufgestellter Bauwerke, als Kreise
+    return !this.tiles.insideBuilding(x, z) && !(this.solids && this.solids.some((s) => Math.hypot(s.x - x, s.z - z) < s.r));
   }
 
   render(wantedStars = 0) {
@@ -1064,13 +1103,15 @@ export class BerlinWorld {
     const t = this.clock.elapsedTime;
 
     // Spieler nach Teleport/Start auf die nächste echte Fahrbahn setzen, sobald die Kachel da ist
-    if (this.pendingSnap && this.tiles.isLoadedAt(this.player.pos.x, this.player.pos.z)) {
+    if (this.pendingSnap && this.tiles.isSettledAt(this.player.pos.x, this.player.pos.z)) {
       const p = this.tiles.nearestRoadPoint(this.player.pos.x, this.player.pos.z, 5);
       if (p) this.player.teleport(p.x, p.z);
       this.pendingSnap = false;
       this._orientToStreet();
       if (this.cb.onPlayerMove) this.cb.onPlayerMove(this.getPlayerLocationInfo());
     }
+
+    this._cityNotice(rawDt);
 
     this._pollPad(rawDt);
     if (this.hideout.active) {

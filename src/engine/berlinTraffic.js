@@ -76,6 +76,7 @@ export class BerlinTrafficSystem {
     this.tiles = tiles;
     this.effects = effects;
     this.road = { speed: 1, brake: 1, crowd: 1, umbrellas: false };   // Straßenzustand nach Wetter
+    this.jams = [];         // Hindernisse auf der Fahrbahn: { x, z, q: wartende Wagen, street }
     this.cb = {};           // onVehicleDestroyed(a), onExplosion(x, z, big)
 
     this.nets = {
@@ -268,6 +269,7 @@ export class BerlinTrafficSystem {
     this.nets.tram.build(rails.filter((r) => r.t === 3));
     this.nets.sbahn.build(rails.filter((r) => (r.t === 0 || r.t === 1) && r.e === 0));
     this.nets.ubahn.build(rails.filter((r) => r.t === 2 && r.e > 0));
+    this.netRev = (this.netRev || 0) + 1;   // Wegsuche (pathWalker) plant danach neu
     this._netVersion = this.tiles.version;
     this._netCenter = { x: px, z: pz };
   }
@@ -408,12 +410,12 @@ export class BerlinTrafficSystem {
     });
   }
 
-  nearestPed(x, z, maxD) {
+  nearestPed(x, z, maxD, only = null) {
     let best = null, bd = maxD;
     this.pedestrians.forEach((p) => {
       if (!p.line || p.dead) return;
       const d = Math.hypot(p.mesh.position.x - x, p.mesh.position.z - z);
-      if (d < bd) { bd = d; best = p; }
+      if (d < bd && (!only || only(p.mesh.position))) { bd = d; best = p; }
     });
     return best;
   }
@@ -509,6 +511,18 @@ export class BerlinTrafficSystem {
     a.dir = c.dir;
     a.s = 0;
     return true;
+  }
+
+  // Steht der Wagen vor einem Hindernis? Jede Richtung bildet eine eigene Schlange
+  _jammed(a) {
+    const m = a.mesh.position, fx = Math.sin(a.mesh.rotation.y), fz = Math.cos(a.mesh.rotation.y);
+    for (const j of this.jams) {
+      const dx = j.x - m.x, dz = j.z - m.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx), at = j.q.indexOf(a);
+      if (a.net === 'bike' || along < 2 || along > 75 || side > 7) { if (at >= 0) j.q.splice(at, 1); continue; }
+      const same = j.q.filter((b) => b !== a && b.line && (b.mesh.position.x - m.x) * fx + (b.mesh.position.z - m.z) * fz > 0 && Math.sin(b.mesh.rotation.y) * fx + Math.cos(b.mesh.rotation.y) * fz > 0.5).length;
+      if (along < 8 + same * 7 + (a.v || 0) * 0.6) { if (at < 0) j.q.push(a); return true; }
+    }
+    return false;
   }
 
   _place(a) {
@@ -634,7 +648,7 @@ export class BerlinTrafficSystem {
           if (!a.frozen) this._advance(a, a.speed * (road.umbrellas ? 1.15 : 1) * dt);
         } else {
           // Fahrzeuge rollen nach einem Treffer aus, auf glatter Straße weiter; wer geknackt wird, steht schon
-          const want = a.frozen ? 0 : a.speed * (a.net === 'tram' || a.net === 'sbahn' || a.net === 'ubahn' ? 1 : road.speed);
+          const want = a.frozen || (this.jams.length && a.net !== 'tram' && this._jammed(a)) ? 0 : a.speed * (a.net === 'tram' || a.net === 'sbahn' || a.net === 'ubahn' ? 1 : road.speed);
           if (a.v === undefined || (a.frozen && !(a.stun > 0))) a.v = want;
           a.v += Math.max(-9 * road.brake * road.brake * dt, Math.min(4 * road.brake * dt, want - a.v));
           if (a.v > 0.01) this._advance(a, a.v * dt);

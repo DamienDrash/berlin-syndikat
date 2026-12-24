@@ -4,7 +4,7 @@
 import { t } from '../i18n/index.js';
 import { clockMinutes, dayOf, minuteOfDay, offsetFor } from './gameClock.js';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 14;
 export const SLOTS = ['auto', '1', '2', '3'];
 const PREFIX = 'berlin_syndikat_slot_';
 const META_KEY = 'berlin_syndikat_slots';
@@ -62,6 +62,51 @@ const MIGRATIONS = {
   6: (s) => {
     s.weatherSeed = [...`${s.orgName}|${s.bossName}`].reduce((h, c) => (Math.imul(h, 31) + c.codePointAt(0)) >>> 0, 7);
     s.version = 7;
+    return s;
+  },
+  // v7 → v8: Geschichten. Wer schon weiter ist, bekommt alle passenden Anfänge angeboten.
+  7: (s, fresh) => {
+    s.story = structuredClone(fresh.story);
+    s.garage = [];
+    s.tutorial = { seen: {}, done: true };   // die Einführung steckt jetzt in Hassans erstem Kapitel
+    s.version = 8;
+    return s;
+  },
+  // v8 → v9: Geheimes Berlin, alles noch unentdeckt
+  8: (s, fresh) => {
+    s.secrets = structuredClone(fresh.secrets);
+    s.version = 9;
+    return s;
+  },
+  // v9 → v10: die fünfzehn Geheimnisse der Stadt
+  9: (s, fresh) => {
+    s.secrets.eggs = structuredClone(fresh.secrets.eggs);
+    s.version = 10;
+    return s;
+  },
+  // v10 → v11: das Gedächtnis der Straße (Ereignisse, Taten, Markt)
+  10: (s, fresh) => {
+    s.street = structuredClone(fresh.street);
+    s.version = 11;
+    return s;
+  },
+  // v11 → v12: die fünf großen Coups
+  11: (s, fresh) => {
+    s.coups = structuredClone(fresh.coups);
+    s.version = 12;
+    return s;
+  },
+  // v12 → v13: Crew mit Persönlichkeit, KK Reimann, Endspiel
+  12: (s, fresh) => {
+    s.crewLife = structuredClone(fresh.crewLife);
+    s.hunter = structuredClone(fresh.hunter);
+    s.version = 13;
+    return s;
+  },
+  // v13 → v14: gemeinsame Stadt
+  13: (s) => {
+    s.multi = null;
+    s.version = 14;
     return s;
   }
 };

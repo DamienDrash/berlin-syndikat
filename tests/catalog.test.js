@@ -3,7 +3,7 @@ import { MISSIONS, CONTACTS, STREET_NPCS, WEAPONS, VEHICLE_CLASSES, TASKS, BACKG
 
 const weaponIds = new Set(WEAPONS.map((w) => w.id).concat(['none']));
 const missionIds = new Set(MISSIONS.map((m) => m.id));
-const STEP_TYPES = new Set(['goto', 'hold', 'fight', 'evade', 'drive', 'steal']);
+const STEP_TYPES = new Set(['goto', 'hold', 'fight', 'evade', 'drive', 'steal', 'search', 'deliver', 'race']);
 
 describe('Spieldaten', () => {
   it('Auftrags-IDs sind eindeutig', () => {
