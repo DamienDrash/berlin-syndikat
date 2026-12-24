@@ -78,6 +78,9 @@
 - Noch nicht geprüft: Klang mit den Ohren, echte Handys, Safari, Firefox, echtes Gamepad.
 - Große Coups (Branch `feature/coups`, lokal): Regelwerk, Einbrüche mit Wachen, Kameras und Verdacht, sieben Räume, Ausspähen, Pinnwand, Abrechnung und Presse, Spielstand-Version 12. Wettbüro mit simulierten Tasten vom Ausspähen bis zur Abrechnung gespielt; Geldtransporter und Container mit einem Testspieler, der die Wege überspringt; Pfandhaus und Auktionshaus nur ohne Grafik im Test. Balance: 20 von 20 Läufen siegen, nie pleite, Median 5,0 h (ohne Coups 5,5 h); die schnellsten Läufe liegen bei 3,9 h, weil die Simulation Coups ohne Spielzeit rechnet.
 - Crew, Rivalen und Finale (Branch `feature/crew-endspiel`, lokal): 12 persönliche Aufträge, 24 Rivalenkapitel, 4 Kapitel mit KK Reimann, 7 Finaltage, vier Enden, 50 Erfolge, Reviermerkmale, Spielstand-Version 13. Alle Kapitel hat ein Testspieler in der echten Welt durchlaufen, der die Wege überspringt; Rivalen auf zwei von drei Wegen. Balance: 20 von 20 Läufen siegen, nie pleite, Median 5,0 h (3,3–5,9). Dabei behoben: Ein Rennen auf dem Fahrrad ließ sich nicht starten.
+- Durchspielen und Bedienung (Branch `feature/mehrspieler`, lokal): Testspieler hat nachgeholt, was oben noch als offen steht: Rivalen auf dem dritten Weg, Geschichten von Mehmet, Dragan, Lena, Ivo, Sommerfeld und Overbeck bis zum Ende, alle 12 Wetteraufträge, Pfandhaus und Auktionshaus samt Räumen. Er überspringt Wege auf der Straße und Kämpfe. Neu: Rechtsklick geht und fährt, Menüs mit Gamepad und Pfeiltasten, Esc schließt den Spiegel.
+- Bildzeit gegen `feature/geheimes-berlin` (Stufe Mittel, 640×356, GPU-Abschluss erzwungen, abwechselnd in zwei Browsern, Mac stark ausgelastet): Tag 4,5 gegen 4,35 ms (40 s), Hermannplatz abends 4,85 gegen 5,05 ms (30 s).
+- Noch nicht geprüft: Klang mit den Ohren, echte Handys, Safari, Firefox, echtes Gamepad; kein Mensch hat eine Geschichte ganz gespielt.
 
 ## WORKER-ENDE
 

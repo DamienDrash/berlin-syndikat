@@ -218,13 +218,16 @@ Alle Tasten sind unter **Menü → Einstellungen → Steuerung** frei belegbar.
 | `R` · `1`–`9` | nachladen · Waffe wählen | |
 | `X` | Auftrag abbrechen | |
 | `Q` / `E` | Kamera drehen | |
+| Rechtsklick (doppelt) | zum Ziel gehen (rennen), auch in Räumen | zum Ziel fahren; auf den eigenen Wagen: aussteigen |
 | Mausrad | zoomen | |
 | `Tab` · `J` · `Esc` | Straße ↔ Stadt · Akte · Menü und Pause | |
 
 **Gamepad:** linker Stick laufen und lenken, rechter Stick Kamera, `RT` Gas bzw. Angriff, `LT` Bremse bzw. rennen,
 `A` Aktion, `B` Handbremse bzw. rennen, `X` Angriff, `Y` ein-/aussteigen, `LB`/`RB` Waffe bzw. Ansicht und Radio,
 Steuerkreuz: hoch Straße ↔ Stadt, runter nachladen, links/rechts Kamera; `Start` Pause, `Back` Akte.
-Menüs und Panels bedient man weiter mit Maus oder Touch.
+In Menüs: Steuerkreuz oder linker Stick wählt aus, `A` bestätigt, `B` zurück, `LB`/`RB` Reiter, rechter Stick rollt.
+
+Das Spiel lässt sich ganz mit der Maus, ganz mit der Tastatur (Menüs mit den Pfeiltasten) oder ganz mit dem Gamepad spielen.
 
 **Touch:** Stick links unten (im Fahrzeug hoch = Gas, runter = Bremse), Knöpfe rechts; Wischen dreht die Kamera
 bzw. verschiebt die Stadtkarte, zwei Finger zoomen, Tippen wählt Bezirke und greift auf der Straße an.

@@ -429,6 +429,13 @@ export class UIController {
       if (this.multi) this.multi.started();
     });
 
+    // Auch wenn ein Eingabefeld oder eine Farbe den Fokus hat, schließt Esc das Fenster
+    this.elStartModal.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault(); e.stopPropagation();
+      document.getElementById('btn-creator-back').click();
+    });
+
     document.getElementById('btn-creator-back').addEventListener('click', () => {
       sfx.click();
       this.elStartModal.classList.add('hidden');

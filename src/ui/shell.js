@@ -134,7 +134,7 @@ export class Shell {
 
   // Wird von der Welt bei ESC/P aufgerufen
   togglePause() {
-    if (this.creatorOpen()) return;
+    if (this.creatorOpen()) { document.getElementById('btn-creator-back').click(); return; }
     if (this.view) this.back();
     else this.open('pause');
   }

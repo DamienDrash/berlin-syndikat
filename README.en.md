@@ -220,13 +220,16 @@ All keys can be rebound under **Menu → Settings → Controls**.
 | `R` · `1`–`9` | reload · choose weapon | |
 | `X` | cancel job | |
 | `Q` / `E` | rotate camera | |
+| right click (double) | walk (run) to the spot, indoors too | drive to the spot; on your own car: get out |
 | Mouse wheel | zoom | |
 | `Tab` · `J` · `Esc` | street ↔ city · case file · menu and pause | |
 
 **Gamepad:** left stick walks and steers, right stick turns the camera, `RT` gas or attack, `LT` brake or run,
 `A` action, `B` handbrake or run, `X` attack, `Y` get in/out, `LB`/`RB` weapon or view and radio,
 D-pad: up street ↔ city, down reload, left/right camera; `Start` pause, `Back` case file.
-Menus and panels are still used with mouse or touch.
+In menus: D-pad or left stick selects, `A` confirms, `B` goes back, `LB`/`RB` switch tabs, right stick scrolls.
+
+The whole game can be played with just the mouse, just the keyboard (arrow keys in menus) or just the gamepad.
 
 **Touch:** stick at the bottom left (in a vehicle up = gas, down = brake), buttons on the right; swipe to turn
 the camera or pan the city map, pinch to zoom, tap to select districts and to attack on the street.
