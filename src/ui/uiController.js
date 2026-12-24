@@ -456,6 +456,8 @@ export class UIController {
   _creatorMode() {
     const edit = Boolean(this.creator.edit);
     this.elStartModal.classList.toggle('mirror', edit);
+    document.getElementById('creator-title').textContent = edit ? t('VOR DEM SPIEGEL') : t('WER BIST DU?');
+    document.getElementById('ct-name').textContent = edit ? t('Name') : t('Name & Kiez');
     document.getElementById('btn-start-new').textContent = edit ? t('ÜBERNEHMEN') : t('SPIEL STARTEN');
   }
 
@@ -485,6 +487,7 @@ export class UIController {
   }
 
   openCreator() {
+    if (this.creator.edit) { Object.assign(this.creator, this.creator.saved, { edit: false }); this._creatorMode(); this._renderCreator(); }
     this.engine.state = this.engine._fresh({});
     this._fillStartSelect();
     this.elStartModal.classList.remove('hidden');
@@ -500,6 +503,7 @@ export class UIController {
 
   _afterLoad() {
     const s = this.engine.state;
+    this.world.hideout.leave();
     this.world.missions.cancel(true);
     this.world.businessMeshes.forEach((b) => this.world.scene.remove(b.mesh));
     this.world.businessMeshes.clear();

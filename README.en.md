@@ -103,6 +103,8 @@ Each tier brings a tougher opponent: from the local precinct up to state and fed
 stamina) with 8 free points, home turf and background – taxi driver, small-time dealer, thug, car thief,
 ex-soldier, con artist or bouncer. The rotatable preview shows them exactly as they look in the game. Attributes grow by doing and through training jobs.
 
+**Getting started:** "Play now" drops a ready-made character a few steps from Hassan's kiosk, "Create your own character" opens the editor. Hassan's first chapter teaches walking, talking, driving and losing the police; tips only appear when you need them and match keyboard, gamepad or touch. Change your look and names later at the mirror in the back room.
+
 **Stories:** nine people you know – Hassan from the kiosk, Mehmet with his taxi, Dragan the mechanic, Kalle, Lena, Ivo, Dr. Sommerfeld, Aziz and
 Inspector Overbeck – each have a story of their own in five chapters, plus one for every background. You talk, wait for night or fog,
 tail people, look for clues, escort, defend, race and decide. Decisions stay with you: as income, as trouble, as a car
@@ -263,7 +265,7 @@ src/ui/
   uiController.js       Panels, HUD, minimap, cockpit, character editor
   shell.js              Title, age gate, pause, saves, settings, legal, custody
   storyUi.js            Dialogue, speech bubbles, waiting, “Stories” tab
-  tutorial.js           Tutorial that ticks itself off
+  tutorial.js           Tutorial: tips at the right moment
   touchControls.js      Touch stick, buttons and gestures
 public/osm/             City map overview and 4,151 map tiles (ODbL)
 public/sw.js            Service worker: tiles and code in the browser cache

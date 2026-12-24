@@ -1008,4 +1008,11 @@ body.touch #hotbar-wrap { bottom: calc(10px + env(safe-area-inset-bottom)); left
     left: calc(325px + env(safe-area-inset-left)); right: calc(470px + env(safe-area-inset-right));
   }
   body.touch #quest-tracker::before, body.touch .mh-keys { display: none; }
+  /* Tipps schmal in die linke Spalte: Figur, Steuerkreis und Knöpfe bleiben frei */
+  body.touch .tutorial-card, body.touch .tutorial-card.top { left: calc(8px + env(safe-area-inset-left)); right: auto; top: 178px; bottom: auto; width: 316px; min-width: 0; transform: none; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 10px; }
+  body.touch:has(#tutorial-card:not(.hidden)) #toast-container { left: 345px; top: 200px; }
+  body.touch .tutorial-card::after, body.touch .tutorial-card .portrait { display: none; }
+  body.touch .tutorial-step { grid-column: 1; }
+  body.touch .tutorial-text { grid-column: 1 / 3; font-size: var(--t-s); line-height: 1.3; }
+  body.touch #tutorial-skip { grid-column: 2; grid-row: 1; }
 }

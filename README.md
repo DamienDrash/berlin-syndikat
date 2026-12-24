@@ -103,6 +103,8 @@ Mit jeder Stufe wird auch die Gegenseite härter: vom Polizeiabschnitt bis zu LK
 Knacken, Charisma, Ausdauer) mit 8 freien Punkten, Startkiez und Vorleben – Taxifahrer, Kleindealer, Schläger,
 Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Die drehbare Vorschau zeigt sie so, wie sie im Spiel aussieht. Eigenschaften wachsen durch Tun und Training-Aufträge.
 
+**Einstieg:** „Sofort spielen“ startet mit fertiger Figur ein paar Schritte vor Hassans Kiosk, „Eigene Figur erstellen“ öffnet den Editor. Hassans erstes Kapitel führt in Laufen, Reden, Fahren und Fahndung ein; Tipps erscheinen erst, wenn man sie braucht, passend zu Tastatur, Gamepad oder Touch. Aussehen und Namen ändert man später am Spiegel im Hinterzimmer.
+
 **Geschichten:** Neun Bekannte – Hassan vom Kiosk, Mehmet mit seinem Taxi, der Schrauber Dragan, Kalle, Lena, Ivo, Dr. Sommerfeld, Aziz und
 Kommissar Overbeck – haben je eine eigene Geschichte in fünf Kapiteln, dazu kommt eine zu jedem Vorleben. Man redet, wartet auf Nacht oder Nebel,
 beschattet, sucht Spuren, begleitet, verteidigt, fährt Rennen und entscheidet. Entscheidungen bleiben: als Einnahme, als Ärger, als Wagen
@@ -261,7 +263,7 @@ src/ui/
   uiController.js       Panels, HUD, Minimap, Charakter-Editor
   shell.js              Titel, Altersabfrage, Pause, Spielstände, Einstellungen, Rechtliches, U-Haft
   storyUi.js            Gespräche, Sprechblasen, Warten, Reiter „Geschichten“
-  tutorial.js           Einführung, die sich selbst abhakt
+  tutorial.js           Einführung: Tipps im passenden Moment
   touchControls.js      Touch-Stick, Knöpfe und Gesten
 public/osm/             Stadtplan-Übersicht und 4.151 Kartenkacheln (ODbL)
 public/sw.js            Service Worker: Kacheln und Code im Browser-Cache

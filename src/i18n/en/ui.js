@@ -406,6 +406,8 @@ export default {
   "Fertige Figur, los geht es an der Sonnenallee": "Ready-made character, starting on Sonnenallee",
   "EIGENE FIGUR ERSTELLEN": "CREATE YOUR OWN CHARACTER",
   "Verwarnung. Außerhalb dieses Auftrags nehmen sie dich mit.": "You get off with a warning. Outside this job they'll take you in.",
+  "VOR DEM SPIEGEL": "IN THE MIRROR",
+  "Name": "Name",
   "WIRKLICH NEU ANFANGEN?": "REALLY START OVER?",
   "Überschreibt den automatischen Spielstand": "Overwrites the autosave"
 };

@@ -54,7 +54,7 @@ Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 
 - [x] **M6.1 Textgröße, Farbsehschwäche, weniger Bewegung, Tastenbelegung** — Beleg: Menü → Einstellungen
 - [x] **M6.2 Ton mit Kanälen und Musik** — Beleg: `src/engine/sound.js`, Commit `cda51ae`
-- [x] **M6.3 Einführung** — Beleg: `src/ui/tutorial.js`, Fenstertest Schritte 1–4 abgehakt
+- [x] **M6.3 Einführung** — Beleg: `src/ui/tutorial.js`, Hassans erstes Kapitel führt in die Steuerung ein, „Sofort spielen“ im Titelmenü; mit frischem Speicher per Eingabeereignissen gespielt (2026-12-24): erstes Gespräch nach unter 10 s, Kapitel 1 nach 7:27 min (Tastatur) und 7:27 min (Touch-Ansicht 812×375)
 - [x] **M6.6 Einheitliche Retro-Gestaltung (Holz/Papier-Oberfläche, Pixelwelt mit Konturen, warme Tageszeiten, Akte statt Seitenleisten)** — Beleg: Commits `d0b123c`, `e85e756`, `docs/screenshots/*`
 - [x] **M6.4 Animationen und Schaden** — Treffer-Aufblitzen, Umfallen, Ein-/Aussteigen, Panik; Fahrzeuge mit Rauch, Feuer, Explosion — Beleg: `src/engine/effects.js`, Browsertest 2026-12-10
 - [x] **M6.5 Bedienung per Gamepad und Touch** — Gamepad (Standardbelegung) und Touch (Stick, Knöpfe, Gesten), Handy-Querformat; Menüs per Maus/Touch
