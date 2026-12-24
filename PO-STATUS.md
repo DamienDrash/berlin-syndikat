@@ -30,6 +30,7 @@
 10. **Geschichten abnehmen und veröffentlichen?** Branch `feature/geschichten`, baut auf `main` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
 11. **Geheimes Berlin abnehmen und veröffentlichen?** Branch `feature/geheimes-berlin`, baut auf `feature/geschichten` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
 12. **Lebendige Straße abnehmen und veröffentlichen?** Branch `feature/lebendige-strasse`, baut auf `feature/geheimes-berlin` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
+13. **Große Coups abnehmen und veröffentlichen?** Branch `feature/coups`, baut auf `feature/lebendige-strasse` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
 
 ## ESKALIERT-Flags
 
@@ -73,6 +74,7 @@
 - Geheimes Berlin (Branch `feature/geheimes-berlin`, lokal): 60 Kameras an echten Kreuzungen, 12 Mixtapes, 24 Aufkleber mit Ausstellung im Hinterzimmer, 15 Geheimnisse, sieben eigene Bauwerke, Spielstand-Version 10. Jedes Geheimnis einmal im Browser ausgelöst, mit simulierten Tasten sowie gestellter Uhr und gestelltem Wetter; die Wege dorthin wurden übersprungen. Dabei behoben: Brückenort lag am Ufer, ein Tier lief übers Wasser, Bahnsteigkante war durchlässig.
 - Bildzeit gegen `feature/geschichten` (Stufe Mittel, 512×384, GPU-Abschluss erzwungen, abwechselnd in zwei Tabs, 64 s): Sonnenallee 4,95 gegen 4,8 ms, Plänterwald nachts 4,85 gegen 4,7 ms. Spielpaket gzip 228 statt 206 kB, die Geheimnisse (21 kB) werden nachgeladen.
 - Noch nicht geprüft: Klang mit den Ohren, echte Handys, Safari, Firefox, echtes Gamepad.
+- Große Coups (Branch `feature/coups`, lokal): Regelwerk, Einbrüche mit Wachen, Kameras und Verdacht, sieben Räume, Ausspähen, Pinnwand, Abrechnung und Presse, Spielstand-Version 12. Wettbüro mit simulierten Tasten vom Ausspähen bis zur Abrechnung gespielt; Geldtransporter und Container mit einem Testspieler, der die Wege überspringt; Pfandhaus und Auktionshaus nur ohne Grafik im Test. Balance: 20 von 20 Läufen siegen, nie pleite, Median 5,0 h (ohne Coups 5,5 h); die schnellsten Läufe liegen bei 3,9 h, weil die Simulation Coups ohne Spielzeit rechnet.
 
 ## WORKER-ENDE
 

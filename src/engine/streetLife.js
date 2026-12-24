@@ -137,6 +137,8 @@ export class StreetLife {
     if (step) return step;
     const egg = this.eggs && this.eggs.hint();
     if (egg) return egg;
+    // Im Raum zählt nichts, was draußen vor der Tür steht
+    if (this.world.hideout && this.world.hideout.active) return null;
     const scene = this.scenes && this.scenes.hint();
     if (scene) return scene;
     const spy = this.scout && this.scout.hint();

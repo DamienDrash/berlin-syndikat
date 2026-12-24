@@ -193,7 +193,7 @@ export class CoupBook {
     const crew = Math.round(gross * SHARE) * a.p.crew.length, partner = Math.round(gross * PARTNER), net = gross - crew - partner;
     const hurt = this._crewHome(false, rnd), r = this.run(a.c.id), first = !r.done;
     s.dirtyCash += net;
-    const respect = Math.round(a.c.respect * (first ? 1 : 0.4));
+    const respect = Math.round(a.c.respect * (first ? 1 : 0.15));
     s.respect += respect;
     e.addHeat(a.c.heat * a.fx.heat * (a.alarm || a.p.way === 'laut' ? 1.4 : 0.8));
     r.done += 1; r.tries += 1; r.last = e.clockDay; r.best = Math.max(r.best, net); r.way = a.p.way; r.alarm = a.alarm;

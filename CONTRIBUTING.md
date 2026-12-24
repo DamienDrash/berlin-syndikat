@@ -69,6 +69,12 @@ Everything lives in `src/data/street/`: `events.js` (random events, with `later`
 Jobs tied to weather, hours or weekdays are in `src/data/weatherJobs.js`; give them a `when` window. Texts are pairs `[German, English]`.
 Goods are generic on purpose, and companies are made up. `tests/street.test.js` checks places, language pairs and that every spot in a room can be reached from its door.
 
+## Planning a big job
+
+Big jobs live in `src/data/coups/index.js`: things to scout (`marks`), one step list per approach (`ways`), a `twist`, the aftermath and the headlines.
+Their rooms are in `src/engine/iso/rooms/coups.js`; `b.heist` holds the guards' rounds, cameras, tasks and the exit. The rules are in `src/engine/coup/heist.js` and run without graphics.
+`tests/coups.test.js` sends two test players through every break-in: one fights, the other waits until nobody is looking. Keep the crimes vague; this is not a manual.
+
 ## Writing a story
 
 Stories live in `src/data/story/`, one file per character. `hassan.js` is the pattern to copy; `cast.js` holds people,

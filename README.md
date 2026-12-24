@@ -118,6 +118,10 @@ unter „Geheimes“ Fundstücke und Gerüchte. Lösungen stehen dort nicht, und
 Zwanzig Bewohner haben einen Tagesablauf und merken sich, wie man sich im Kiez benimmt. Es gibt Markttage und vier Feste, zwölf Aufträge, die nur bei Nebel, Schnee,
 Gewitter oder zur richtigen Stunde gehen, und einen Schwarzmarkt mit eigenen Preisen je Bezirk. Hinweise darauf kommen aus dem Autoradio und aus der Morgenzeitung im Hinterzimmer.
 
+**Große Coups:** Fünf große Dinger, eines je Stufe: Wettbüro, Pfandhaus, Geldtransporter, Container im Westhafen und ein Auktionshaus am Kurfürstendamm.
+Erst sieht man sich den Ort selbst an, dann hängt alles an der Pinnwand im Hinterzimmer: Weg (leise, laut, getarnt), Leute, Fluchtwagen, Uhrzeit und Wetter.
+Drinnen gibt es Wachen mit Blickfeld, Kameras und jedes Mal etwas, das nicht im Plan stand. Danach kommen Abrechnung, Presse und Fahndung.
+
 **Zeit:** Ein Spieltag dauert bei 1× rund 20 Minuten, das Licht wandert fließend mit. Abgerechnet wird je **Runde** (48 Spielminuten, rund 40 Sekunden).
 
 **Wetter:** klar, bewölkt, Regen, Gewitter, Nebel und Schnee wechseln fließend mit der Spieluhr. Nasse und verschneite Straßen
@@ -163,6 +167,10 @@ verkürzen die Sicht der Polizei. „Weniger Bewegung“ schaltet Blitze ab und 
 | Morgenzeitung im Hinterzimmer | Kiezfest am Reuterplatz |
 |---|---|
 | <img src="docs/screenshots/strasse/zeitung.jpg" alt="Aufgeschlagene Zeitung mit Schlagzeilen, Wetter und Markttagen"> | <img src="docs/screenshots/strasse/kiezfest.jpg" alt="Abendliches Fest mit Ständen und Besuchern auf einer Kreuzung"> |
+
+| Pinnwand im Hinterzimmer | Hafenbüro mit Wachen |
+|---|---|
+| <img src="docs/screenshots/coups/pinnwand.jpg" alt="Pinnwand mit Ausgespähtem und Plan für das Auktionshaus"> | <img src="docs/screenshots/coups/hafenbuero.jpg" alt="Büro im Westhafen mit zwei Wachen, eine mit sichtbarem Blickfeld"> |
 
 ## Spielen
 
@@ -252,6 +260,7 @@ src/i18n/               Spracherkennung, t(), englische Wörterbücher (Deutsch 
 src/data/               Kataloge: Stufen, Kieze, Rivalen, Aufträge, Waffen, Aufgaben, Beamte
 src/data/story/         Geschichten: Figuren, Orte, Gespräche, Vorteile (wird nachgeladen)
 src/data/secrets/       Geheimes Berlin: Kameras, Mixtapes, Aufkleber, Geheimnisse (enthält Lösungen)
+src/data/coups/          Große Coups: Orte, Wege, Wendungen, Nachspiel (wird nachgeladen)
 src/data/street/         Lebendige Straße: Ereignisse, Begegnungen, Bewohner, Sätze, Meldungen, Kalender
 src/engine/
   gameState.js          Spiellogik (Wirtschaft, Crew, Rivalen, Polizei, Justiz, Aufträge) – ohne DOM
@@ -275,6 +284,7 @@ src/engine/
   secrets.js            Geheimes Berlin: Zählung, Folgen, Spielstand
   secretPlaces.js       eigene Bauwerke wie Riesenrad, alter Bahnsteig, Lauben
   eggs/                 Ablauf, Modelle und Töne der Geheimnisse (wird nachgeladen)
+  coup/                 Große Coups: Regelwerk, Einbruch, Ausspähen (wird nachgeladen)
   street/               Lebendige Straße: Gedächtnis, Ruf, Markt, Szenen, Feste (wird nachgeladen)
   talk.js               Ablauf eines Gesprächs
   models.js             prozedurale Fahrzeug- und Figurenmodelle (instanziert)

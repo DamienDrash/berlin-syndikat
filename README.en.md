@@ -118,6 +118,10 @@ collects finds and rumours under “Secrets”. It doesn't give the solutions aw
 Twenty residents follow a daily routine and remember how you behave in their neighbourhood. There are market days and four festivals, twelve jobs that only work in fog, snow,
 thunderstorms or at the right hour, and a black market with its own prices in every district. The car radio and the morning paper in the back room drop hints about them.
 
+**Big jobs:** five of them, one per tier: a betting shop, a pawnshop, a cash transport, a container in the Westhafen docks and an auction house on Kurfürstendamm.
+First you scout the place yourself, then everything goes up on the pinboard in the back room: approach (quiet, loud, in disguise), people, getaway car, time and weather.
+Inside there are guards with a field of view, cameras, and every time something that wasn't in the plan. Afterwards come the split, the press and the police.
+
 **Time:** an in-game day takes about 20 minutes at 1×, and the light changes gradually with it. Accounts are settled every **round** (48 in-game minutes, about 40 seconds).
 
 **Weather:** clear, cloudy, rain, storm, fog and snow change gradually with the game clock. Wet and snowy roads mean longer
@@ -165,6 +169,10 @@ shorten how far the police can see. "Reduce motion" turns lightning off and calm
 | <img src="docs/screenshots/strasse/zeitung.jpg" alt="Open newspaper with headlines, weather and market days"> | <img src="docs/screenshots/strasse/kiezfest.jpg" alt="Evening party with stalls and visitors at a junction"> |
 
 Screenshots show the German interface; the game switches to English automatically in non-German browsers.
+
+| Pinboard in the back room | Harbour office with guards |
+|---|---|
+| <img src="docs/screenshots/coups/pinnwand.jpg" alt="Pinboard with scouted details and the plan for the auction house"> | <img src="docs/screenshots/coups/hafenbuero.jpg" alt="Office at Westhafen with two guards, one with a visible field of view"> |
 
 ## Playing
 
@@ -254,6 +262,7 @@ src/i18n/               Language detection, t(), English dictionaries (German is
 src/data/               Catalogues: tiers, turfs, rivals, jobs, weapons, tasks, officials
 src/data/story/         Stories: people, places, dialogue, perks (loaded after start)
 src/data/secrets/       Secret Berlin: cameras, mixtapes, stickers, secrets (contains spoilers)
+src/data/coups/          Big jobs: places, approaches, twists, aftermath (loaded after start)
 src/data/street/         Living street: events, encounters, residents, chatter, news, calendar
 src/engine/
   gameState.js          Game logic (economy, crew, rivals, police, justice, jobs) – no DOM
@@ -277,6 +286,7 @@ src/engine/
   secrets.js            Secret Berlin: counting, consequences, saved state
   secretPlaces.js       Custom structures such as the Ferris wheel, old platform, garden huts
   eggs/                 Behaviour, models and sounds of the secrets (loaded after start)
+  coup/                 Big jobs: rules, break-ins, scouting (loaded after start)
   street/               Living street: memory, reputation, market, scenes, festivals (loaded after start)
   talk.js               Runs a conversation
   models.js             Procedural vehicle and character models (instanced)

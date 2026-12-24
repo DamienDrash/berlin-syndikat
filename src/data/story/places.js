@@ -86,7 +86,7 @@ export const PLACES = {
   coup_kutschi: p(52.5640, 13.3288, 'Kurt-Schumacher-Platz'),
   coup_halensee: p(52.4966, 13.2905, 'Halensee, an der Stadtautobahn', 'Halensee, by the city motorway'),
   coup_westend: p(52.5068, 13.2810, 'Messedamm'),
-  coup_umladen: p(52.4920, 13.2760, 'Straße am Grunewald', 'Street by the Grunewald'),
+  coup_umladen: p(52.5008, 13.2745, 'Am Eichkamp', 'By the Eichkamp estate'),
   coup_kudamm: p(52.5008, 13.3130, 'Auktionshaus am Kurfürstendamm', 'Auction house on Kurfürstendamm'),
   kanzlei: p(52.5020, 13.3225, 'Kanzlei am Kurfürstendamm', 'Law office on Kurfürstendamm'),
   parkhaus: p(52.5030, 13.3345, 'Parkhaus am Kurfürstendamm', 'Car park off Kurfürstendamm'),
