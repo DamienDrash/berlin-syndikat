@@ -3,6 +3,7 @@
 import { describe, it } from 'vitest';
 import { FRONTS, OFFICIALS, TIERS } from '../src/data/gameCatalog.js';
 import { ARCS, PLACES } from '../src/data/story/index.js';
+import * as COUPS from '../src/data/coups/index.js';
 import { makeEngine, autoEvents, playChapter } from './helpers.js';
 
 const SEC_PER_DAY = 1.6 * 24;
@@ -33,6 +34,12 @@ function playDay(engine) {
       const run = engine.story.begin(arc.id);
       if (run && playChapter(engine, run, (n) => Math.floor(Math.random() * n))) engine.completeMission('story', null, []);
     }
+  }
+  // Coups (COUPS=1): alle paar Tage den besten offenen, samt Ausspähen
+  if (process.env.COUPS && !engine.isJailed() && !engine.activeJob && Math.random() < 0.07) {
+    if (!engine.coups.data) engine.coups.load(COUPS);
+    const c = engine.coups.available()[0];
+    if (c) engine.coups.auto(c.id, ['leise', 'laut', 'getarnt'][Math.floor(Math.random() * 3)]);
   }
   // Kieze sichern / angreifen
   s.kieze.filter((k) => !k.owner && k.inf >= 100).forEach((k) => { const r = engine.claimKiez(k.id); if (process.env.DIAG && !r.ok) console.log('claim', k.id, r.msg); });

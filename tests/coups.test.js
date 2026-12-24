@@ -71,6 +71,52 @@ function play(c, way, { rush = way === 'laut', fx = {}, known = [] } = {}) {
   return { result, hp, twists, h };
 }
 
+// Vorsichtiger Spieler: geht nur, wo gerade niemand hinsieht, weicht sonst aus und legt Wachen von hinten schlafen
+function sneak(c, way, known = ['wachen', 'kameras', 'ausgang', 'schicht', 'ziel']) {
+  let result = null, hp = 100;
+  const step = c.ways[way]().find((s) => s.type === 'raid'), dt = 1 / 30;
+  const h = new Heist({
+    plans: step.rooms.map((id) => COUP_ROOMS[id]()), way, tier: c.tier, partner: c.partner, known, text: 'x', strength: 1,
+    fx: { fight: 0, calm: 0.1, stars: 0, cams: false, loot: 1, heat: 1, guards: 1, work: 0.65 }, health: () => hp, hurt: (n) => { hp -= n; }, onDone: (r) => { result = r; }
+  });
+  const danger = (x, z) => {
+    if (h.way === 'getarnt' && (h.room.open || []).some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3])) return 0;
+    let d = 0;
+    h.guards.forEach((g) => { if (g.down) return; d = Math.max(d, h.sees(g, 8, 0.9, { x, z }) > 0 ? 1 : 0, Math.hypot(g.x - x, g.z - z) < 1.3 ? 1 : 0); });
+    if (!h.dark) h.cams.forEach((q) => { if (h.sees(q, 6.4, 0.3, { x, z }) > 0) d = Math.max(d, 0.6); });
+    return d;
+  };
+  const cells = () => reach(h, h.room.start).todo;
+  let idx = 0, all = cells();
+  for (let n = 0; n < 30 * 400 && !result && !h.alarm; n++) {
+    if (h.idx !== idx) { idx = h.idx; all = cells(); }
+    if (h.work) { if (h.susp > 0.55 && h.seen) h.interact(); h.update(dt); continue; }
+    const o = h.target(), goal = h.tasks.find((q) => !q.done && q.cams) || h.tasks.find((q) => !q.done && q.key) || { x: h.room.exit[0], z: h.room.exit[1], exit: true };
+    if (o && (o.kind === 'quiet' || (o.kind === 'exit' && o.ok) || (o.q && o.q === goal && !danger(h.pos.x, h.pos.z)))) { h.interact(); h.update(dt); continue; }
+    // Dijkstra mit Aufschlag für einsehbare Felder
+    if (n % 5 === 0) {
+      const cost = new Map(), from = new Map(), start = [h.pos.x, h.pos.z].map((v) => Math.round(v / G) * G), open = [[0, ...start]], seen = new Set();
+      cost.set(key(...start), 0);
+      const memo = new Map(), risk = (x, z) => { const k = key(x, z); if (!memo.has(k)) memo.set(k, danger(x, z)); return memo.get(k); };
+      let end = null;
+      while (open.length) {
+        let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i;
+        const [co, x, z] = open.splice(bi, 1)[0], k = key(x, z);
+        if (seen.has(k)) continue; seen.add(k);
+        if (Math.hypot(x - goal.x, z - goal.z) < 1.5) { end = [x, z]; break; }
+        [[G * 2, 0], [-G * 2, 0], [0, G * 2], [0, -G * 2]].forEach(([a, b]) => { const nk = key(x + a, z + b), known = cost.get(nk); if (known !== undefined && known <= co + 0.5) return; const free = h.free(x + a, z + b, 0.45) && h.free(x + a / 2, z + b / 2, 0.45); if (!free) return; const nc = co + 0.5 + risk(x + a, z + b) * 6; if (!(known <= nc)) { cost.set(nk, nc); from.set(nk, [x, z]); open.push([nc, x + a, z + b]); } });
+      }
+      let next = end; while (next && from.get(key(...next)) && key(...from.get(key(...next))) !== key(...start)) next = from.get(key(...next));
+      h.plan2 = next;
+    }
+    let to = h.plan2 && !danger(...h.plan2) ? h.plan2 : null;
+    if (!to && danger(h.pos.x, h.pos.z)) to = all.filter(([x, z]) => !danger(x, z)).sort((a, b) => Math.hypot(a[0] - h.pos.x, a[1] - h.pos.z) - Math.hypot(b[0] - h.pos.x, b[1] - h.pos.z))[0];
+    if (to) { const d = Math.hypot(to[0] - h.pos.x, to[1] - h.pos.z), l = Math.min(d, 4.4 * dt); if (d > 0.01) { const x = h.pos.x + (to[0] - h.pos.x) / d * l, z = h.pos.z + (to[1] - h.pos.z) / d * l; if (h.free(x, z, 0.44)) { h.pos.x = x; h.pos.z = z; } else if (h.free(x, h.pos.z, 0.44)) h.pos.x = x; else if (h.free(h.pos.x, z, 0.44)) h.pos.z = z; } }
+    h.update(dt, { moving: Boolean(to) });
+  }
+  return { result, h };
+}
+
 describe('Große Coups: Inhalte', () => {
   it('je Stufe einer, alle Texte zweisprachig, alle Orte, Leute und Räume bekannt', () => {
     expect(COUPS.map((c) => c.tier)).toEqual([1, 2, 3, 4, 5]);
@@ -140,6 +186,16 @@ describe('Große Coups: Einbruch', () => {
     }));
     expect(alarms).toBeGreaterThan(2);
   });
+  it('mit Geduld gehen alle Einbrüche auch ohne Alarm', () => {
+    // Der Testspieler plant nicht voraus; je Coup muss mindestens ein Weg gelingen, insgesamt die meisten
+    let clean = 0;
+    COUPS.filter((c) => c.rooms.length).forEach((c) => { const ok = ['leise', 'getarnt'].filter((w) => {
+      const r = sneak(c, w);
+      if (process.env.DIAG) console.log(c.id, w, 'Geduld', r.result && !r.result.alarm, 'Raum', r.h.idx, 'verdacht', r.h.susp.toFixed(2), 't', r.h.time.toFixed(0), 'Pos', r.h.pos.x.toFixed(1), r.h.pos.z.toFixed(1), r.h.tasks.filter((q) => !q.done).map((q) => q.name).join('|'));
+      return r.result && !r.result.alarm;
+    }).length; clean += ok; expect.soft(ok, c.id).toBeGreaterThan(0); });
+    expect(clean).toBeGreaterThanOrEqual(6);
+  }, 60000);
   it('Sichtkegel enden an Möbeln, Verkleidung schützt nur im offenen Bereich', () => {
     const b = COUP_ROOMS.wettbuero(), h = new Heist({ plans: [b], way: 'getarnt', tier: 1, partner: 'nele', fx: { calm: 0, guards: 0, work: 1, fight: 0, cams: true }, text: '' });
     h.pos = { x: 0, z: 1.6 }; h.guards = [{ ...h.guards[0], path: [[3, 1.6]], x: 3, z: 1.6, h: -Math.PI / 2 }];

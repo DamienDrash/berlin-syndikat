@@ -77,7 +77,7 @@ export const COUPS = [
     press: { gut: [['Wettbüro leer, Wächter ratlos', 'Betting shop empty, guards baffled'], ['Der Tresor am Kurt-Schumacher-Platz war offen und aufgeräumt. Jemand hat sogar gefegt.', 'The safe at Kurt-Schumacher-Platz stood open and tidy. Someone had even swept up.']], alarm: [['Lärm am Kutschi', 'Racket at Kutschi'], ['Nachbarn dachten an eine Hochzeit. Es war ein Überfall.', 'Neighbours thought it was a wedding. It was a robbery.']] }
   },
   {
-    id: 'pfandhaus', tier: 2, at: 'moabit', host: 'dragan', partner: 'nele', loot: 17500, respect: 90, heat: 8, district: 'mitte', rooms: ['keller', 'pfandladen'],
+    id: 'pfandhaus', tier: 2, at: 'moabit', host: 'dragan', partner: 'nele', loot: 14000, respect: 75, heat: 8, district: 'mitte', rooms: ['keller', 'pfandladen'],
     name: ['Pfandhaus in Moabit', 'Pawnshop in Moabit'],
     call: ['Dragan: „Das Pfandhaus in der Turmstraße hat eine Tür aus Stahl. Und einen Nachbarkeller mit einer Wand aus Hoffnung.“', 'Dragan: "The pawnshop on Turmstraße has a steel door. And the cellar next door has a wall made of hope."'],
     brief: ['Von vorn kommt niemand rein. Vom Keller des Nachbarhauses aus trennt euch nur eine Reihe alter Ziegel vom Lager.', 'Nobody gets in from the front. From the cellar next door only one course of old bricks separates you from the store.'],
@@ -103,7 +103,7 @@ export const COUPS = [
     press: { gut: [['Loch in der Wand, Lücke im Regal', 'Hole in the wall, gap on the shelf'], ['Das Pfandhaus in Moabit lobt seine Stahltür. Sie wurde nicht benutzt.', 'The Moabit pawnshop praises its steel door. It was not used.']], alarm: [['Bohrlärm in Moabit', 'Drilling noise in Moabit'], ['Anwohner beschwerten sich beim Ordnungsamt. Die Polizei war schneller.', 'Residents complained to the council. The police were quicker.']] }
   },
   {
-    id: 'geldtransporter', tier: 3, at: 'coup_halensee', host: 'mehmet', partner: 'nele', loot: 52000, respect: 160, heat: 13, district: 'charlottenburg', rooms: [],
+    id: 'geldtransporter', tier: 3, at: 'coup_halensee', host: 'mehmet', partner: 'nele', loot: 40000, respect: 110, heat: 13, district: 'charlottenburg', rooms: [],
     name: ['Geldtransporter auf der Stadtautobahn', 'Cash van on the city motorway'],
     call: ['Mehmet: „Jeden Tag dieselbe Runde, derselbe Fahrer, dieselbe Schlagerkassette. Dreiachser voller Geld. Komm an die Pinnwand.“', 'Mehmet: "Same route every day, same driver, same tape of schlager. A van full of cash. Come to the board."'],
     brief: ['Auf der Autobahn ist der Transporter sicher. Also muss er runter: Eine Umleitung, die es nicht gibt, führt ihn in eine Straße, die ihr kennt.', 'The van is safe on the motorway. So it has to leave: a diversion that doesn\'t exist will lead it into a street you know.'],
@@ -136,7 +136,7 @@ export const COUPS = [
     press: { gut: [['Umleitung ins Nichts', 'Diversion to nowhere'], ['Ein Geldtransporter folgte in Halensee Schildern, die niemand aufgestellt haben will. Die Schilder standen vorbildlich.', 'In Halensee a cash van followed signs that nobody admits to putting up. The signs were exemplary.']], alarm: [['Schüsse an der Stadtautobahn', 'Shots by the city motorway'], ['Geldtransporter überfallen, Stau bis Tempelhof. Der Stau ist nichts Neues.', 'Cash van robbed, tailback to Tempelhof. The tailback is nothing new.']] }
   },
   {
-    id: 'container', tier: 4, at: 'westhafen', host: 'lena', partner: 'nele', loot: 118000, respect: 260, heat: 18, district: 'mitte', rooms: ['hafenbuero'],
+    id: 'container', tier: 4, at: 'westhafen', host: 'lena', partner: 'nele', loot: 80000, respect: 170, heat: 18, district: 'mitte', rooms: ['hafenbuero'],
     name: ['Container im Westhafen', 'Container at Westhafen'],
     call: ['Lena: „Ein Container ohne Besitzer. Sagt der Zoll. Ich sage: Er gehört dem, der die richtigen Papiere hat.“', 'Lena: "A container with no owner. Says customs. I say: it belongs to whoever has the right papers."'],
     brief: ['Beschlagnahmte Technik, vier Tonnen, bewacht vom Zoll. Erst der Plan, dann der Kran, dann ein Lkw, der ganz normal zum Tor hinausfährt.', 'Seized electronics, four tonnes, guarded by customs. First the plan, then the crane, then a truck that drives out of the gate like any other.'],
@@ -162,7 +162,7 @@ export const COUPS = [
     press: { gut: [['Container weg, Papiere in Ordnung', 'Container gone, papers in order'], ['Im Westhafen fehlen vier Tonnen Ware. Der Zoll betont, dass der Vorgang vollständig abgelegt ist.', 'Four tonnes of goods are missing from Westhafen. Customs stresses that the paperwork is complete.']], alarm: [['Nachtgefecht am Kran', 'Night battle at the crane'], ['Im Westhafen fielen Schüsse. Eine Möwe wurde als Zeugin geführt.', 'Shots were fired at Westhafen. A gull was listed as a witness.']] }
   },
   {
-    id: 'auktionshaus', tier: 5, at: 'coup_kudamm', host: 'sommerfeld', partner: 'nele', loot: 245000, respect: 420, heat: 24, district: 'charlottenburg', rooms: ['saal', 'archiv', 'tresor'],
+    id: 'auktionshaus', tier: 5, at: 'coup_kudamm', host: 'sommerfeld', partner: 'nele', loot: 165000, respect: 260, heat: 24, district: 'charlottenburg', rooms: ['saal', 'archiv', 'tresor'],
     name: ['Auktionshaus am Kurfürstendamm', 'Auction house on Kurfürstendamm'],
     call: ['Dr. Sommerfeld: „Eine Abendgesellschaft am Kurfürstendamm. Man bietet auf Gemälde. Im dritten Untergeschoss liegt, was niemand ersteigern darf.“', 'Dr Sommerfeld: "An evening party on Kurfürstendamm. They bid for paintings. On the third basement level lies what nobody is allowed to bid for."'],
     brief: ['Oben Sekt und Streichquartett, unten drei Stockwerke Beton. Dazwischen ein Archiv, in dem noch nie jemand Licht gemacht hat, ohne dafür zu unterschreiben.', 'Upstairs sparkling wine and a string quartet, downstairs three floors of concrete. In between, an archive where nobody has ever turned on a light without signing for it.'],

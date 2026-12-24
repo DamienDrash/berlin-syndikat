@@ -81,7 +81,7 @@ export class CoupUi {
   _go(fn) { return { fx: { call: () => { this.after = fn; } } }; }
   _talk(line, options, sheet) {
     this.after = null;
-    this.story.talk([ERZ(...line), ask(...options)], { sheet, tag: t('Pinnwand'), done: () => { const f = this.after; this.after = null; if (f) f(); } });
+    this.story.talk([ERZ(...line), ask(...options)], { sheet, quick: true, tag: t('Pinnwand'), done: () => { const f = this.after; this.after = null; if (f) f(); } });
   }
   _o(text, fn, extra = {}) { return opt(text, text, [], { ...this._go(fn), ...extra }); }
 

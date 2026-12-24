@@ -134,7 +134,8 @@ export function hafenbuero() {
   b.drop(floor.papers(6, 0.5, 2), -3.4, -0.9, 1.35).drop(thing.mug('#3a659a'), 1.4, -0.4, 1.34).drop(new Kit().cyl(0.22, 0.26, 0.1, 0, 0, 0, IRON, S.METAL, 8).cyl(0.03, 0.03, 0.4, 0, 0.1, 0, IRON, S.METAL, 5).cyl(0.2, 0.2, 0.05, 0, 0.42, 0, '#8e2a22', S.METAL, 8), 3.1, -0.5, 1.34);
   b.place(PARTS.chair(), -2.4, -2.4, 0.8, 0.8); low(b); b.place(PARTS.chair(), 2.2, -2.0, 0.8, 0.8); low(b);
   b.place(new Kit().box(2.0, 1.1, 0.8, 0, 0, 0, '#54301e', S.WOOD).box(1.6, 0.7, 0.6, 0, 1.1, 0, '#2f302c', S.METAL).box(0.5, 0.3, 0.04, -0.4, 1.3, 0.31, '#d9922c', S.GLOW).cyl(0.1, 0.1, 0.06, 0.2, 1.45, 0.32, '#c0b29d', S.METAL, 8, 'z').cyl(0.1, 0.1, 0.06, 0.55, 1.45, 0.32, '#c0b29d', S.METAL, 8, 'z'), x0 + 0.6, -3.2, 1.0, 2.1, Math.PI / 2);
-  b.place(counter(4.4, '#3a4f58', '#c9a45c'), -0.4, 2.9, 4.6, 1.3); low(b);
+  // Aktenwand auf dem Tresen: Deckung vor den Runden der Hafenwache
+  b.place(counter(4.4, '#3a4f58', '#c9a45c').box(4.2, 0.9, 0.3, 0, 1.47, -0.35, '#54606a', S.METAL), -0.4, 2.9, 4.6, 1.3);
   b.drop(floor.papers(4, 0.5, 8), -1.2, 2.9, 1.48);
   b.place(new Kit().cyl(0.55, 0.55, 0.16, 0, 0, 0, '#e6d6b2', S.PLAIN, 12).cyl(0.36, 0.36, 0.18, 0, 0, 0, '#c2352a', S.PLAIN, 12).box(0.12, 2.2, 0.12, 0, 0, 0, '#8a5a34', S.WOOD).box(0.7, 1.0, 0.12, 0, 1.2, 0.05, '#d9922c'), 6.1, 2.4, 1.0, 1.0);
   backDoor(b, 0.6); b.onWall('back', -6.2, 1.4, fuse());
@@ -227,7 +228,9 @@ export function tresor() {
   const gold = new Kit().box(1.8, 0.5, 1.3, 0, 0, 0, '#54301e', S.WOOD);
   for (let i = 0; i < 12; i++) gold.box(0.5, 0.18, 0.24, -0.55 + (i % 3) * 0.55, 0.5 + Math.floor(i / 6) * 0.19, -0.3 + (Math.floor(i / 3) % 2) * 0.4, i % 4 ? '#f2bd48' : '#d9922c', S.METAL);
   b.place(gold, 1.6, 0.4, 1.9, 1.4); low(b);
-  b.place(PARTS.crate(1.4, 1.1, 1.2), 5.4, 0.8, 1.5, 1.3, 0.1); low(b); b.place(PARTS.crate(1.2, 0.9, 1.0, '#ab7440'), -2.6, 1.6, 1.3, 1.1, -0.15); low(b);
+  // gestapelte Kisten geben Deckung
+  const stapel = (x, z, r, c) => b.place(new Kit().put(PARTS.crate(1.4, 1.1, 1.2), 0, 0, 0).put(PARTS.crate(1.1, 0.9, 1.0, c), 0.08, 1.12, 0.04, 0.12), x, z, 1.5, 1.3, r);
+  stapel(5.6, 0.4, 0.1, '#ab7440'); stapel(-2.4, 1.2, -0.12, '#8a5a34'); stapel(-0.6, -1.0 + 1.9, 0.05, '#ab7440');
   b.place(new Kit().box(1.5, 0.1, 0.8, 0, 1.1, 0, STEEL, S.METAL).box(0.08, 1.1, 0.08, -0.65, 0, 0.3, STEEL).box(0.08, 1.1, 0.08, 0.65, 0, 0.3, STEEL).box(1.5, 0.08, 0.8, 0, 0.35, 0, STEEL, S.METAL).box(0.6, 0.4, 0.4, -0.2, 1.2, 0, '#8e2a22'), 2.6, 3.8, 1.7, 1.0); low(b);
   b.onWall('left', 0.6, 1.3, fuse()).onWall('left', -4.8, 2.6, wall.clock());
   b.tube(4.6, z0 + 0.3, 0, '#c8ece4', 4.3); lamp(b, 1.6, 0.6, 3.6, '#c8ece4');
@@ -236,7 +239,7 @@ export function tresor() {
     id: 'tresor', name: 'Drittes Untergeschoss', start: [-5.6, DOOR_Z], exit: [-5.6, DOOR_Z],
     guards: [guard([[5.8, 2.4], [-1.2, 3.2]], -1.5, 2.2), guard([[4.4, -3.2], [-4.4, -1.2]], -1.5, 2.4), guard([[-4.0, -4.0], [-4.0, 1.6]], 0, 2.6)],
     cams: [{ x: 2.0, z: -5.1, a: 0, sweep: 0.8, speed: 0.45 }],
-    tasks: [task(-1.0, -4.1, 'Tresortür öffnen', 11, { key: true }), task(4.6, -4.0, 'Schließfächer leeren', 9, { key: true }), task(1.6, 1.8, 'Goldbarren einpacken', 7, { loot: 0.2 }), task(-5.9, 0.6, 'Kameras abklemmen', 3.5, { cams: true })],
+    tasks: [task(-1.0, -4.1, 'Innengitter aufschließen', 11, { key: true }), task(4.6, -4.0, 'Schließfächer leeren', 9, { key: true }), task(1.6, 1.8, 'Goldbarren einpacken', 7, { loot: 0.2 }), task(-5.9, 0.6, 'Kameras abklemmen', 3.5, { cams: true })],
     open: []
   };
   return b;

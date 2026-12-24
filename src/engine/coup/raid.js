@@ -74,6 +74,7 @@ export function installRaid(world, engine, rooms, cb) {
   STEP_KINDS.raid = {
     enter(r, a) { a.wait = 0.6; },
     update(r, a, st, dt) {
+      if (run && (run.a !== a || !world.hideout.active)) close();   // Raum von außen verlassen: von vorn
       if (r.player.inVehicle || cb.talking()) return;
       a.wait -= dt;
       if (a.wait <= 0 && !run) open(r, a, st);

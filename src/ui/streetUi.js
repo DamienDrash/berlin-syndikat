@@ -96,7 +96,7 @@ export class StreetUi {
     opts.push(opt(t('Fertig'), t('Fertig')));
     const lines = this.again ? ['Noch was?', 'Anything else?'] : pick([['Schau in Ruhe. Aber nicht zu lange.', 'Take your time. Not too much of it.'], ['Preise wie an der Börse. Nur ehrlicher.', 'Prices like the stock exchange. Only more honest.'], ['Die anderen Bezirke zahlen anders. Wer fährt, verdient.', 'Other districts pay differently. Whoever drives, earns.']]);
     this.again = false;
-    this.story.talk([say(who, ...lines), ask(...opts)], { sheet: html, done: () => { if (this.again) this.market(d, who); } });
+    this.story.talk([say(who, ...lines), ask(...opts)], { sheet: html, quick: true, done: () => { if (this.again) this.market(d, who); } });
   }
 
   // --- Räume -----------------------------------------------------------------------

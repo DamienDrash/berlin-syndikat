@@ -90,7 +90,7 @@ export class Heist {
     if (!this.dark) this.cams.forEach((c) => { c.h = c.a + Math.sin(this.time * c.speed + c.x) * c.sweep; heat = Math.max(heat, this.sees(c, CAM_SEE, camHalf) * 0.8); });
     this.seen = heat > 0;
     if (!this.alarm) {
-      if (heat > 0) this.susp += dt * heat * (this.inOpen() && !this.work ? 0.0 : this.way === 'getarnt' ? 0.5 : 0.95) * (this.work ? 1.35 : 1) * (1 - this.fx.calm);
+      if (heat > 0) this.susp += dt * heat * (this.inOpen() && !this.work ? 0.0 : this.way === 'getarnt' ? 0.4 : 0.62) * (this.work ? 1.35 : 1) * (1 - this.fx.calm);
       else this.susp = Math.max(0, this.susp - dt * 0.09);
       if (this.susp >= 1) this.raise();
     } else if (this.police !== null) {
@@ -168,7 +168,7 @@ export class Heist {
     if (g) {
       if (this.alarm) return { kind: 'hit', g };
       const behind = Math.abs(wrap(Math.atan2(this.pos.x - g.x, this.pos.z - g.z) - g.h)) > 1.75;
-      if (behind && this.way !== 'getarnt') return { kind: 'quiet', g };
+      if (behind && !this.inOpen()) return { kind: 'quiet', g };
     }
     const q = this._near(this.tasks.filter((x) => !x.done), 1.7);
     if (q) return { kind: 'task', q };
@@ -266,7 +266,7 @@ export class Heist {
     const floor = this.plans.length > 1 ? `${t(this.plan.heist.name)} · ` : '';
     if (this.work) return { text: `${floor}${t(this.work.name)}`, progress: Math.min(1, this.work.t), label: t('Fortschritt') };
     if (this.alarm) return { text: `${floor}${t('Alarm! Die Polizei ist in {n} Sekunden da.', { n: Math.max(0, Math.ceil(this.police)) })}`, progress: Math.max(0, this.police / (POLICE + 25)), label: t('Zeit') };
-    const text = this.seen && !this.inOpen() ? t('Man sieht dich! Aus dem Blickfeld.') : left ? t('{text} – noch {n} Handgriffe', { text: this.text, n: left }) : this.last ? t('Zum Ausgang') : t('Weiter zum nächsten Raum');
+    const text = this.seen && !this.inOpen() ? t('Man sieht dich! Aus dem Blickfeld.') : left ? t('{text} – noch zu tun: {n}', { text: this.text, n: left }) : this.last ? t('Zum Ausgang') : t('Weiter zum nächsten Raum');
     return { text: floor + text, progress: Math.min(1, this.susp), label: t('Verdacht') };
   }
 }

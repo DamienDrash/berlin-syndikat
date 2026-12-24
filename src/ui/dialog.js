@@ -55,8 +55,9 @@ export class Dialog {
 
   get open() { return Boolean(this.talk); }
 
+  // quick: Antworten gleich mit dem ersten Satz zeigen
   // sheet: HTML eines Blatts über dem Gespräch (Zeitung, Preistafel)
-  start(lines, book, { tag = '', done = null, sheet = '' } = {}) {
+  start(lines, book, { tag = '', done = null, sheet = '', quick = false } = {}) {
     this.q.sheet.innerHTML = sheet;
     this.q.sheet.classList.toggle('hidden', !sheet);
     this.talk = new Talk(lines, book);
@@ -68,6 +69,8 @@ export class Dialog {
     this.onToggle(true);
     this._opened = performance.now();
     this._render();
+    // Menüs zeigen die Antworten sofort unter dem Satz
+    if (quick && !this.talk.cur.ask) { this.talk.next(); this._advance(); }
   }
 
   _close() {
