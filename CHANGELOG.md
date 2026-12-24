@@ -6,7 +6,7 @@ Die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/): die erste
 und Funktionen, die dritte für Fehlerbehebungen. Die Nummern 1.1.0 und 1.2.0 wurden am 24.12.2026 nachträglich vergeben; im Spiel
 stand bei beiden noch 1.0.0.
 
-## 2.0.0 – noch nicht veröffentlicht
+## 2.0.0 – 24.12.2026
 
 Aus dem Aufbauspiel mit Straßenaufträgen wird ein Spiel mit Geschichten, eigenen Figuren und einem Ende. Alte Spielstände werden übernommen.
 

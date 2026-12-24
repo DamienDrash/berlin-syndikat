@@ -3,7 +3,7 @@
 **Phase:** 3 (Release-Vorbereitung)
 **Fortschritt:** 97 % (belegt, siehe ROADMAP.md)
 **Roadmap-Status:** Entwurf (2026-12-10) — Übernahme durch Damien steht aus
-**Version:** 2.0.0, nur lokal, siehe [CHANGELOG.md](CHANGELOG.md); veröffentlicht ist 1.2.0, das sich im Spiel noch 1.0.0 nennt (Build siehe `git rev-parse --short HEAD`)
+**Version:** 2.0.0, siehe [CHANGELOG.md](CHANGELOG.md) (Build siehe `git rev-parse --short HEAD`)
 **Vertrieb:** in Entwicklung
 **Plattformen:** Web (Chrome, Edge, Firefox, Safari mit WebGL 2)
 
@@ -27,12 +27,13 @@
 7. ~~**Iso-Pixel-Stil: Etappe 3 abnehmen und in `main` übernehmen?**~~ **Erledigt** — Damien hat die Übernahme freigegeben; [PR 1](https://github.com/DamienDrash/berlin-syndikat/pull/1) gemergt und veröffentlicht (2026-12-23).
 8. ~~**Lesbarkeit, Editor und Tageslänge veröffentlichen?**~~ **Erledigt** — in `main` (vor Merge-Commit `108106c`).
 9. ~~**Wetter abnehmen?**~~ **Erledigt** — in `main`, PR 4, Merge-Commit `108106c`.
-10. **Geschichten abnehmen und veröffentlichen?** Branch `feature/geschichten`, baut auf `main` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
-11. **Geheimes Berlin abnehmen und veröffentlichen?** Branch `feature/geheimes-berlin`, baut auf `feature/geschichten` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
-12. **Lebendige Straße abnehmen und veröffentlichen?** Branch `feature/lebendige-strasse`, baut auf `feature/geheimes-berlin` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
-13. **Große Coups abnehmen und veröffentlichen?** Branch `feature/coups`, baut auf `feature/lebendige-strasse` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
-14. **Crew, Rivalen und Finale abnehmen und veröffentlichen?** Branch `feature/crew-endspiel`, baut auf `feature/coups` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
+10. ~~**Geschichten abnehmen und veröffentlichen?**~~ **Erledigt** — Damien hat die Veröffentlichung am 2026-12-24 freigegeben, erschienen mit Version 2.0.0.
+11. ~~**Geheimes Berlin abnehmen und veröffentlichen?**~~ **Erledigt** — Damien hat die Veröffentlichung am 2026-12-24 freigegeben, erschienen mit Version 2.0.0.
+12. ~~**Lebendige Straße abnehmen und veröffentlichen?**~~ **Erledigt** — Damien hat die Veröffentlichung am 2026-12-24 freigegeben, erschienen mit Version 2.0.0.
+13. ~~**Große Coups abnehmen und veröffentlichen?**~~ **Erledigt** — Damien hat die Veröffentlichung am 2026-12-24 freigegeben, erschienen mit Version 2.0.0.
+14. ~~**Crew, Rivalen und Finale abnehmen und veröffentlichen?**~~ **Erledigt** — Damien hat die Veröffentlichung am 2026-12-24 freigegeben, erschienen mit Version 2.0.0.
 15. **Gemeinsam spielen über das Internet?** Der Prototyp verbindet nur Fenster eines Browsers. Für mehr braucht es einen kleinen Vermittlungsserver, Zugangsschlüssel und eine ergänzte Datenschutzerklärung (`docs/mehrspieler.md`). *Default:* beim lokalen Prototyp bleiben.
+16. **Lange Fahrten in den Geschichten abkürzen lassen?** 13 von 22 Fahrten sind länger als 4 km Luftlinie, die längste 22 km. *Default:* so lassen; Vorschlag: nach dem ersten Kilometer anbieten, die Mitte zu überspringen.
 
 ## ESKALIERT-Flags
 
@@ -84,7 +85,7 @@
 - Von Damien beim Spielen gemeldet, beides behoben (Branch `feature/mehrspieler`, lokal): (1) Ab Mauerpark führte der erste Auftrag 7,2 km weit zur Sonnenallee. Hassans erste Runde liegt jetzt im gewählten Startkiez, Treffpunkte nach Weglänge im Straßennetz berechnet (`tools/intro_spots.mjs`), geprüft für alle 36 Kieze; ab dem zweiten Kapitel spielt Hassans Geschichte weiter in Neukölln, mit Taxi-Angebot. (2) Leere Fläche statt Häusern: Der Testserver war beendet worden, und das Spiel strich jede fehlgeschlagene Kachel für immer. Jetzt fragt es erneut nach und sagt Bescheid, wenn die Stadt nicht lädt (`tests/osmTiles.test.js`).
 - Je Geschichte ein Kapitel ohne Abkürzungen: eine Spielhilfe mit echten Klicks und Tasten, gestellt ist nur die Startlage. Geschafft: Hassan, Kalle, Ivo, Lena, Aziz, Dragan, Sommerfeld, KK Reimann, letzte Woche, sieben Rivalen, sieben Vorleben. Dabei behoben: unter anderem Streifen bei Bagatellen, verlorene Auftragswagen nach Haft, in Mauern hängende Gegner, Fußgänger vor dem Wagen bei der Mausfahrt. Nicht geschafft, trotz 25 bis 45 Minuten Laufzeit: Mehmet 1 (bis zur Fahrt mit Wenzel, Abschnitt 8 von 9), Overbeck 4 (Fahrt mit im Einsatz, drei Festnahmen) und Viktor 1 (Paket einmal zugestellt, Schlussgespräch nie erreicht). Die Spielhilfe rempelt viel und fährt den Wagen zu Schrott; ob die Fahrten für Menschen zu schwer sind, ist offen.
 - Befund: 13 von 22 Fahrten in den Geschichten sind länger als 4 km Luftlinie, die längste (Ivo 3) 22 km; nach einer Festnahme beginnt die Fahrt von vorn. Vorschlag: die Mitte langer Fahrten überspringen lassen. Wartet auf Damiens Entscheidung.
-- Version 2.0.0 mit [CHANGELOG.md](CHANGELOG.md); 1.1.0 und 1.2.0 rückwirkend vergeben. Beim Veröffentlichen Datum eintragen und Git-Tag setzen.
+- Version 2.0.0 mit [CHANGELOG.md](CHANGELOG.md); 1.1.0 und 1.2.0 rückwirkend vergeben. Von Damien am 2026-12-24 zur Veröffentlichung freigegeben.
 
 ## WORKER-ENDE
 

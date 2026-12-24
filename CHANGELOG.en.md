@@ -6,7 +6,7 @@ Numbers follow [Semantic Versioning](https://semver.org/): the first digit for m
 and features, the third for fixes. 1.1.0 and 1.2.0 were numbered in hindsight on 24 December 2026; the game itself still said 1.0.0
 in both.
 
-## 2.0.0 – not released yet
+## 2.0.0 – 24 December 2026
 
 A management game with street jobs becomes a game with stories, characters and an ending. Old saves carry over.
 
