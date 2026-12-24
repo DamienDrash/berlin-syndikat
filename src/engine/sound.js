@@ -1,5 +1,6 @@
 // Ton: vollständig synthetisch (Web Audio), keine fremden Aufnahmen.
 // Kanäle: Effekte, Musik, Umgebung – jeweils mit eigener Lautstärke über einen Master.
+import { TAPES } from '../data/secrets/tapes.js';
 import { settings } from './settings.js';
 import { t } from '../i18n/index.js';
 
@@ -7,6 +8,8 @@ const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
 class PixelSound {
   constructor() {
+    this.tapes = [];     // Nummern der gefundenen Mixtapes
+    this.tapeAt = 0;
     this.enabled = true;
     this.ctx = null;
     this.bus = null;
@@ -309,7 +312,8 @@ class PixelSound {
     const tick = () => {
       if (!this.music) return;
       const m = this.music;
-      const st = this.station ? RADIO[this.station] : null;
+      let st = this.station ? RADIO[this.station] : null;
+      if (st && st.style === 'tape') st = { ...TAPES[this.tapes[this.tapeAt % this.tapes.length] ?? 0], style: 'tape' };
       const s16 = 60 / (st ? st.bpm : 84 + m.intensity * 18) / 4;
       while (m.next < ctx.currentTime + 0.25) {
         if (!st) this._musicStep(m.step, m.next, s16, m.intensity);
@@ -338,6 +342,7 @@ class PixelSound {
 
   // Radio im Fahrzeug: 0 = Spielmusik (zu Fuß), sonst Sender aus RADIO
   setStation(i) {
+    if (i === TAPE_STATION && !this.tapes.length) i = 1;
     this.station = i;
     if (i && this.ctx) this._noise(0.25, 0.03, 3000, 0, 'music', 'bandpass'); // Rauschen beim Umschalten
   }
@@ -348,7 +353,19 @@ class PixelSound {
     const bar = Math.floor(step / 16) % st.prog.length;
     const chord = st.prog[bar];
     const M = 'music';
-    if (st.style === 'techno') {
+    if (st.style === 'tape') {
+      const sw = st.swing && s % 4 === 2 ? s16 * st.swing : 0, on = (row) => (row[s] === 'x' ? 1 : row[s] === 'o' ? 0.45 : 0);
+      const kick = on(st.kick), snare = on(st.snare), hat = on(st.hat), b = st.bass[s], l = st.lead[s];
+      const note = (d) => (d === '3' ? chord[0] + 12 : chord[Number(d)]);
+      if (kick) { this._tone(54, 0.2, 'sine', 0.1 * kick, delay, M); this._tone(108, 0.035, 'sine', 0.045 * kick, delay, M); }
+      if (snare) this._noise(0.1, 0.045 * snare, 2100, delay + sw, M, 'bandpass');
+      if (hat) this._noise(0.03, 0.02 * hat, 8200, delay + sw, M, 'highpass');
+      if (b !== '.') this._tone(NOTE(note(b) - 12), s16 * 2.2, 'triangle', 0.075, delay, M);
+      if (s === 0) chord.forEach((n) => this._tone(NOTE(n + 12), s16 * 13, 'sine', 0.011, delay, M));
+      // die Melodie setzt jeden vierten Takt aus, damit sie nicht leiert
+      if (l !== '.' && bar !== 3) this._tone(NOTE(note(l) + 24), s16 * 1.9, st.wave, st.wave === 'sine' ? 0.03 : st.wave === 'triangle' ? 0.026 : 0.012, delay + sw, M);
+      if (s === 0) this._noise(0.4, 0.004, 5200, delay, M, 'highpass');   // Bandrauschen
+    } else if (st.style === 'techno') {
       if (s % 4 === 0) { this._tone(50, 0.16, 'sine', 0.11, delay, M); this._tone(100, 0.03, 'sine', 0.05, delay, M); }
       if (s % 4 === 2) this._noise(0.05, 0.03, 9000, delay, M, 'highpass');
       if (s === 4 || s === 12) this._noise(0.1, 0.035, 1800, delay, M, 'bandpass');
@@ -396,7 +413,10 @@ export const RADIO = [
   { name: 'Spree Swing', bpm: 116, style: 'swing', prog: [[50, 53, 57], [43, 47, 50], [48, 52, 55], [45, 48, 52]] },
   { name: 'Schlagerwelle Ost', bpm: 124, style: 'schlager', prog: [[48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48]] },
   { name: t('Funkscanner'), bpm: 90, style: 'scanner', prog: [[45, 48, 52]] },
-  { name: t('Radio aus'), bpm: 90, style: 'off', prog: [[45, 48, 52]] }
+  { name: t('Radio aus'), bpm: 90, style: 'off', prog: [[45, 48, 52]] },
+  { name: t('Mixtape'), bpm: 90, style: 'tape', prog: [[45, 48, 52]] }   // nur mit gefundenen Bändern
 ];
+
+export const TAPE_STATION = RADIO.length - 1;
 
 export const sfx = new PixelSound();

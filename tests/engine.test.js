@@ -138,8 +138,9 @@ describe('Rivalen untereinander', () => {
   });
 
   it('Bündnisse halten im Schnitt über eine Woche', () => {
+    // Viele Läufe, damit nicht der Zufall einzelner Bündnisse entscheidet
     const durations = [];
-    for (let run = 0; run < 8; run++) {
+    for (let run = 0; run < 40; run++) {
       const { engine } = makeEngine();
       autoEvents(engine);
       const [a, b] = engine.state.rivals.filter((r) => r.alive);

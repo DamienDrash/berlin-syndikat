@@ -1,15 +1,23 @@
 import { CAMERAS } from '../data/secrets/cameras.js';
+import { STICKER_SPOTS } from '../data/secrets/finds.js';
+import { TAPES, tapeSpot } from '../data/secrets/tapes.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
 
 // Geheimes Berlin: was gefunden und zerstört ist und was es bringt. Ohne Grafik, damit es testbar bleibt.
-export const freshSecrets = () => ({ cams: {} });
+export const freshSecrets = () => ({ cams: {}, tapes: {}, stickers: {} });
 
 export const CAMERA_RANGE = 60;     // Meter, in denen eine heile Kamera mitschreibt
 export const CAMERA_MULT = 1.5;     // so viel schneller steigt dort die Fahndung
 export const CLEAR_MULT = 0.6;      // Bezirk ohne Kameras: Fahndung steigt dauerhaft langsamer
 const REWARD = 3, CLEAR_REWARD = 25;
+const FIND_REWARD = { tape: 8, sticker: 5 }, SET_REWARD = { tape: 60, sticker: 80 };
+export const STORE = { tape: 'tapes', sticker: 'stickers' };
 
 export const CAMERA_SITES = CAMERAS.map((c) => ({ ...c, kind: 'cam', ...geoToWorld(c.lat, c.lon) }));
+
+export const TAPE_SITES = TAPES.map((x, i) => { const s = tapeSpot(i); return { id: x.id, kind: 'tape', i, ...s, ...geoToWorld(s.lat, s.lon) }; });
+export const STICKER_SITES = STICKER_SPOTS.map(([district, lat, lon, near], i) => ({ id: `spatz${i + 1}`, kind: 'sticker', i, district, lat, lon, near, ...geoToWorld(lat, lon) }));
+export const FIND_SITES = [...TAPE_SITES, ...STICKER_SITES];
 
 export class SecretBook {
   // where(): { x, z, district } der eigenen Figur, null = nicht auf der Straße
@@ -30,6 +38,20 @@ export class SecretBook {
     const p = this.where && this.where();
     if (!p) return 1;
     return (this.watching(p.x, p.z) ? CAMERA_MULT : 1) * (this.isClear(p.district) ? CLEAR_MULT : 1);
+  }
+
+  has(site) { return Boolean(this.s[STORE[site.kind]][site.id]); }
+  found(kind) { return FIND_SITES.filter((x) => x.kind === kind && this.has(x)); }
+
+  // Mixtape oder Aufkleber einstecken
+  take(id) {
+    const site = FIND_SITES.find((x) => x.id === id);
+    if (!site || this.has(site)) return null;
+    this.s[STORE[site.kind]][id] = true;
+    const n = this.found(site.kind).length, of = FIND_SITES.filter((x) => x.kind === site.kind).length;
+    const respect = FIND_REWARD[site.kind] + (n === of ? SET_REWARD[site.kind] : 0);
+    this.engine.state.respect += respect;
+    return { site, n, of, complete: n === of, respect };
   }
 
   breakCamera(id) {

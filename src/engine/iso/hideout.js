@@ -142,7 +142,7 @@ export class Hideout {
   enter(id = 'hinterzimmer') {
     const r = this.room = this.rooms.find((o) => o.id === id) || this.rooms[0];
     if (!r.scene) this._build(r);
-    if (r.plan.refresh) r.plan.refresh(this.flags ? this.flags() : {});
+    if (r.plan.refresh) r.plan.refresh(this.flags ? this.flags() : {}, this.secrets ? this.secrets() : null);
     this.pos.set(-W / 2 + 1.4, 0, DOOR_Z);
     this.heading = Math.PI / 2;
     this.dress();

@@ -1,3 +1,5 @@
+import { COLS, PICTURE, PIC_H, PIC_W, TILE } from '../../../data/secrets/spatz.js';
+import { tapeKit } from '../../secretSites.js';
 import * as THREE from 'three';
 import { BERLIN_DISTRICT_POLYGONS, BERLIN_BOUNDS } from '../../../data/berlinMapGeo.js';
 import { Kit, PARTS } from '../propKit.js';
@@ -9,6 +11,48 @@ import { RoomBuild, W, DOOR_Z } from './shell.js';
 
 // Hinterzimmer: Werkbank, Tresor, Spieltisch, Sofa und eine Wandkarte aus echten Bezirksgrenzen
 // Wandkarte aus den echten Bezirksgrenzen, mit Stecknadeln
+// Fundstücke: das Bild von Spatz an der Wand und ein Regal für die Mixtapes
+function collection(scene, b, x0, z0) {
+  const px = new Uint8Array(PIC_W * PIC_H * 4), tex = new THREE.DataTexture(px, PIC_W, PIC_H);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const frame = new Kit().box(2.02, 1.4, 0.06, 0, -0.7, 0, '#44291b', S.WOOD).box(1.88, 1.26, 0.04, 0, -0.63, 0.03, '#c9a871');
+  const g = new THREE.Group(), pic = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.2), new THREE.MeshBasicMaterial({ map: tex, color: '#d9cdb8' }));
+  pic.position.z = 0.07;
+  g.add(new THREE.Mesh(frame.geometry(), makeSurfaceMaterial()), pic);
+  g.scale.setScalar(0.84);
+  g.position.set(x0 + 0.06, 2.85, 0.5);
+  g.rotation.y = Math.PI / 2;
+  // Ständer mit Kassettenrekorder, schräg zur Kamera
+  const shelf = new THREE.Group(), rack = new Kit();
+  rack.box(2.5, 1.25, 0.12, 0, 0, -0.24, '#54301e', S.WOOD).box(0.1, 1.25, 0.5, -1.25, 0, 0, '#7a4b2a', S.WOOD).box(0.1, 1.25, 0.5, 1.25, 0, 0, '#7a4b2a', S.WOOD);
+  [0, 0.56, 1.2].forEach((y) => rack.box(2.5, 0.09, 0.5, 0, y, 0, '#9a6436', S.WOOD));
+  rack.box(1.3, 0.55, 0.34, 0, 1.29, 0, '#3b3a34').box(0.5, 0.2, 0.05, 0, 1.4, 0.18, '#c9a871').box(0.9, 0.06, 0.08, 0, 1.92, 0, '#26221f');
+  [-0.43, 0.43].forEach((x) => rack.cyl(0.19, 0.19, 0.06, x, 1.36, 0.18, '#8e887a', S.PLAIN, 10, 'z'));
+  shelf.add(new THREE.Mesh(rack.geometry(), makeSurfaceMaterial()));
+  const tapes = Array.from({ length: 12 }, (_, i) => {
+    const m = new THREE.Mesh(tapeKit(i, 0.36).geometry(), makeSurfaceMaterial());
+    m.position.set(-0.98 + (i % 6) * 0.392, i < 6 ? 0.66 : 0.1, 0.12);
+    shelf.add(m);
+    return m;
+  });
+  shelf.position.set(-3.0, 0, 0.1);
+  shelf.rotation.y = Math.PI / 4;
+  scene.add(g, shelf);
+  const c = new THREE.Color();
+  b.refresh = (flags, secrets) => {
+    const has = (kind, i) => Boolean(secrets && (kind === 'tape' ? secrets.s.tapes[`tape${i + 1}`] : secrets.s.stickers[`spatz${i + 1}`]));
+    tapes.forEach((m, i) => { m.visible = has('tape', i); });
+    for (let y = 0; y < PIC_H; y++) for (let x = 0; x < PIC_W; x++) {
+      const i = Math.floor(y / TILE) * COLS + Math.floor(x / TILE), edge = x % TILE === 0 || y % TILE === 0, o = ((PIC_H - 1 - y) * PIC_W + x) * 4;
+      c.set(has('sticker', i) ? PICTURE[y][x] : edge ? '#a98c5c' : '#d8c08e').getRGB(c, THREE.SRGBColorSpace);
+      px[o] = c.r * 255; px[o + 1] = c.g * 255; px[o + 2] = c.b * 255; px[o + 3] = 255;
+    }
+    tex.needsUpdate = true;
+  };
+  b.refresh({}, null);
+}
+
 function cityMap(scene, x0) {
   const g = new THREE.Group();
   const w = 3.0, k = w / (BERLIN_BOUNDS.maxX - BERLIN_BOUNDS.minX);
@@ -148,12 +192,12 @@ export function hinterzimmer() {
   );
   b.person(3.7, 2.3, -2.2, { skin: '#c68e5f', hair: '#141210', top: '#8c1f1d', pants: '#3a373b', shoes: '#1f1410', accent: '#393637', style: [HEAD.KURZ, WEAR.JACKE, CARRY.NICHTS] });
   b.person(-3.9, -2.9, 2.9, { skin: '#e0b08a', hair: '#6b3f2a', top: '#3a659a', pants: '#524942', shoes: '#f0deb6', accent: '#a3532a', style: [HEAD.MUETZE, WEAR.KAPUZE, CARRY.NICHTS] });
-  b.extras.push((scene) => cityMap(scene, x0));
+  b.extras.push((scene) => { cityMap(scene, x0); collection(scene, b, x0, z0); });
 
   // Wände: Sicherungskasten, Uhr, Bretter, Notizen, Leitungen
   b.onWall('back', -0.45, 2.15, wall.fuse()).onWall('back', 0.75, 2.75, wall.board(1.5, 4)).onWall('back', 0.75, 3.5, wall.notes(4, 2)).onWall('back', 5.5, 3.25, wall.poster(3, 0.9, 0.9));
-  b.onWall('back', -5.9, 2.0, wall.poster(5)).onWall('back', -4.0, 3.75, wall.conduit(4.6, 0.5, 2)).onWall('left', -4.3, 2.0, wall.poster(8)).onWall('left', 0.75, 2.2, wall.notes(8, 5));
-  b.onWall('left', 1.9, 1.55, wall.mirror()).onWall('left', 5.05, 1.75, wall.extinguisher()).onWall('left', 0.9, 3.55, wall.clock()).onWall('left', -3.3, 0, wall.valve()).onWall('back', 1.75, 0, wall.valve());
+  b.onWall('back', -5.9, 2.0, wall.poster(5)).onWall('back', -4.0, 3.75, wall.conduit(4.6, 0.5, 2)).onWall('left', -4.3, 2.0, wall.poster(8)).onWall('left', 3.5, 2.2, wall.notes(8, 5));
+  b.onWall('left', 1.9, 1.55, wall.mirror()).onWall('left', 5.05, 1.75, wall.extinguisher()).onWall('left', 2.75, 3.5, wall.clock()).onWall('left', -3.3, 0, wall.valve()).onWall('back', 1.75, 0, wall.valve());
   // Werkbank und Tische tragen Gebrauchtes
   b.drop(thing.spanner(0.6), -4.3, z0 + 1.35, 1.46, 0.6).drop(thing.spanner(0.45, '#c2352a'), -2.95, z0 + 1.2, 1.46, -0.4).drop(floor.litter(12, 1.0, 5), -2.6, z0 + 1.0, 1.46).drop(thing.mug('#5e958c'), -4.0, z0 + 0.75, 1.46);
   b.drop(thing.ashtray(), 1.9, 1.5, 1.4).drop(thing.mug(), 2.55, 0.7, 1.4).drop(floor.papers(3, 0.7, 4), -2.2, 4.1, 1.2).drop(thing.mug('#c2352a'), -3.5, 4.2, 1.19).drop(floor.litter(9, 1.6, 8, ['#c2352a', '#fbf1d6', '#3a659a', '#f2bd48']), 1.6, 0.9, 1.4);
@@ -165,6 +209,7 @@ export function hinterzimmer() {
   b.place(thing.carton(3), -0.9, 5.0, 1.0, 0.9, 0.15).place(thing.carton(4, 0.8, 0.5), 0.2, 5.05, 0.9, 0.8, -0.2).place(thing.sack(), 6.4, 1.2, 0.8, 0.8).place(thing.sack('#48412b'), 6.4, 2.1, 0.8, 0.8, 0.4);
   b.drop(thing.broom(), -6.6, -4.4, 0, 1.4).place(PARTS.crate(1.0, 0.5, 0.75, '#3a659a'), 3.2, 5.0, 1.1, 0.8, 0.05);
   b.drop(PARTS.bottles(['#6b4128', '#42592a'], 0.85, 5), 3.2, 4.95, 0.32).drop(thing.can('#c2352a'), -5.5, 1.9).drop(PARTS.bottles(['#42592a', '#a8661f', '#42592a'], 0.8, 3), -0.7, 2.6, 0, 0.7).drop(thing.spanner(0.8), 3.9, -2.4, 0, 0.9);
+  b.solid(-3.0, 0.1, 1.7, 1.7);
   b.mirror = { x: x0 + 1, z: 1.9 };
   return b;
 }

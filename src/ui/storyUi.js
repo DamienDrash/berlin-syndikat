@@ -47,6 +47,7 @@ export class StoryUi {
     world.hideout.onWait = () => this.waitMenu();
     world.hideout.onMirror = () => ui.openMirror();
     world.hideout.flags = () => this.book.s.flags;
+    world.hideout.secrets = () => engine.secrets;
     this._runnerCallbacks();
   }
 

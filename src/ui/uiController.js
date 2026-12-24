@@ -1,3 +1,7 @@
+import { COLS, PICTURE, PIC_H, PIC_W, SPATZ, TILE } from '../data/secrets/spatz.js';
+import { TAPES } from '../data/secrets/tapes.js';
+import { STICKER_SITES, TAPE_SITES } from '../engine/secrets.js';
+import { tx } from '../data/story/dsl.js';
 import { OSM_OVERVIEW } from '../data/berlinMapGeo.js';
 import {
   TIERS, KIEZE, CREW_ROLES, CREW_OPS, RACKETS, RACKET_SLOTS, FRONTS, OFFICIALS, VICTORY
@@ -1721,7 +1725,23 @@ export class UIController {
       return this._card({ title: t(d.name), tag: `${n} / ${of}`, tagClass: n === of ? 'green' : '', cls: 'compact',
         desc: n === of ? t('Blind. Die Fahndung steigt hier dauerhaft langsamer.') : `${'✖ '.repeat(n)}${'◉ '.repeat(of - n)}` });
     }).join('');
-    return `<div class="section-title">${t('ÜBERWACHUNGSKAMERAS')} · ${b.broken} / ${total}</div>
+    // Bild und Geschichte von Spatz: Lücken bleiben Lücken, die Straße des Fehlenden wird genannt
+    const got = STICKER_SITES.map((x) => b.has(x));
+    let rects = '';
+    PICTURE.forEach((row, y) => { for (let x = 0; x < PIC_W;) {
+      const on = got[Math.floor(y / TILE) * COLS + Math.floor(x / TILE)], c = on ? row[x] : '#d8c08e';
+      let w = 1; while (x + w < PIC_W && (x + w) % TILE && (!on || row[x + w] === c)) w++;
+      rects += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${c}"/>`; x += w;
+    } });
+    const near = (site) => t('Vermutlich bei: {street}', { street: site.near });
+    const tale = STICKER_SITES.map((x, i) => `<li class="${got[i] ? '' : 'gap'}">${got[i] ? tx(SPATZ[i]) : near(x)}</li>`).join('');
+    const spatz = `<div class="section-title">${t('AUFKLEBER VON SPATZ')} · ${got.filter(Boolean).length} / ${got.length}</div>
+      <div class="spatz"><svg viewBox="0 0 ${PIC_W} ${PIC_H}" shape-rendering="crispEdges" role="img" aria-label="${t('Bild aus den gefundenen Aufklebern')}">${rects}</svg><ol>${tale}</ol></div>`;
+    const tapes = `<div class="section-title">${t('MIXTAPES')} · ${b.found('tape').length} / ${TAPE_SITES.length}</div>${TAPE_SITES.map((x) => {
+      const on = b.has(x), d = t(e.state.districts.find((o) => o.id === x.district).name);
+      return this._card({ title: on ? TAPES[x.i].name : t('Unbekanntes Band'), tag: d, tagClass: on ? 'green' : '', cls: 'compact', desc: on ? tx(TAPES[x.i].note) : near(x) });
+    }).join('')}`;
+    return `${spatz}${tapes}<div class="section-title">${t('ÜBERWACHUNGSKAMERAS')} · ${b.broken} / ${total}</div>
       <div class="card-desc">${t('In der Nähe einer Kamera steigt die Fahndung schneller. Ein Stein oder ein Schuss genügt. Ist ein ganzer Bezirk blind, bleibt das ein Vorteil für immer.')}</div>${rows}`;
   }
 

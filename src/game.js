@@ -1,9 +1,12 @@
+import { TAPES } from './data/secrets/tapes.js';
+import { SPATZ } from './data/secrets/spatz.js';
+import { tx } from './data/story/dsl.js';
 import { SecretSites } from './engine/secretSites.js';
 import { DISTRICTS } from './data/gameCatalog.js';
 import { BerlinWorld } from './engine/berlinWorld.js';
 import { GameEngine } from './engine/gameState.js';
 import { UIController } from './ui/uiController.js';
-import { sfx, RADIO } from './engine/sound.js';
+import { sfx, RADIO, TAPE_STATION } from './engine/sound.js';
 import { settings } from './engine/settings.js';
 import { WEATHER } from './engine/weather.js';
 import { ErrorReporter } from './engine/errorReport.js';
@@ -177,6 +180,18 @@ export function startGame() {
   // Geheimes Berlin: Kameras und Verstecktes auf der Straße
   engine.secrets.where = () => (world.mode === 'street' ? { x: world.player.pos.x, z: world.player.pos.z, district: world.districtAt(world.player.pos.x, world.player.pos.z) } : null);
   world.streetLife.secrets = new SecretSites(world, engine.secrets, {
+    onReset: () => { sfx.tapes = engine.secrets.found('tape').map((x) => x.i); sfx.tapeAt = 0; },
+    onFind: ({ site, n, of, complete, respect }) => {
+      const tape = site.kind === 'tape';
+      sfx.tapes = engine.secrets.found('tape').map((x) => x.i);
+      sfx.unlock();
+      if (ui) {
+        ui.toast(tape ? t('Mixtape „{name}“ gefunden ({n} von {m}). Es läuft jetzt im Autoradio. +{r} Respekt', { name: TAPES[site.i].name, n, m: of, r: respect })
+          : `${t('Aufkleber von Spatz, {n} von {m}:', { n, m: of })} ${tx(SPATZ[site.i])}`, 'success');
+        if (complete) ui.toast(tape ? t('Alle zwölf Mixtapes. Das Regal im Hinterzimmer ist voll.') : t('Das Bild von Spatz ist komplett. Es hängt im Hinterzimmer.'), 'success');
+        ui.renderAll();
+      }
+    },
     onCamera: ({ cam, clear, broken, of, respect }) => {
       const district = t(engine.state.districts.find((d) => d.id === cam.district).name);
       if (ui) {
@@ -202,10 +217,14 @@ export function startGame() {
   world.cb.onDriveView = (view) => ui.setDriveView(view);
   // Radio: G schaltet weiter; der Sender bleibt gespeichert
   world.cb.onRadio = () => {
-    const next = ((settings.values.radio || 1) % (RADIO.length - 1)) + 1;
+    // auf dem Mixtape-Platz erst alle Bänder durchgehen, dann wieder zum ersten Sender
+    const cur = settings.values.radio || 1, more = cur === TAPE_STATION && sfx.tapeAt + 1 < sfx.tapes.length;
+    let next = more ? cur : (cur % (RADIO.length - 1)) + 1;
+    if (next === TAPE_STATION && !sfx.tapes.length) next = 1;
+    sfx.tapeAt = more ? sfx.tapeAt + 1 : 0;
     settings.set('radio', next);
     sfx.setStation(next);
-    ui.showRadio(RADIO[next].name);
+    ui.showRadio(next === TAPE_STATION ? `${RADIO[next].name}: ${TAPES[sfx.tapes[sfx.tapeAt]].name}` : RADIO[next].name);
   };
   world.inputBlocked = () => shell.blocksGame || story.open || ui.journalOpen || engine.isJailed();
   world.renderer.domElement.addEventListener('webglcontextlost', (e) => {
@@ -334,7 +353,8 @@ export function startGame() {
     const inCar = !!world.player.inVehicle;
     if (inCar !== lastInCar) {
       lastInCar = inCar;
-      const st = inCar ? (settings.values.radio || 1) : 0;
+      let st = inCar ? (settings.values.radio || 1) : 0;
+      if (st === TAPE_STATION && !sfx.tapes.length) st = 1;
       sfx.setStation(st);
       if (inCar) { ui.showRadio(RADIO[st].name); story.radio(); }
     }
