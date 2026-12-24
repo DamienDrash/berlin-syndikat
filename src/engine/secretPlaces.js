@@ -111,7 +111,7 @@ export class SecretPlaces {
     // Hindernisse gelten immer, die Modelle entstehen erst in der Nähe
     const solid = (id, list) => list.forEach(([x, z, r]) => { const p = this.at(id, x, z); (world.solids || (world.solids = [])).push({ x: p.x, z: p.z, r }); });
     solid('riesenrad', [[-2.6, -5, 0.9], [2.6, -5, 0.9], [-2.6, 5, 0.9], [2.6, 5, 0.9], [8.5, 6, 1.9], [-16, 16, 1.3]]);
-    solid('bahnsteig', [[-25, -1.5, 2.6], ...[-21, -14, -7, 0, 7, 14, 21].map((x) => [x, 0, 0.5])]);
+    solid('bahnsteig', Array.from({ length: 27 }, (_, i) => [i * 2 - 26, 0, 4.1]));   // die ganze Kante, 1,2 m hoch
     solid('lauben', [-1, 0, 1].flatMap((i) => [-1, 1].map((s) => [i * 13 - 1.8, s * 10.7, 2.9])));
   }
 

@@ -110,6 +110,10 @@ Kommissar Overbeck – haben je eine eigene Geschichte in fünf Kapiteln, dazu k
 beschattet, sucht Spuren, begleitet, verteidigt, fährt Rennen und entscheidet. Entscheidungen bleiben: als Einnahme, als Ärger, als Wagen
 in der Garage oder in dem, was die Leute später sagen. Alles steht in der Akte unter „Geschichten“, nichts davon ist Pflicht.
 
+**Geheimes Berlin:** Sechzig Überwachungskameras an echten Kreuzungen, zwölf Mixtapes mit eigener Musik fürs Autoradio, vierundzwanzig Aufkleber
+einer Sprüherin und fünfzehn Geheimnisse, die nur zur richtigen Zeit, beim richtigen Wetter oder für Geduldige da sind. Die Akte sammelt
+unter „Geheimes“ Fundstücke und Gerüchte. Lösungen stehen dort nicht, und hier auch nicht.
+
 **Zeit:** Ein Spieltag dauert bei 1× rund 20 Minuten, das Licht wandert fließend mit. Abgerechnet wird je **Runde** (48 Spielminuten, rund 40 Sekunden).
 
 **Wetter:** klar, bewölkt, Regen, Gewitter, Nebel und Schnee wechseln fließend mit der Spieluhr. Nasse und verschneite Straßen
@@ -147,6 +151,10 @@ verkürzen die Sicht der Polizei. „Weniger Bewegung“ schaltet Blitze ab und 
 | Nachtöffnung am Kiosk | Geschichten in der Akte |
 |---|---|
 | <img src="docs/screenshots/geschichten/nachtoeffnung.jpg" alt="Nächtlicher Überfall auf den Kiosk bei Regen"> | <img src="docs/screenshots/geschichten/akte.jpg" alt="Akte mit den Tagebucheinträgen zweier Geschichten"> |
+
+| Plänterwald | Gerüchte in der Akte |
+|---|---|
+| <img src="docs/screenshots/geheimes/plaenterwald.jpg" alt="Stillgelegtes Riesenrad und Karussell auf einer Lichtung"> | <img src="docs/screenshots/geheimes/akte.jpg" alt="Akte mit einer Liste von Gerüchten, eines davon gelüftet"> |
 
 ## Spielen
 
@@ -235,6 +243,7 @@ src/config.js           Release-Werte: Version, Impressum, Altersgrenze, Reposit
 src/i18n/               Spracherkennung, t(), englische Wörterbücher (Deutsch ist Quellsprache)
 src/data/               Kataloge: Stufen, Kieze, Rivalen, Aufträge, Waffen, Aufgaben, Beamte
 src/data/story/         Geschichten: Figuren, Orte, Gespräche, Vorteile (wird nachgeladen)
+src/data/secrets/       Geheimes Berlin: Kameras, Mixtapes, Aufkleber, Geheimnisse (enthält Lösungen)
 src/engine/
   gameState.js          Spiellogik (Wirtschaft, Crew, Rivalen, Polizei, Justiz, Aufträge) – ohne DOM
   saveStore.js          Speicherplätze, Rückfallkopien, Migration alter Spielstände
@@ -254,6 +263,9 @@ src/engine/
   streetLife.js         Leute mit Aufträgen, Hehler
   story.js              Geschichten: Freischaltung, Bedingungen, Folgen, Entscheidungen
   storySteps.js         Schrittarten: Gespräch, Beschatten, Suchen, Begleiten, Verteidigen, Liefern, Rennen
+  secrets.js            Geheimes Berlin: Zählung, Folgen, Spielstand
+  secretPlaces.js       eigene Bauwerke wie Riesenrad, alter Bahnsteig, Lauben
+  eggs/                 Ablauf, Modelle und Töne der Geheimnisse (wird nachgeladen)
   talk.js               Ablauf eines Gesprächs
   models.js             prozedurale Fahrzeug- und Figurenmodelle (instanziert)
   sound.js              synthetischer Ton: Effekte, Musik, Stadt, Motor, Sirene

@@ -110,6 +110,10 @@ Inspector Overbeck – each have a story of their own in five chapters, plus one
 tail people, look for clues, escort, defend, race and decide. Decisions stay with you: as income, as trouble, as a car
 in the garage or in what people say later on. Everything is in the case file under “Stories”, and none of it is compulsory.
 
+**Secret Berlin:** sixty surveillance cameras at real junctions, twelve mixtapes with original music for the car radio, twenty-four stickers
+by a graffiti artist, and fifteen secrets that only show up at the right hour, in the right weather or for patient people. The case file
+collects finds and rumours under “Secrets”. It doesn't give the solutions away, and neither does this page.
+
 **Time:** an in-game day takes about 20 minutes at 1×, and the light changes gradually with it. Accounts are settled every **round** (48 in-game minutes, about 40 seconds).
 
 **Weather:** clear, cloudy, rain, storm, fog and snow change gradually with the game clock. Wet and snowy roads mean longer
@@ -147,6 +151,10 @@ shorten how far the police can see. "Reduce motion" turns lightning off and calm
 | Night shift at the kiosk | Stories in the case file |
 |---|---|
 | <img src="docs/screenshots/geschichten/nachtoeffnung.jpg" alt="Night-time raid on the kiosk in the rain"> | <img src="docs/screenshots/geschichten/akte.jpg" alt="Case file with diary entries from two stories"> |
+
+| Plänterwald | Rumours in the case file |
+|---|---|
+| <img src="docs/screenshots/geheimes/plaenterwald.jpg" alt="Disused Ferris wheel and carousel in a clearing"> | <img src="docs/screenshots/geheimes/akte.jpg" alt="Case file listing rumours, one of them uncovered"> |
 
 Screenshots show the German interface; the game switches to English automatically in non-German browsers.
 
@@ -237,6 +245,7 @@ src/config.js           Release values: version, legal notice, age limit, reposi
 src/i18n/               Language detection, t(), English dictionaries (German is the source language)
 src/data/               Catalogues: tiers, turfs, rivals, jobs, weapons, tasks, officials
 src/data/story/         Stories: people, places, dialogue, perks (loaded after start)
+src/data/secrets/       Secret Berlin: cameras, mixtapes, stickers, secrets (contains spoilers)
 src/engine/
   gameState.js          Game logic (economy, crew, rivals, police, justice, jobs) – no DOM
   saveStore.js          Save slots, fallback copies, migration of old saves
@@ -256,6 +265,9 @@ src/engine/
   streetLife.js         People with jobs, fences
   story.js              Stories: unlocking, conditions, consequences, decisions
   storySteps.js         Step types: talk, tail, search, escort, defend, deliver, race
+  secrets.js            Secret Berlin: counting, consequences, saved state
+  secretPlaces.js       Custom structures such as the Ferris wheel, old platform, garden huts
+  eggs/                 Behaviour, models and sounds of the secrets (loaded after start)
   talk.js               Runs a conversation
   models.js             Procedural vehicle and character models (instanced)
   sound.js              Synthesised sound: effects, music, radio, city, engine, siren

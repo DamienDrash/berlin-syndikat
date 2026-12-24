@@ -28,6 +28,7 @@
 8. ~~**Lesbarkeit, Editor und Tageslänge veröffentlichen?**~~ **Erledigt** — in `main` (vor Merge-Commit `108106c`).
 9. ~~**Wetter abnehmen?**~~ **Erledigt** — in `main`, PR 4, Merge-Commit `108106c`.
 10. **Geschichten abnehmen und veröffentlichen?** Branch `feature/geschichten`, baut auf `main` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
+11. **Geheimes Berlin abnehmen und veröffentlichen?** Branch `feature/geheimes-berlin`, baut auf `feature/geschichten` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
 
 ## ESKALIERT-Flags
 
@@ -68,6 +69,9 @@
 - Dabei behoben: Geldwäsche leerte die Lohnkasse; der Computerspieler blieb in rund 3 % der Läufe auf Stufe 2 hängen. Respekthürden Stufe 4 und 5 auf 7.000 und 18.000 angehoben.
 - Bildzeit gegen `main` (Stufe Mittel, 512×384, GPU-Abschluss erzwungen, abwechselnd in zwei Tabs, je Stand rund 60 s, Stände zwischen den Tabs getauscht): 4,8 gegen 4,8 ms und 6,0 gegen 6,0 ms. Spielpaket gzip 203 statt 180 kB, Geschichtentexte 72 kB werden nachgeladen.
 - Noch nicht geprüft: echte Handys, Safari, Firefox, echtes Gamepad; die Kapitel hat ein Testspieler durchlaufen, kein Mensch.
+- Geheimes Berlin (Branch `feature/geheimes-berlin`, lokal): 60 Kameras an echten Kreuzungen, 12 Mixtapes, 24 Aufkleber mit Ausstellung im Hinterzimmer, 15 Geheimnisse, sieben eigene Bauwerke, Spielstand-Version 10. Jedes Geheimnis einmal im Browser ausgelöst, mit simulierten Tasten sowie gestellter Uhr und gestelltem Wetter; die Wege dorthin wurden übersprungen. Dabei behoben: Brückenort lag am Ufer, ein Tier lief übers Wasser, Bahnsteigkante war durchlässig.
+- Bildzeit gegen `feature/geschichten` (Stufe Mittel, 512×384, GPU-Abschluss erzwungen, abwechselnd in zwei Tabs, 64 s): Sonnenallee 4,95 gegen 4,8 ms, Plänterwald nachts 4,85 gegen 4,7 ms. Spielpaket gzip 228 statt 206 kB, die Geheimnisse (21 kB) werden nachgeladen.
+- Noch nicht geprüft: Klang mit den Ohren, echte Handys, Safari, Firefox, echtes Gamepad.
 
 ## WORKER-ENDE
 

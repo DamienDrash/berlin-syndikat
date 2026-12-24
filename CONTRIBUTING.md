@@ -54,6 +54,13 @@ Then add its `id` to the `pool` of a contact (`CONTACTS`) or street character (`
 Texts are written in German in the catalogue; add the English translation of every new text to
 `src/i18n/en/data.js`. If you only speak one of the two languages, write that one – someone will help with the other.
 
+## Adding a secret (spoilers ahead)
+
+Secrets ("eggs") have an entry in `src/data/secrets/eggs.js` (name, rumour, epilogue, condition in `WHEN`), their dialogue in
+`eggTexts.js` and a small class in `src/engine/eggs/index.js` with `where()`, `start()`, `tick(dt)`, `hint()`, `use()` and `stop()`.
+Anything you hear must also be visible, and motion must respect `settings.values.reduceMotion`. The rumour hints, it never explains.
+Please keep solutions out of issues, pull request titles, commit messages, the README and screenshots.
+
 ## Writing a story
 
 Stories live in `src/data/story/`, one file per character. `hassan.js` is the pattern to copy; `cast.js` holds people,
