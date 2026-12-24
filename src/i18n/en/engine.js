@@ -287,5 +287,7 @@ export default {
   "Zurück auf die Straße": "Back to the street",
   "Nicht jetzt: Erst Auftrag beenden und Verfolger abhängen.": "Not now: finish your job and lose the cops first.",
   "Mehr kannst du nicht unterbringen.": "You can't carry any more.",
+  "Ruf in {ort}: {n}": "Reputation in {ort}: {n}",
+  "{name} hat dich erkannt und die Polizei gerufen.": "{name} recognised you and called the police.",
   "Davon hast du nichts mehr.": "You've none of that left."
 };

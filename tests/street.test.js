@@ -3,9 +3,14 @@ import * as DATA from '../src/data/street/index.js';
 import { PERKS } from '../src/data/story/perks.js';
 import { CONTACTS } from '../src/data/streetCatalog.js';
 import { DISTRICTS, CREW_ROLES } from '../src/data/gameCatalog.js';
-import { EVENT_PAUSE, freshStreet } from '../src/engine/street.js';
+import { EVENT_PAUSE, freshStreet } from '../src/engine/street/book.js';
 import { migrate, SAVE_VERSION } from '../src/engine/saveStore.js';
 import { offsetFor } from '../src/engine/gameClock.js';
+import { MEETS, LOOKS } from '../src/data/street/meets.js';
+import { CHATTER } from '../src/data/street/chatter.js';
+import { RESIDENTS, RESIDENT_CAST } from '../src/data/street/residents.js';
+import { PLACES } from '../src/data/story/places.js';
+import { KITS } from '../src/engine/street/kits.js';
 import { makeEngine } from './helpers.js';
 
 const { STREET_EVENTS, NEWS, FILLER, GOODS, SHOCKS, ADS } = DATA;
@@ -81,6 +86,62 @@ describe('Ereignisse der Straße', () => {
     expect(e.street.nextEvent().id).toBe('geldboerse_dank');
     e.street.opened('geldboerse_dank');
     setDay(e, 30); expect(e.street.usable(dank)).toBe(false);
+  });
+});
+
+describe('Begegnungen, Sätze und Bewohner', () => {
+  it('mindestens 25 Begegnungen, vollständig und mit gültigen Verweisen', () => {
+    expect(MEETS.length).toBeGreaterThanOrEqual(25);
+    expect(new Set(MEETS.map((m) => m.id)).size).toBe(MEETS.length);
+    MEETS.forEach((m) => {
+      pair(m.name, m.id);
+      m.who.forEach(([look]) => expect(look === null || LOOKS[look], `${m.id}: ${look}`).toBeTruthy());
+      m.props.forEach(([k]) => expect(k.startsWith('car:') || KITS[k], `${m.id}: ${k}`).toBeTruthy());
+      m.say.forEach(([i, x]) => { expect(m.who[i], m.id).toBeTruthy(); pair(x, m.id); });
+      expect(m.opts.length, m.id).toBeGreaterThanOrEqual(2);
+      m.opts.forEach((o) => {
+        [o.t, o.out].forEach((x) => pair(x, m.id));
+        [o, o.fail].filter(Boolean).forEach((x) => { checkFx(x.fx, m.id); });
+        expect(typeof o.at === 'number' ? m.who[o.at] : m.props[Number(o.at.slice(1))], `${m.id}: ${o.at}`).toBeTruthy();
+        if (o.act) { expect(['hold', 'catch', 'lead', 'fetch', 'bet'], m.id).toContain(o.act.kind); if (o.act.kit) expect(KITS[o.act.kit]).toBeTruthy(); }
+        if (o.act?.kind === 'bet' || o.act?.kind === 'catch') pair(o.fail?.out, `${m.id} fail`);
+      });
+      // Helfen und Ausnutzen stehen beide zur Wahl
+      expect(m.opts.some((o) => (o.rep || 0) > 0), m.id).toBe(true);
+      expect(m.opts.some((o) => (o.rep || 0) <= 0), m.id).toBe(true);
+      if (m.left) { expect(m.who[m.left.out[0]]).toBeTruthy(); pair(m.left.out[1], m.id); }
+    });
+  });
+
+  it('mindestens 200 verschiedene Sätze der Passanten', () => {
+    const all = CHATTER.flatMap((g) => g.lines.map((x) => { pair(x, g.id); expect(x[0].length, x[0]).toBeLessThan(110); return x[0]; }));
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.length).toBeGreaterThanOrEqual(200);
+    DISTRICTS.forEach((d) => expect(CHATTER.some((g) => g.d === d.id), d.id).toBe(true));
+    CHATTER.filter((g) => g.deed).forEach((g) => expect(NEWS[g.deed], g.id).toBeTruthy());
+  });
+
+  it('zwanzig Bewohner mit Tagesablauf an echten Orten', () => {
+    expect(RESIDENTS.length).toBe(20);
+    RESIDENTS.forEach((r) => {
+      expect(RESIDENT_CAST[r.who], r.who).toBeTruthy();
+      expect(DISTRICTS.some((d) => d.id === r.d), r.who).toBe(true);
+      r.spots.forEach((q) => { expect(PLACES[q.at], `${r.who}: ${q.at}`).toBeTruthy(); expect(q.hours.length).toBe(2); });
+      pair(r.gut, r.who); pair(r.schlecht, r.who);
+      expect(r.lines.length, r.who).toBeGreaterThanOrEqual(3);
+      expect(r.lines.some((x) => !x.if), r.who).toBe(true);
+      r.lines.forEach((x) => pair(x.t, r.who));
+    });
+  });
+
+  it('der Ruf im Bezirk folgt den Taten und verblasst', () => {
+    const e = engine();
+    setDay(e, 2, 10); e.street.tick();
+    e.street.addRep('mitte', 14); expect(e.street.mood('mitte')).toBe('gut');
+    e.state.clockOffset += 60; e.street.note('raub', 'mitte'); expect(e.street.rep('mitte')).toBe(10); expect(e.street.mood('mitte')).toBe('');
+    e.street.addRep('mitte', -30); expect(e.street.mood('mitte')).toBe('schlecht');
+    for (let d = 3; d < 40; d++) { setDay(e, d, 10); e.street.tick(); }
+    expect(e.street.mood('mitte')).toBe('');
   });
 });
 

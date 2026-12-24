@@ -1,6 +1,6 @@
 // Ereignisse der Straße mit Vor- und Nachgeschichte. Jeder Text ist ein Paar [Deutsch, Englisch].
 // after: [Ereignis, erlaubte Antworten (Nummern), Tage danach]  –  kommt nur, wenn man damals so entschieden hat
-// Antwort: { t, cost, if, fx, out }  –  fx wie in den Geschichten, dazu recruit und raub (siehe engine/street.js)
+// Antwort: { t, cost, if, fx, out }  –  fx wie in den Geschichten, dazu recruit und raub (siehe engine/street/book.js)
 const c = (t, out, fx = null, extra = {}) => ({ t, out, fx, ...extra });
 
 export const STREET_EVENTS = [

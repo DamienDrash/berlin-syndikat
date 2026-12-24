@@ -390,6 +390,11 @@ export function startGame() {
   // Bauwerke ohne Grundriss in der Karte und die Geheimnisse der Stadt kommen nach; das Spiel läuft auch ohne sie
   import('./engine/secretPlaces.js').then(({ SecretPlaces }) => { world.streetLife.places = new SecretPlaces(world); }).catch((err) => reporter.capture(err, { source: 'orte' }));
   import('./engine/eggs/index.js').then(({ Eggs }) => { world.streetLife.eggs = new Eggs({ world, engine, ui, story }); }).catch((err) => reporter.capture(err, { source: 'geheimnisse' }));
+  // Ereignisse, Begegnungen, Nachrichten und Markt der lebendigen Straße
+  Promise.all([import('./data/street/index.js'), import('./engine/street/scenes.js')]).then(([data, { StreetScenes }]) => {
+    engine.street.attach(data);
+    world.streetLife.scenes = new StreetScenes({ world, engine, ui, story });
+  }).catch((err) => reporter.capture(err, { source: 'strasse' }));
   if (shotPreset) { shell.inGame = true; shell._syncPause(); } else shell.boot();
   requestAnimationFrame(animate);
 }

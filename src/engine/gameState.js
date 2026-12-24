@@ -11,7 +11,7 @@ import { SaveStore, SAVE_VERSION } from './saveStore.js';
 import { Weather } from './weather.js';
 import { StoryBook, freshStory } from './story.js';
 import { SecretBook, freshSecrets } from './secrets.js';
-import { StreetBook, freshStreet } from './street.js';
+import { StreetBook, freshStreet } from './street/book.js';
 import { STEP_SECONDS, STEPS_PER_ROUND, stepsOf, clockMinutes, dayOf, minuteOfDay, timeText, spanText, offsetFor } from './gameClock.js';
 import { tx } from '../data/story/dsl.js';
 import { t, eur } from '../i18n/index.js';

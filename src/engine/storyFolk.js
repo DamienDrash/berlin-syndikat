@@ -8,7 +8,7 @@ import { settings } from './settings.js';
 // Bekannte Gesichter in der Welt: Kontakte stehen nach Uhrzeit an ihrem Ort und sagen kurze Sätze.
 // Daten: src/data/story/folk.js (nachgeladen über attach()).
 // ---------------------------------------------------------------------------
-const MAX = 4;
+const MAX = 6;
 const SEE = 150;           // ab dieser Entfernung steht die Figur da
 const TALK = 3.2;
 
@@ -92,6 +92,7 @@ export class StoryFolk {
     const b = this.cb.book;
     const fit = f.lines.filter((l) => !l.if || b.test(l.if));
     // Sätze mit Bedingung passen zur Lage und kommen öfter dran
+    if (!fit.length) return null;
     const pool = fit.flatMap((l) => (l.if ? [l, l] : [l]));
     let pick = pool[Math.floor(Math.random() * pool.length)];
     if (pick === f._last && fit.length > 1) pick = fit[(fit.indexOf(pick) + 1) % fit.length];
@@ -106,6 +107,7 @@ export class StoryFolk {
     const arc = this.cb.storyFor(n.f);
     if (arc) { this.cb.start(arc); return true; }
     this.cb.met(n.f, n.s);
+    if (n.f.resident && this.cb.resident(n)) return true;
     const l = this.line(n.f);
     if (l) this.cb.say(n, l);
     return true;
@@ -121,13 +123,13 @@ export class StoryFolk {
     const p = this.world.player.pos, calm = settings.values.reduceMotion;
     this.near.forEach((n) => {
       const d = Math.hypot(p.x - n.x, p.z - n.z);
-      const want = d < 11 ? Math.atan2(p.x - n.x, p.z - n.z) : n.rest;
+      const want = d < 11 ? Math.atan2(p.x - n.x, p.z - n.z) + (n.avoid ? Math.PI : 0) : n.rest;   // wer einen meidet, dreht sich weg
       const dh = Math.atan2(Math.sin(want - n.heading), Math.cos(want - n.heading));
       n.heading += dh * Math.min(1, dt * 6);
       if (d < 7 && !n.greeted && !this.world.player.inVehicle && !this.world.missions.active) {
         n.greeted = true;
         const l = n.f.greet && n.f.greet.find((g) => !g.if || this.cb.book.test(g.if));
-        if (l) this.cb.say(n, l.t);
+        if (n.f.resident) this.cb.greet(n); else if (l) this.cb.say(n, l.t);
       }
       this.proxy.position.set(n.x, 0.28, n.z);
       this.proxy.rotation.set(0, n.heading, 0);

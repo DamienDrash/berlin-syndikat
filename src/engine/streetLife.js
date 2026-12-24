@@ -94,7 +94,7 @@ export class StreetLife {
       if (this.cb.onSellVehicle) this.cb.onSellVehicle(type, chop);
       return true;
     }
-    if (this.world.missions.interact() || (this.folk && this.folk.interact()) || (this.eggs && this.eggs.interact()) || (this.secrets && this.secrets.interact())) return true;
+    if (this.world.missions.interact() || (this.folk && this.folk.interact()) || (this.eggs && this.eggs.interact()) || (this.scenes && this.scenes.interact()) || (this.secrets && this.secrets.interact())) return true;
     const npc = this.nearNpc();
     if (npc && !this.player.inVehicle) {
       this.npcs = this.npcs.filter((n) => n !== npc);
@@ -137,6 +137,8 @@ export class StreetLife {
     if (step) return step;
     const egg = this.eggs && this.eggs.hint();
     if (egg) return egg;
+    const scene = this.scenes && this.scenes.hint();
+    if (scene) return scene;
     const n = this.nearNpc();
     if (n && !this.player.inVehicle) return { action: 'interact', text: t('{name} ansprechen', { name: n.def.name }), anchor: { x: n.x, y: 4.4, z: n.z } };
     return (this.secrets && this.secrets.hint()) || this.world.missions.vehicleHint();
@@ -146,6 +148,7 @@ export class StreetLife {
     const out = this.npcs.map((n) => ({ x: n.x, z: n.z, kind: 'npc', label: n.def.name }));
     if (this.world.hideout) this.world.hideout.doors.forEach((d) => out.push({ x: d.x, z: d.z, kind: 'door', label: '' }));
     if (this.eggs) out.push(...this.eggs.markers());
+    if (this.scenes) out.push(...this.scenes.markers());
     CHOPS.forEach((c) => out.push({ x: c.x, z: c.z, kind: 'chop', label: c.name }));
     return out;
   }
@@ -154,6 +157,7 @@ export class StreetLife {
     if (this.secrets) this.secrets.update(dt);
     if (this.places && this.world.mode === 'street') this.places.update(dt);
     if (this.eggs) this.eggs.update(dt, t);
+    if (this.scenes) this.scenes.update(dt, t);
     const street = this.world.mode === 'street';
     this.root.visible = street;
     if (!street) return;

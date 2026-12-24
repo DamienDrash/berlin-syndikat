@@ -57,9 +57,10 @@ export class StoryUi {
   load() { return (this.ready = this._load()); }
 
   async _load() {
-    const data = await import('../data/story/index.js');
+    const [data, { RESIDENTS, RESIDENT_CAST }] = await Promise.all([import('../data/story/index.js'), import('../data/street/residents.js')]);
     this.book.attach(data);
-    this.folk.attach(data.FOLK, {
+    Object.assign(CAST, RESIDENT_CAST);
+    this.folk.attach([...data.FOLK, ...RESIDENTS], {
       book: this.book,
       say: (at, pair) => this.speech.say(at, tx(pair)),
       storyFor: (f) => (this.engine.isJailed() ? null : this.book.arcs.find((a) => a.contact === f.contact && f.contact && this.book.status(a) === 'offen')?.id || null),
@@ -69,7 +70,9 @@ export class StoryUi {
         return st && st.who === f.who ? st.at : null;
       },
       start: (id) => this.start(id),
-      met: (f, s) => this._met(f, s)
+      met: (f, s) => this._met(f, s),
+      greet: (n) => this._greet(n),
+      resident: (n) => this._resident(n)
     });
     this.ui.renderAll();
   }
@@ -220,6 +223,32 @@ export class StoryUi {
     const flags = this.book.s.flags, key = `${f.count}_${s.at}`;
     if (flags[key]) return;
     this.book.apply({ set: { [key]: true }, add: { [f.count]: 1 } });
+  }
+
+  // Bewohner: grüßen, meiden oder verraten einen, je nach Ruf in ihrem Bezirk
+  _greet(n) {
+    const f = n.f, e = this.engine, mood = e.street.mood(f.d), s = e.street.s, name = tx(CAST[f.who].name);
+    n.avoid = mood === 'schlecht';
+    if (mood === 'gut') { this.speech.say(n, tx(f.gut)); return; }
+    if (mood !== 'schlecht') return;
+    this.speech.say(n, tx(f.schlecht));
+    // höchstens einmal am Tag, und nur, wenn die Polizei einen ohnehin kennt
+    if (!f.petzt || e.state.heat < 25 || e.state.wanted > 0 || s.folk.petze === e.clockDay) return;
+    s.folk.petze = e.clockDay;
+    e.addWanted(1);
+    sfx.alert();
+    this.ui.toast(t('{name} hat dich erkannt und die Polizei gerufen.', { name }), 'error');
+  }
+
+  // Aktionstaste: bei gutem Ruf einmal am Tag ein Hinweis, bei schlechtem kein Wort
+  _resident(n) {
+    const f = n.f, b = this.engine.street, mood = b.mood(f.d);
+    if (mood === 'schlecht') { this.speech.say(n, tx(f.schlecht)); return true; }
+    const x = f.tip && mood === 'gut' && b.s.folk[f.who] !== this.engine.clockDay && b.data && b.s.shocks[0];
+    if (!x) return false;
+    b.s.folk[f.who] = this.engine.clockDay;
+    this.speech.say(n, b.shockText(x), 7);
+    return true;
   }
 
   // Nachrichten aus den Geschichten laufen einmal im Autoradio

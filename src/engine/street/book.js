@@ -1,15 +1,16 @@
-import { EVENTS, DISTRICTS, KIEZE } from '../data/gameCatalog.js';
-import { t, eur } from '../i18n/index.js';
-import { tx } from '../data/story/dsl.js';
+import { EVENTS, DISTRICTS, KIEZE } from '../../data/gameCatalog.js';
+import { t, eur } from '../../i18n/index.js';
+import { tx } from '../../data/story/dsl.js';
 
 // ---------------------------------------------------------------------------
 // Das Gedächtnis der Straße: Ereignisse mit Folgen, Taten des Spielers und was die Stadt daraus macht
 // (Radio, Zeitung, Passanten), dazu Schwarzmarktpreise. Ohne Grafik, damit es testbar bleibt.
 // Die Texte (src/data/street) werden nachgeladen und mit attach() übergeben.
 // ---------------------------------------------------------------------------
-export const freshStreet = () => ({ day: 0, events: {}, meets: {}, folk: {}, deeds: [], shocks: [], sold: {}, stock: {}, paper: null });
+export const freshStreet = () => ({ day: 0, events: {}, meets: {}, folk: {}, rep: {}, deeds: [], shocks: [], sold: {}, stock: {}, paper: null });
 
 export const EVENT_PAUSE = 10;        // Spieltage, bis dasselbe Ereignis wiederkommt
+const HURT = { raub: -4, gewalt: -3, klau: -2, razzia: -3, jagd: -2 };   // was Taten den Ruf im Bezirk kosten
 const DEEDS_KEPT = 40;
 const SPREAD = 0.06;                  // Händler nimmt so viel auf jeder Seite
 const PRESS = 0.015;                  // so stark bewegt jedes gehandelte Stück den Preis
@@ -73,12 +74,21 @@ export class StreetBook {
     e.story.apply(f);
   }
 
+  // --- Begegnungen und Ruf im Bezirk --------------------------------------------------
+  meet(id) { return this.s.meets[id] || null; }
+  met(id, how = null) { const m = this.s.meets[id] || (this.s.meets[id] = { n: 0 }); m.day = this.today; if (how === null) m.n += 1; else m.how = how; }
+  rep(d) { return this.s.rep[d] || 0; }
+  addRep(d, n) { this.s.rep[d] = Math.max(-100, Math.min(100, this.rep(d) + n)); }
+  // Wie der Bezirk einen sieht: 'gut', 'schlecht' oder ''. Eigene Reviere mit Ruhe helfen, frische Gewalt schadet.
+  mood(d) { const r = this.rep(d); return r >= 12 ? 'gut' : r <= -12 ? 'schlecht' : ''; }
+
   // --- Taten --------------------------------------------------------------------
   // district: Bezirk; sonst der, in dem die Figur gerade ist
   note(k, district = null) {
     const s = this.s, d = district || this.engine.secrets.where?.()?.district || KIEZE.find((x) => x.id === this.engine.state.homeKiezId)?.districtId || 'neukoelln';
     const last = s.deeds[0];
     if (last && last.k === k && last.d === d && this.engine.clock - last.at < 20) return;   // dieselbe Sache zählt einmal
+    if (HURT[k]) this.addRep(d, HURT[k]);
     s.deeds.unshift({ k, d, at: Math.round(this.engine.clock), day: this.today });
     s.deeds.length = Math.min(s.deeds.length, DEEDS_KEPT);
   }
@@ -93,6 +103,7 @@ export class StreetBook {
     if (s.day === this.today) return;
     if (s.day) {
       this._print(this.today - 1);
+      Object.keys(s.rep).forEach((d) => { s.rep[d] = Math.trunc(s.rep[d] * 0.95 * 10) / 10; });   // Gras wächst drüber
       Object.keys(s.sold).forEach((k) => { s.sold[k] *= 0.6; if (Math.abs(s.sold[k]) < 1) delete s.sold[k]; });
     }
     s.day = this.today;

@@ -720,7 +720,7 @@ export class BerlinWorld {
     this.hemiLight.intensity = d.hemi;
     this.fillLight.color.copy(d.fill);
     this.fillLight.intensity = d.fillI;
-    this.nightUniform.value = d.night;
+    this.nightUniform.value = d.night * (this.blackout ?? 1);   // Stromausfall
     this._applyNight();
   }
 
