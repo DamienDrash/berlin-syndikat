@@ -8,7 +8,7 @@ export default {
   id: 'hassan', contact: 'kiosk_hassan', title: ['Anschreiben', 'On the Slate'],
   chapters: [
     {
-      title: ['Drei Tüten', 'Three Bags'], when: { tier: 1 },
+      title: ['Drei Tüten', 'Three Bags'], when: { tier: 1 }, intro: true,
       note: ['Hassan hat drei Tüten gepackt. Bringen soll ich sie, reden wollen die Leute offenbar nicht mehr mit ihm.', 'Hassan packed three bags. I\'m to deliver them. Seems people aren\'t talking to him any more.'],
       after: [
         { t: ['Drei Türen, dreimal dieselbe Angst. Der Mann heißt Möwes und kauft Schulden.', 'Three doors, the same fear behind each. The man is called Möwes and he buys debts.'] },
@@ -36,7 +36,7 @@ export default {
           ),
           K('Zum Reuterplatz laufen Sie sich ja die Hacken ab. Nehmen Sie den Wagen von meinem Heinz. Der steht nur noch rum, und der Heinz fährt nicht mehr.', 'You\'ll walk your heels off getting to Reuterplatz. Take my Heinz\'s car. It only stands about, and Heinz doesn\'t drive any more.')
         ] },
-        { type: 'drive', ride: { type: 'hatch', color: '#b9a36a' }, at: 'reuterplatz', text: ['Fahr mit Heinz\' Wagen zum Reuterplatz', 'Drive Heinz\'s car to Reuterplatz'] },
+        { type: 'drive', ride: { type: 'hatch', color: '#b9a36a', tough: 4 }, at: 'reuterplatz', text: ['Fahr mit Heinz\' Wagen zum Reuterplatz', 'Drive Heinz\'s car to Reuterplatz'] },
         { type: 'talk', at: 'reuterplatz', who: 'yusuf', text: ['Bring Yusuf seine Tüte', 'Take Yusuf his bag'], lines: [
           Y('Leg hin und geh weiter. Tu, als ob du telefonierst.', 'Put it down and keep walking. Pretend you\'re on the phone.'),
           ICH('Wer guckt denn zu?', 'Who\'s watching?'),
@@ -47,8 +47,8 @@ export default {
           ),
           Y('Sag mal, ist das der Wagen vom alten Kowalke? Der ist seit drei Jahren abgemeldet. Und da vorn steht eine Streife, die lesen kann.', 'Hang on, is that old Kowalke\'s car? It\'s been off the books for three years. And there\'s a patrol over there that can read.')
         ] },
-        { type: 'evade', wantedOnStart: 1, text: ['Häng die Streife ab', 'Lose the patrol'] },
-        { type: 'talk', at: 'richardplatz', who: 'herr_brandt', text: ['Bring Herrn Brandt seine Tüte', 'Take Herr Brandt his bag'], lines: [
+        { type: 'evade', wantedOnStart: 1.8, text: ['Häng die Streife ab', 'Lose the patrol'] },
+        { type: 'talk', at: 'donaustrasse', who: 'herr_brandt', text: ['Bring Herrn Brandt seine Tüte', 'Take Herr Brandt his bag'], lines: [
           B('Ich brauch nichts. Ich hab nichts bestellt. Ich bin gar nicht da.', 'I don\'t need anything. I didn\'t order anything. I\'m not even here.'),
           ICH('Für jemanden, der nicht da ist, haben Sie eine laute Stimme.', 'For someone who isn\'t here, you\'re very loud.'),
           B('Vierzig Jahre Bühnenarbeiter, da spricht man so. Möwes heißt der Hund. Kauft Schulden wie andere Leute Schrippen.', 'Forty years a stagehand, that\'s how you talk. Möwes, that dog\'s called. Buys debts like other folk buy rolls.'),

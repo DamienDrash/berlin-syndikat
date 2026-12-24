@@ -99,6 +99,7 @@ export class StreetPlayer {
     this.vehicleMaxHp = PLAYER_VEH_HP[type] || 130;
     this.vehicleHp = hp === null ? this.vehicleMaxHp : Math.max(1, Math.min(this.vehicleMaxHp, hp));
     this.vehicleBurn = 0;
+    this.vehicleTough = 1;
     this.fwdSpeed = 0; this.vel.x = 0; this.vel.z = 0; this.steer = 0;
     this.tintVehicle();
     // Animation: Figur geht von der Fahrertür hinein, das Auto federt ein
@@ -117,7 +118,7 @@ export class StreetPlayer {
 
   damageVehicle(dmg) {
     if (!this.inVehicle) return false;
-    this.vehicleHp -= dmg;
+    this.vehicleHp -= dmg / (this.vehicleTough || 1);
     this.tintVehicle();
     this.anim = this.anim || { kind: 'bump', t: 0, dur: 0.22 };
     return this.vehicleHp <= 0;
@@ -154,7 +155,7 @@ export class StreetPlayer {
     mesh.position.y = 0;
     mesh.rotation.y = this.heading;
     this.scene.add(mesh);
-    this.parked = { mesh, type, color: this.vehicleColor, x: this.pos.x, z: this.pos.z, hp: this.vehicleHp, maxHp: this.vehicleMaxHp, burn: this.vehicleBurn || 0 };
+    this.parked = { mesh, type, color: this.vehicleColor, x: this.pos.x, z: this.pos.z, hp: this.vehicleHp, maxHp: this.vehicleMaxHp, burn: this.vehicleBurn || 0, tough: this.vehicleTough };
     // neben das Fahrzeug treten
     const twoWheel = this.inVehicle === 'bike';
     this.pos.x += Math.cos(this.heading) * 1.8;
@@ -175,6 +176,7 @@ export class StreetPlayer {
     this.group.rotation.y = this.heading;
     this.group.position.copy(this.pos);
     this.enterVehicle(p.type, p.color, p.hp);
+    this.vehicleTough = p.tough || 1;
     this.vehicleBurn = p.burn || 0;
     return true;
   }

@@ -89,7 +89,7 @@ the story until the time is right, `save: true` makes it a checkpoint.
 |---|---|---|
 | `talk` | conversation | `lines`, `who`, `at` (place; without it right where you stand), `phone`, `room` (interior) |
 | `choice` | decision that is remembered as `id` | `id`, `options: [{ id, t, lines, fx, if, cost }]`, otherwise like `talk` |
-| `goto`, `drive`, `hold` | go, drive, stay | `at` instead of `dist`; `secs`; `ride: { type, color }` |
+| `goto`, `drive`, `hold` | go, drive, stay | `at` instead of `dist`; `secs`; `ride: { type, color, tough }` (`tough: 4` = a quarter of the damage) |
 | `fight` | fight | `enemies: { count, hp, weapon, look, boss, bossWho, bossWeapon, dummy }` (`hp` and `boss` are hit points, `bossWho` says who the boss is), `alone`, `giveWeapon`, `duel: 'flag'` (stores `gewonnen`, `verloren` or `abgebrochen`) |
 | `tail` | follow unnoticed | `from`, `to`, `who`, `car: { type, color }`, `speed` |
 | `chase` | catch someone | like `tail` |

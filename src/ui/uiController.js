@@ -1184,7 +1184,7 @@ export class UIController {
       this.mh.step.textContent = `${hud.step}/${hud.steps}`;
       this.mh.text.textContent = hud.text;
       this.mh.dist.textContent = hud.dist !== null ? t('Ziel: {n} m', { n: hud.dist }) : '';
-      this.mh.time.textContent = hud.timeLeft !== null ? t('Zeit: {n} s', { n: hud.timeLeft }) : (stars > 0 ? t('Fahndung: {n} Sterne', { n: stars }) : '');
+      this.mh.time.textContent = hud.timeLeft !== null ? t('Zeit: {n} s', { n: hud.timeLeft }) : (stars > 0 ? (stars === 1 ? t('Fahndung: 1 Stern') : t('Fahndung: {n} Sterne', { n: stars })) : '');
       this.mh.label.textContent = hud.label || t('Fortschritt');
       this.mh.prog.parentElement.parentElement.classList.toggle('noprog', Boolean(hud.story) && hud.progress === null);
       this.mh.prog.style.width = `${Math.round((hud.progress || 0) * 100)}%`;

@@ -62,7 +62,7 @@ export const TIPS = [
   },
   {
     id: 'wanted',
-    when: (c) => c.s.wanted >= 1,
+    when: (c) => c.type === 'evade' || c.s.wanted >= 1,
     text: () => t('Die <strong>Sterne</strong> oben zeigen: Du wirst gesucht. Verschwinde aus der Sicht der Streifen, dann verblassen sie.'),
     done: (c) => c.shown > 2 && c.s.wanted < 0.5
   },

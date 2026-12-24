@@ -132,8 +132,7 @@ export function startGame() {
     onEscortDown: (uid) => engine.injureMember(uid, 18),
     onWarning: () => {
       const msg = engine.policeWarning();
-      if (msg && ui) { ui.toast(msg, 'error'); ui.renderAll(); }
-      return Boolean(msg);
+      if (ui) { ui.toast(msg, 'error'); ui.renderAll(); }
     },
     onArrest: () => {
       const msg = engine.bossArrested();

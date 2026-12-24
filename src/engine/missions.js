@@ -197,6 +197,7 @@ export class MissionRunner {
     a.actor = a.walker = a.spots = a.phase = null;
     a.talking = a.blocked = false;
     if (step.wantedOnStart && this.cb.addWanted) this.cb.addWanted(step.wantedOnStart);
+    if (step.type === 'evade') this.spawnT = 0;   // die Streife ist sofort da
     if (step.giveWeapon && !(this.cb.hasWeapon && this.cb.hasWeapon(step.giveWeapon))) {
       this.tempWeapon = { id: step.giveWeapon, ammo: 60 };
       this.mag[step.giveWeapon] = W[step.giveWeapon].mag;
@@ -320,7 +321,7 @@ export class MissionRunner {
     mesh.position.set(s.x, 0, s.z);
     mesh.rotation.y = pl.heading;
     this.world.scene.add(mesh);
-    pl.parked = { mesh, type: ride.type, color: ride.color, x: s.x, z: s.z, hp: 9999, maxHp: 9999, burn: 0 };
+    pl.parked = { mesh, type: ride.type, color: ride.color, x: s.x, z: s.z, hp: 9999, maxHp: 9999, burn: 0, tough: ride.tough };
     pl.stolen = false;
   }
 
@@ -737,7 +738,7 @@ export class MissionRunner {
     if (!twoWheel) this._explosion(x, z, 7, null, null, true);
     this._hurtPlayer(twoWheel ? 12 : 30);
     if (this.cb.onToast) this.cb.onToast(twoWheel ? t('{vehicle} ist Schrott.', { vehicle: name }) : t('{vehicle} explodiert!', { vehicle: name }), 'error');
-    if (this.cb.addWanted) this.cb.addWanted(0.3);
+    this._accident(0.3);
   }
 
   // Unfälle, Feuer und Rauch am eigenen Fahrzeug, abgestellte brennende Autos, Wracks
@@ -782,7 +783,7 @@ export class MissionRunner {
           pl.bounce(0.35);
           if (pl.damageVehicle(dmg * (v.type === 'bus' || v.type === 'tram' ? 1.4 : 0.8))) { this._destroyPlayerVehicle(); return; }
           if (!car) this._hurtPlayer(dmg * 0.6);
-          if (this.cb.addWanted) this.cb.addWanted(0.08);
+          this._accident(0.08);
           break;
         }
       }
@@ -793,7 +794,7 @@ export class MissionRunner {
           const killed = traffic.damagePed(ped, speed * 5, p.x - Math.sin(pl.heading) * 3, p.z - Math.cos(pl.heading) * 3);
           sfx.hit();
           pl.damageVehicle(2);
-          if (this.cb.addWanted) this.cb.addWanted(killed ? 0.5 : 0.2);
+          this._accident(killed ? 0.5 : 0.2);
         }
       } else if (speed > 0.5) {
         // langsam: Leute springen zur Seite
@@ -1270,10 +1271,17 @@ export class MissionRunner {
     }
   }
 
+  // Läuft gerade das Kapitel, das in die Steuerung einführt?
+  _intro() { return Boolean(this.active && this.active.job.intro); }
+
+  // Fahrunfälle rufen die Polizei, nur nicht bei den ersten Metern in der Einführung
+  _accident(stars) { if (this.cb.addWanted && !this._intro()) this.cb.addWanted(stars); }
+
   _arrest() {
     this.arrestT = 0;
-    // Welpenschutz: Während der Einführung bleibt es einmal bei einer Verwarnung
-    if (this.cb.onWarning && this.cb.onWarning()) {
+    // Welpenschutz: Während der Einführung bleibt es bei einer Verwarnung
+    if (this._intro() && this.cb.onWarning) {
+      this.cb.onWarning();
       this.world.traffic.policeCars.forEach((c) => { c.life = 0; });
       sfx.alert();
       return;

@@ -284,15 +284,16 @@ describe('Geschichten: Spielstand', () => {
     ['talk', 'drive', 'evade'].forEach((k) => expect(kinds).toContain(k));
   });
 
-  it('die erste Festnahme im Einführungskapitel ist nur eine Verwarnung', () => {
+  it('nur Hassans erstes Kapitel gilt als Einführung mit Verwarnung statt U-Haft', () => {
+    const intros = ARCS.flatMap((a) => a.chapters.map((c, i) => (c.intro ? `${a.id} ${i + 1}` : null)).filter(Boolean));
+    expect(intros).toEqual(['hassan 1']);
     const e = attach(newGame());
     e.state.wanted = 2;
+    const cash = e.state.dirtyCash;
     expect(e.policeWarning()).toBeTruthy();
     expect(e.state.wanted).toBe(0);
-    expect(e.policeWarning()).toBe(null);
-    const spaeter = attach(newGame());
-    spaeter.state.story.arcs.hassan = { ch: 1, step: 0, done: false, jobs: 0 };
-    expect(spaeter.policeWarning()).toBe(null);
+    expect(e.state.dirtyCash).toBe(cash);
+    expect(e.isJailed()).toBeFalsy();
   });
 
   it('ein alter Spielstand bekommt die Einführung nicht noch einmal', () => {

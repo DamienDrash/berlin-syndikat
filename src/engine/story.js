@@ -193,7 +193,7 @@ export class StoryBook {
     const c = arc.chapters[p.ch];
     if (arc.contact) this.engine.meetContact(arc.contact, true);
     this.running = { arc: id, ch: p.ch };
-    const job = { uid: 'story', story: id, cat: 'geschichte', name: tx(c.title), steps: c.steps.map((s) => ({ ...s, text: tx(s.text) })), reward: {} };
+    const job = { uid: 'story', story: id, cat: 'geschichte', intro: Boolean(c.intro), name: tx(c.title), steps: c.steps.map((s) => ({ ...s, text: tx(s.text) })), reward: {} };
     this.engine.activeJob = { uid: 'story', job, started: Date.now() };
     return { job, from: p.step };
   }

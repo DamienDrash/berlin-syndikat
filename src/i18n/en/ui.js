@@ -109,6 +109,7 @@ export default {
   "abbrechen": "cancel",
   "Ziel: {n} m": "Target: {n} m",
   "Zeit: {n} s": "Time: {n} s",
+  "Fahndung: 1 Stern": "Wanted: 1 star",
   "Fahndung: {n} Sterne": "Wanted: {n} stars",
   "Straßengeld:": "Street money:",
   "Polizeidruck:": "Police pressure:",
@@ -404,7 +405,7 @@ export default {
   "SOFORT SPIELEN": "PLAY NOW",
   "Fertige Figur, los geht es an der Sonnenallee": "Ready-made character, starting on Sonnenallee",
   "EIGENE FIGUR ERSTELLEN": "CREATE YOUR OWN CHARACTER",
-  "Verwarnung. Beim nächsten Mal nehmen sie dich mit.": "You get off with a warning. Next time they'll take you in.",
+  "Verwarnung. Außerhalb dieses Auftrags nehmen sie dich mit.": "You get off with a warning. Outside this job they'll take you in.",
   "WIRKLICH NEU ANFANGEN?": "REALLY START OVER?",
   "Überschreibt den automatischen Spielstand": "Overwrites the autosave"
 };
