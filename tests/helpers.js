@@ -19,7 +19,7 @@ export function makeEngine(opts = {}) {
   const storage = opts.storage || new MemStorage();
   const store = new SaveStore(storage);
   const engine = new GameEngine({ store, onEvent: () => {} });
-  engine.startNewGame({ orgName: 'Testbande', bossName: 'Testboss', homeKiezId: 'sonnenallee', background: opts.background || 'schlaeger' });
+  engine.startNewGame({ orgName: 'Testbande', bossName: 'Testboss', homeKiezId: opts.homeKiezId || 'sonnenallee', background: opts.background || 'schlaeger' });
   return { engine, store, storage };
 }
 

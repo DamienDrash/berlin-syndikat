@@ -2,6 +2,7 @@ import { tx } from '../data/story/dsl.js';
 import { PERKS } from '../data/story/perks.js';
 import { weatherAt } from './weather.js';
 import { minuteOfDay } from './gameClock.js';
+import { KIEZE } from '../data/gameCatalog.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
 
 // ---------------------------------------------------------------------------
@@ -35,7 +36,19 @@ export class StoryBook {
   }
 
   arc(id) { return this.arcs.find((a) => a.id === id); }
-  place(id) { return this.places[id] || null; }
+  place(id) {
+    const p = this.places[id];
+    if (!p) return null;
+    if (!p.home || !this.away()) return p;
+    const id0 = this.engine.state.homeKiezId, h = this.engine.kiezPos(id0), kiez = KIEZE.find((k) => k.id === id0).name;
+    const [dx, dz] = p.near[id0] || p.home;
+    return { ...p, x: h.x + dx, z: h.z + dz, name: p.name.map((n) => `${n}, ${kiez}`) };
+  }
+  // Angefangen weit weg von Hassans Kiosk?
+  away() {
+    const h = this.engine.kiezPos(this.engine.state.homeKiezId), k = this.places.hassan_kiosk;
+    return Boolean(h && k && Math.hypot(h.x - k.x, h.z - k.z) > 700);
+  }
   progress(id) { return this.s.arcs[id] || { ch: 0, step: 0, done: false, jobs: 0 }; }
   _entry(id) { return this.s.arcs[id] || (this.s.arcs[id] = { ch: 0, step: 0, done: false, jobs: 0 }); }
 
@@ -53,6 +66,7 @@ export class StoryBook {
       if (c.max !== undefined) return (v || 0) <= c.max;
       return Boolean(v);
     }
+    if (c.away !== undefined && this.away() !== c.away) return false;
     if (c.tier && st.tier < c.tier) return false;
     if (c.jobs && st.stats.missions < c.jobs) return false;
     if (c.respect && st.respect < c.respect) return false;

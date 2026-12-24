@@ -117,7 +117,7 @@ export class StoryUi {
   // Neues Spiel: Hassans erstes Kapitel beginnt von selbst und führt in die Steuerung ein
   async beginIntro({ near = false } = {}) {
     try { await this.ready; } catch { return; }
-    const p = this.book.place('hassan_kiosk'), w = this.world;
+    const p = this.book.place('intro_hassan'), w = this.world;
     if (!p) return;
     if (near) {
       w.player.teleport(p.x + 15, p.z + 11);

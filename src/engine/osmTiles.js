@@ -10,6 +10,7 @@ export class OsmTileManager {
     this.available = new Set(OSM_OVERVIEW.tiles);
     this.tiles = new Map();      // key -> { group, collision, roads, rails, cells }
     this.pending = new Set();
+    this.failed = new Map();     // key -> { n, at }: Fehlversuche und Zeitpunkt des nächsten
     this.queue = [];
     this.maxTiles = 110;
     this.baseUrl = new URL('osm/tiles/', document.baseURI).href;
@@ -28,7 +29,7 @@ export class OsmTileManager {
 
   // Kacheln im Radius um (x, z) anfordern, ferne entladen
   update(x, z, radius) {
-    const want = [];
+    const want = [], now = performance.now();
     if (radius > 0) {
       const r = Math.ceil(radius / TILE_SIZE);
       const cix = Math.floor(x / TILE_SIZE), ciz = Math.floor(z / TILE_SIZE);
@@ -46,7 +47,7 @@ export class OsmTileManager {
     }
     want.sort((a, b) => a.d - b.d);
     const wantSet = new Set(want.map((w) => w.k));
-    this.queue = want.filter((w) => !this.tiles.has(w.k) && !this.pending.has(w.k)).map((w) => w.k);
+    this.queue = want.filter((w) => !this.tiles.has(w.k) && !this.pending.has(w.k) && !(this.failed.get(w.k)?.at > now)).map((w) => w.k);
     this._pump();
 
     // Entladen: nur wenn zu viele geladen sind, die entferntesten zuerst
@@ -85,10 +86,16 @@ export class OsmTileManager {
     this.pending.delete(key);
     if (!msg.ok) {
       console.warn('[OSM] Kachel fehlgeschlagen', key, msg.error);
-      this.available.delete(key);
+      // Fehlt die Kachel wirklich, nicht noch einmal fragen. Bei einem Aussetzer der Verbindung später wieder.
+      if (/HTTP 4(04|10)/.test(msg.error)) this.available.delete(key);
+      else {
+        const n = (this.failed.get(key)?.n || 0) + 1;
+        this.failed.set(key, { n, at: performance.now() + Math.min(15000, 500 * 2 ** n) });
+      }
       this._pump();
       return;
     }
+    this.failed.delete(key);
     this._addTile(msg.res);
     this._pump();
   }
@@ -180,6 +187,19 @@ export class OsmTileManager {
 
   isLoadedAt(x, z) {
     return this.tiles.has(OsmTileManager.key(Math.floor(x / TILE_SIZE), Math.floor(z / TILE_SIZE)));
+  }
+
+  // Kommt rund um (x, z) noch etwas nach? Erst danach steht fest, welche Straße die nächste ist
+  isSettledAt(x, z) {
+    if (!this.isLoadedAt(x, z)) return false;
+    const cix = Math.floor(x / TILE_SIZE), ciz = Math.floor(z / TILE_SIZE);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const k = OsmTileManager.key(cix + dx, ciz + dz);
+        if (this.pending.has(k) || this.queue.includes(k)) return false;
+      }
+    }
+    return true;
   }
 
   // Steht an (x, z) ein Gebäude?

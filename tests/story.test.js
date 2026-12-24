@@ -4,7 +4,7 @@ import { ARCS, PLACES, FOLK } from '../src/data/story/index.js';
 import { CAST, CONTACT_CAST } from '../src/data/story/cast.js';
 import { PERKS } from '../src/data/story/perks.js';
 import { CONTACTS, BACKGROUNDS, WEAPONS, VEHICLE_STATS } from '../src/data/streetCatalog.js';
-import { RIVALS, DISTRICTS } from '../src/data/gameCatalog.js';
+import { RIVALS, DISTRICTS, KIEZE } from '../src/data/gameCatalog.js';
 import { freeSpot } from '../src/engine/streetPlayer.js';
 import { MissionRunner, underCar } from '../src/engine/missions.js';
 import { toughFor, STEP_KINDS } from '../src/engine/storySteps.js';
@@ -150,6 +150,20 @@ describe('Geschichten: Orte', () => {
   it('jeder Ort liegt höchstens 80 m von einer Straße der echten Karte', () => {
     const far = Object.entries(PLACES).map(([id, p]) => [id, Math.round(roadDist(geoToWorld(p.lat, p.lon)))]).filter(([, d]) => d > 80);
     expect(far).toEqual([]);
+  });
+
+  it('Hassans erste Runde liegt in jedem Startkiez nah und an echten Straßen', () => {
+    const bad = [];
+    KIEZE.forEach((k) => {
+      const { engine } = makeEngine({ homeKiezId: k.id });
+      engine.story.attach({ ARCS, PLACES });
+      const h = engine.kiezPos(k.id);
+      ['intro_hassan', 'intro_kowalke', 'intro_yusuf', 'intro_brandt'].forEach((id) => {
+        const q = engine.story.place(id), road = Math.round(roadDist(q)), way = Math.round(Math.hypot(q.x - h.x, q.z - h.z));
+        if (road > 80 || way > 1200) bad.push(`${k.id} ${id}: Straße ${road} m, Weg ${way} m`);
+      });
+    });
+    expect(bad.join('\n')).toBe('');
   });
 });
 

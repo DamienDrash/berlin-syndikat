@@ -74,7 +74,7 @@ export class SecretBook {
 
   // Schauplatz, an dem der Bär heute steht (Orte werden nachgeladen)
   bearPlace(day = this.engine.clockDay) {
-    const ids = Object.keys(this.engine.story.places).sort();
+    const ids = Object.keys(this.engine.story.places).filter((id) => !this.engine.story.places[id].home).sort();
     return ids.length ? this.engine.story.places[ids[bearIndex(day, this.engine.state.weatherSeed || 1, ids.length)]] : null;
   }
 

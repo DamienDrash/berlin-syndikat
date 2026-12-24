@@ -16,16 +16,21 @@ export default {
         { if: { flag: 'hassan_hilfe', max: 0 }, t: ['Freunde habe ich mir da keine gemacht.', 'I didn\'t make any friends there.'] }
       ],
       steps: [
-        { type: 'talk', at: 'hassan_kiosk', who: 'hassan', text: ['Sprich mit Hassan am Kiosk', 'Talk to Hassan at the kiosk'], lines: [
-          H('Drei Tüten. Kowalke, Yusuf, Brandt. Die stehen seit zehn Jahren jeden Morgen hier. Seit zwei Wochen nicht mehr.', 'Three bags. Kowalke, Yusuf, Brandt. They\'ve stood here every morning for ten years. Not for two weeks now.'),
+        { type: 'talk', at: 'intro_hassan', who: 'hassan', text: ['Sprich mit Hassan', 'Talk to Hassan'], lines: [
+          when({ away: true }, [
+            H('Guck nicht so. Mein Kiosk steht in Neukölln, aber meine Leute wohnen inzwischen überall. Auch bei dir um die Ecke.', 'Don\'t look at me like that. My kiosk\'s in Neukölln, but my people live all over these days. Even round the corner from you.'),
+            H('Drei Tüten. Kowalke, Yusuf, Brandt. Zehn Jahre lang kamen die jeden Morgen, auch nach dem Umzug noch. Seit zwei Wochen nicht mehr.', 'Three bags. Kowalke, Yusuf, Brandt. Ten years they came every morning, even after they moved. Not for two weeks now.')
+          ], [
+            H('Drei Tüten. Kowalke, Yusuf, Brandt. Die stehen seit zehn Jahren jeden Morgen am Kiosk. Seit zwei Wochen nicht mehr.', 'Three bags. Kowalke, Yusuf, Brandt. They\'ve stood at the kiosk every morning for ten years. Not for two weeks now.')
+          ]),
           H('Milch, Brot, die Zeitung mit dem Kreuzworträtsel. Bring das hin und guck, ob sie noch leben.', 'Milk, bread, the paper with the crossword. Take it round and see if they\'re still alive.'),
           hub(
-            opt('Haben die Schulden bei dir?', 'Do they owe you?', [H('Halb Neukölln hat Schulden bei mir. Steht alles im Heft.', 'Half of Neukölln owes me. It\'s all in the ledger.'), H('Aber wegen vierzig Euro hat sich hier noch keiner versteckt.', 'But nobody\'s ever hidden from me over forty euros.')]),
+            opt('Haben die Schulden bei dir?', 'Do they owe you?', [H('Der halbe Kiez hat Schulden bei mir. Steht alles im Heft.', 'Half the neighbourhood owes me. It\'s all in the ledger.'), H('Aber wegen vierzig Euro hat sich hier noch keiner versteckt.', 'But nobody\'s ever hidden from me over forty euros.')]),
             opt('Warum schickst du mich?', 'Why send me?', [H('Weil du aussiehst wie jemand, dem man die Tür aufmacht. Oder nicht rechtzeitig zu.', 'Because you look like someone people open the door to. Or don\'t shut it on in time.')]),
             opt('Gib her.', 'Hand them over.', [H('Die Eier sind oben. Ich zähl die nach.', 'Eggs are on top. I\'ll count them.')], { exit: true })
           )
         ] },
-        { type: 'talk', at: 'elbestrasse', who: 'frau_kowalke', text: ['Bring Frau Kowalke ihre Tüte', 'Take Frau Kowalke her bag'], lines: [
+        { type: 'talk', at: 'intro_kowalke', who: 'frau_kowalke', text: ['Bring Frau Kowalke ihre Tüte', 'Take Frau Kowalke her bag'], lines: [
           K('Sind Sie von dem? Ich hab gesagt, ich zahle am Ersten!', 'Did he send you? I said I\'d pay on the first!'),
           ICH('Ich bin vom Kiosk. Milch, Brot, Kreuzworträtsel.', 'I\'m from the kiosk. Milk, bread, crossword.'),
           K('Ach Gott, der Hassan. Ich trau mich da nicht mehr hin. Da wartet doch der Mann mit der Mappe.', 'Oh Lord, Hassan. I don\'t dare go there any more. That\'s where the man with the folder waits.'),
@@ -34,10 +39,10 @@ export default {
             opt('Wie viel wollte er? Ich leg das aus.', 'How much did he want? I\'ll cover it.', [K('Sechzig Euro. Junger Mensch, das kriegen Sie wieder. Und wenn ich stricken muss.', 'Sixty euros. You\'ll get it back, young thing. Even if I have to knit for it.')], { cost: 60, fx: { add: { hassan_hilfe: 1 }, respect: 4 } }),
             opt('Nicht mein Problem. Hier ist die Tüte.', 'Not my problem. Here\'s your bag.', [K('Nein. Ist es nie von jemandem.', 'No. It never is anyone\'s.')])
           ),
-          K('Zum Reuterplatz laufen Sie sich ja die Hacken ab. Nehmen Sie den Wagen von meinem Heinz. Der steht nur noch rum, und der Heinz fährt nicht mehr.', 'You\'ll walk your heels off getting to Reuterplatz. Take my Heinz\'s car. It only stands about, and Heinz doesn\'t drive any more.')
+          K('Zu Yusuf laufen Sie sich ja die Hacken ab. Nehmen Sie den Wagen von meinem Heinz. Der steht nur noch rum, und der Heinz fährt nicht mehr.', 'You\'ll walk your heels off getting to Yusuf\'s. Take my Heinz\'s car. It only stands about, and Heinz doesn\'t drive any more.')
         ] },
-        { type: 'drive', ride: { type: 'hatch', color: '#b9a36a', tough: 4 }, at: 'reuterplatz', text: ['Fahr mit Heinz\' Wagen zum Reuterplatz', 'Drive Heinz\'s car to Reuterplatz'] },
-        { type: 'talk', at: 'reuterplatz', who: 'yusuf', text: ['Bring Yusuf seine Tüte', 'Take Yusuf his bag'], lines: [
+        { type: 'drive', ride: { type: 'hatch', color: '#b9a36a', tough: 4 }, at: 'intro_yusuf', text: ['Fahr mit Heinz\' Wagen zu Yusuf', 'Drive Heinz\'s car to Yusuf\'s'] },
+        { type: 'talk', at: 'intro_yusuf', who: 'yusuf', text: ['Bring Yusuf seine Tüte', 'Take Yusuf his bag'], lines: [
           Y('Leg hin und geh weiter. Tu, als ob du telefonierst.', 'Put it down and keep walking. Pretend you\'re on the phone.'),
           ICH('Wer guckt denn zu?', 'Who\'s watching?'),
           Y('Grauer Mantel, Brille, Aktenmappe. Meine Schulden bei Hassan waren achtunddreißig Euro. Jetzt sind es vierhundert, und sie gehören ihm.', 'Grey coat, glasses, briefcase. I owed Hassan thirty-eight euros. Now it\'s four hundred, and I owe it to him.'),
@@ -48,7 +53,7 @@ export default {
           Y('Sag mal, ist das der Wagen vom alten Kowalke? Der ist seit drei Jahren abgemeldet. Und da vorn steht eine Streife, die lesen kann.', 'Hang on, is that old Kowalke\'s car? It\'s been off the books for three years. And there\'s a patrol over there that can read.')
         ] },
         { type: 'evade', wantedOnStart: 1.8, text: ['Häng die Streife ab', 'Lose the patrol'] },
-        { type: 'talk', at: 'donaustrasse', who: 'herr_brandt', text: ['Bring Herrn Brandt seine Tüte', 'Take Herr Brandt his bag'], lines: [
+        { type: 'talk', at: 'intro_brandt', who: 'herr_brandt', text: ['Bring Herrn Brandt seine Tüte', 'Take Herr Brandt his bag'], lines: [
           B('Ich brauch nichts. Ich hab nichts bestellt. Ich bin gar nicht da.', 'I don\'t need anything. I didn\'t order anything. I\'m not even here.'),
           ICH('Für jemanden, der nicht da ist, haben Sie eine laute Stimme.', 'For someone who isn\'t here, you\'re very loud.'),
           B('Vierzig Jahre Bühnenarbeiter, da spricht man so. Möwes heißt der Hund. Kauft Schulden wie andere Leute Schrippen.', 'Forty years a stagehand, that\'s how you talk. Möwes, that dog\'s called. Buys debts like other folk buy rolls.'),
@@ -57,10 +62,11 @@ export default {
             opt('Dann zahlen Sie halt.', 'So pay him, then.', [B('Wovon? Von der Gage?', 'With what? My star\'s fee?')])
           )
         ] },
-        { type: 'talk', at: 'hassan_kiosk', who: 'hassan', text: ['Zurück zu Hassan', 'Back to Hassan'], lines: [
+        { type: 'talk', at: 'intro_hassan', who: 'hassan', text: ['Zurück zu Hassan', 'Back to Hassan'], lines: [
           ICH('Sie leben. Aber sie haben Angst vor einem Möwes. Grauer Mantel, Mappe.', 'They\'re alive. But they\'re scared of someone called Möwes. Grey coat, briefcase.'),
-          H('Der war hier. Wollte mein Heft kaufen. Fünf Prozent vom Wert. Ich hab ihm einen Kaffee gemacht und Salz reingetan.', 'He was here. Wanted to buy my ledger. Five per cent of what it\'s worth. I made him a coffee and put salt in it.'),
-          H('Der kommt wieder. Und du auch, ja?', 'He\'ll be back. And so will you, right?')
+          H('Der war am Kiosk. Wollte mein Heft kaufen. Fünf Prozent vom Wert. Ich hab ihm einen Kaffee gemacht und Salz reingetan.', 'He came to the kiosk. Wanted to buy my ledger. Five per cent of what it\'s worth. I made him a coffee and put salt in it.'),
+          H('Der kommt wieder. Und du auch, ja?', 'He\'ll be back. And so will you, right?'),
+          when({ away: true }, [H('Nächstes Mal kommst du zu mir an den Kiosk, Sonnenallee. Nimm dir ein Taxi, das ist ein Stück.', 'Next time you come to me, at the kiosk on Sonnenallee. Take a taxi, it\'s a fair way.')])
         ] }
       ],
       reward: { dirty: 180, respect: 10, trust: { kiosk_hassan: 1 } }

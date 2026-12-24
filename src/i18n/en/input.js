@@ -23,5 +23,7 @@ export default {
   'Eingestiegen': 'Got in',
   'Kein Fahrzeug in der Nähe': 'No vehicle nearby',
   'Gamepad verbunden': 'Gamepad connected',
+  'Die Stadt lädt nicht. Verbindung prüfen, es wird weiter versucht.': 'The city isn\'t loading. Check your connection. The game keeps trying.',
+  'Die Stadt wird noch geladen …': 'The city is still loading …',
   'Gamepad getrennt': 'Gamepad disconnected'
 };

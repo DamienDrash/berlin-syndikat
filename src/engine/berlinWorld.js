@@ -580,6 +580,17 @@ export class BerlinWorld {
     }
   }
 
+  // Fehlt die Stadt um die Figur länger als drei Sekunden, sagt das Spiel es, statt eine leere Fläche zu zeigen
+  _cityNotice(dt) {
+    const p = this.player.pos, away = this.mode !== 'street' || this.hideout.active || this.tiles.isLoadedAt(p.x, p.z);
+    if (away) { this._cityWait = 0; return; }
+    const was = this._cityWait || 0;
+    this._cityWait = was + dt;
+    if (Math.floor((was + 9) / 12) !== Math.floor((this._cityWait + 9) / 12) && this.cb.onPlayerToast) {
+      this.cb.onPlayerToast(t(this.tiles.failed.size ? 'Die Stadt lädt nicht. Verbindung prüfen, es wird weiter versucht.' : 'Die Stadt wird noch geladen …'));
+    }
+  }
+
   districtAt(x, z) {
     for (const [id, polys] of this.districtPolysWorld.entries()) {
       for (let i = 0; i < polys.length; i++) {
@@ -1092,13 +1103,15 @@ export class BerlinWorld {
     const t = this.clock.elapsedTime;
 
     // Spieler nach Teleport/Start auf die nächste echte Fahrbahn setzen, sobald die Kachel da ist
-    if (this.pendingSnap && this.tiles.isLoadedAt(this.player.pos.x, this.player.pos.z)) {
+    if (this.pendingSnap && this.tiles.isSettledAt(this.player.pos.x, this.player.pos.z)) {
       const p = this.tiles.nearestRoadPoint(this.player.pos.x, this.player.pos.z, 5);
       if (p) this.player.teleport(p.x, p.z);
       this.pendingSnap = false;
       this._orientToStreet();
       if (this.cb.onPlayerMove) this.cb.onPlayerMove(this.getPlayerLocationInfo());
     }
+
+    this._cityNotice(rawDt);
 
     this._pollPad(rawDt);
     if (this.hideout.active) {
