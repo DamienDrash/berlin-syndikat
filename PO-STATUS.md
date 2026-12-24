@@ -29,6 +29,7 @@
 9. ~~**Wetter abnehmen?**~~ **Erledigt** — in `main`, PR 4, Merge-Commit `108106c`.
 10. **Geschichten abnehmen und veröffentlichen?** Branch `feature/geschichten`, baut auf `main` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
 11. **Geheimes Berlin abnehmen und veröffentlichen?** Branch `feature/geheimes-berlin`, baut auf `feature/geschichten` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
+12. **Lebendige Straße abnehmen und veröffentlichen?** Branch `feature/lebendige-strasse`, baut auf `feature/geheimes-berlin` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
 
 ## ESKALIERT-Flags
 

@@ -114,6 +114,10 @@ in the garage or in what people say later on. Everything is in the case file und
 by a graffiti artist, and fifteen secrets that only show up at the right hour, in the right weather or for patient people. The case file
 collects finds and rumours under “Secrets”. It doesn't give the solutions away, and neither does this page.
 
+**A living street:** things happen on the pavement without a menu opening: a sofa blocks the junction, a pickpocket bolts, a bus breaks down.
+Twenty residents follow a daily routine and remember how you behave in their neighbourhood. There are market days and four festivals, twelve jobs that only work in fog, snow,
+thunderstorms or at the right hour, and a black market with its own prices in every district. The car radio and the morning paper in the back room drop hints about them.
+
 **Time:** an in-game day takes about 20 minutes at 1×, and the light changes gradually with it. Accounts are settled every **round** (48 in-game minutes, about 40 seconds).
 
 **Weather:** clear, cloudy, rain, storm, fog and snow change gradually with the game clock. Wet and snowy roads mean longer
@@ -155,6 +159,10 @@ shorten how far the police can see. "Reduce motion" turns lightning off and calm
 | Plänterwald | Rumours in the case file |
 |---|---|
 | <img src="docs/screenshots/geheimes/plaenterwald.jpg" alt="Disused Ferris wheel and carousel in a clearing"> | <img src="docs/screenshots/geheimes/akte.jpg" alt="Case file listing rumours, one of them uncovered"> |
+
+| Morning paper in the back room | Neighbourhood party at Reuterplatz |
+|---|---|
+| <img src="docs/screenshots/strasse/zeitung.jpg" alt="Open newspaper with headlines, weather and market days"> | <img src="docs/screenshots/strasse/kiezfest.jpg" alt="Evening party with stalls and visitors at a junction"> |
 
 Screenshots show the German interface; the game switches to English automatically in non-German browsers.
 
@@ -246,6 +254,7 @@ src/i18n/               Language detection, t(), English dictionaries (German is
 src/data/               Catalogues: tiers, turfs, rivals, jobs, weapons, tasks, officials
 src/data/story/         Stories: people, places, dialogue, perks (loaded after start)
 src/data/secrets/       Secret Berlin: cameras, mixtapes, stickers, secrets (contains spoilers)
+src/data/street/         Living street: events, encounters, residents, chatter, news, calendar
 src/engine/
   gameState.js          Game logic (economy, crew, rivals, police, justice, jobs) – no DOM
   saveStore.js          Save slots, fallback copies, migration of old saves
@@ -268,6 +277,7 @@ src/engine/
   secrets.js            Secret Berlin: counting, consequences, saved state
   secretPlaces.js       Custom structures such as the Ferris wheel, old platform, garden huts
   eggs/                 Behaviour, models and sounds of the secrets (loaded after start)
+  street/               Living street: memory, reputation, market, scenes, festivals (loaded after start)
   talk.js               Runs a conversation
   models.js             Procedural vehicle and character models (instanced)
   sound.js              Synthesised sound: effects, music, radio, city, engine, siren
@@ -277,6 +287,8 @@ src/ui/
   uiController.js       Panels, HUD, minimap, cockpit, character editor
   shell.js              Title, age gate, pause, saves, settings, legal, custody
   storyUi.js            Dialogue, speech bubbles, waiting, “Stories” tab
+  streetUi.js           Radio bulletins, morning paper, price board, neighbourhood rooms
+  portrait.js           Portraits: busts in the style of the characters
   tutorial.js           Tutorial: tips at the right moment
   touchControls.js      Touch stick, buttons and gestures
 public/osm/             City map overview and 4,151 map tiles (ODbL)

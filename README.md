@@ -114,6 +114,10 @@ in der Garage oder in dem, was die Leute später sagen. Alles steht in der Akte 
 einer Sprüherin und fünfzehn Geheimnisse, die nur zur richtigen Zeit, beim richtigen Wetter oder für Geduldige da sind. Die Akte sammelt
 unter „Geheimes“ Fundstücke und Gerüchte. Lösungen stehen dort nicht, und hier auch nicht.
 
+**Lebendige Straße:** Auf dem Gehweg passiert etwas, ohne dass ein Menü aufgeht: ein Sofa blockiert die Kreuzung, ein Taschendieb rennt, ein Bus bleibt liegen.
+Zwanzig Bewohner haben einen Tagesablauf und merken sich, wie man sich im Kiez benimmt. Es gibt Markttage und vier Feste, zwölf Aufträge, die nur bei Nebel, Schnee,
+Gewitter oder zur richtigen Stunde gehen, und einen Schwarzmarkt mit eigenen Preisen je Bezirk. Hinweise darauf kommen aus dem Autoradio und aus der Morgenzeitung im Hinterzimmer.
+
 **Zeit:** Ein Spieltag dauert bei 1× rund 20 Minuten, das Licht wandert fließend mit. Abgerechnet wird je **Runde** (48 Spielminuten, rund 40 Sekunden).
 
 **Wetter:** klar, bewölkt, Regen, Gewitter, Nebel und Schnee wechseln fließend mit der Spieluhr. Nasse und verschneite Straßen
@@ -155,6 +159,10 @@ verkürzen die Sicht der Polizei. „Weniger Bewegung“ schaltet Blitze ab und 
 | Plänterwald | Gerüchte in der Akte |
 |---|---|
 | <img src="docs/screenshots/geheimes/plaenterwald.jpg" alt="Stillgelegtes Riesenrad und Karussell auf einer Lichtung"> | <img src="docs/screenshots/geheimes/akte.jpg" alt="Akte mit einer Liste von Gerüchten, eines davon gelüftet"> |
+
+| Morgenzeitung im Hinterzimmer | Kiezfest am Reuterplatz |
+|---|---|
+| <img src="docs/screenshots/strasse/zeitung.jpg" alt="Aufgeschlagene Zeitung mit Schlagzeilen, Wetter und Markttagen"> | <img src="docs/screenshots/strasse/kiezfest.jpg" alt="Abendliches Fest mit Ständen und Besuchern auf einer Kreuzung"> |
 
 ## Spielen
 
@@ -244,6 +252,7 @@ src/i18n/               Spracherkennung, t(), englische Wörterbücher (Deutsch 
 src/data/               Kataloge: Stufen, Kieze, Rivalen, Aufträge, Waffen, Aufgaben, Beamte
 src/data/story/         Geschichten: Figuren, Orte, Gespräche, Vorteile (wird nachgeladen)
 src/data/secrets/       Geheimes Berlin: Kameras, Mixtapes, Aufkleber, Geheimnisse (enthält Lösungen)
+src/data/street/         Lebendige Straße: Ereignisse, Begegnungen, Bewohner, Sätze, Meldungen, Kalender
 src/engine/
   gameState.js          Spiellogik (Wirtschaft, Crew, Rivalen, Polizei, Justiz, Aufträge) – ohne DOM
   saveStore.js          Speicherplätze, Rückfallkopien, Migration alter Spielstände
@@ -266,6 +275,7 @@ src/engine/
   secrets.js            Geheimes Berlin: Zählung, Folgen, Spielstand
   secretPlaces.js       eigene Bauwerke wie Riesenrad, alter Bahnsteig, Lauben
   eggs/                 Ablauf, Modelle und Töne der Geheimnisse (wird nachgeladen)
+  street/               Lebendige Straße: Gedächtnis, Ruf, Markt, Szenen, Feste (wird nachgeladen)
   talk.js               Ablauf eines Gesprächs
   models.js             prozedurale Fahrzeug- und Figurenmodelle (instanziert)
   sound.js              synthetischer Ton: Effekte, Musik, Stadt, Motor, Sirene
@@ -275,6 +285,8 @@ src/ui/
   uiController.js       Panels, HUD, Minimap, Charakter-Editor
   shell.js              Titel, Altersabfrage, Pause, Spielstände, Einstellungen, Rechtliches, U-Haft
   storyUi.js            Gespräche, Sprechblasen, Warten, Reiter „Geschichten“
+  streetUi.js           Radiomeldungen, Morgenzeitung, Preistafel, Räume im Kiez
+  portrait.js           Porträts: Büsten im Stil der Figuren
   tutorial.js           Einführung: Tipps im passenden Moment
   touchControls.js      Touch-Stick, Knöpfe und Gesten
 public/osm/             Stadtplan-Übersicht und 4.151 Kartenkacheln (ODbL)

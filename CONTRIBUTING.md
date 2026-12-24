@@ -62,6 +62,13 @@ Anything you hear must also be visible, and motion must respect `settings.values
 The maintainer keeps the full list of solutions privately, outside this repository.
 Please keep solutions out of issues, pull request titles, commit messages, the README and screenshots.
 
+## Adding life to the street
+
+Everything lives in `src/data/street/`: `events.js` (random events, with `later` for consequences), `meets.js` (encounters played in the world, no menu),
+`residents.js` (people with a daily routine), `chatter.js` (one-liners of passers-by), `news.js` (radio and paper), `calendar.js` (markets, festivals, district props).
+Jobs tied to weather, hours or weekdays are in `src/data/weatherJobs.js`; give them a `when` window. Texts are pairs `[German, English]`.
+Goods are generic on purpose, and companies are made up. `tests/street.test.js` checks places, language pairs and that every spot in a room can be reached from its door.
+
 ## Writing a story
 
 Stories live in `src/data/story/`, one file per character. `hassan.js` is the pattern to copy; `cast.js` holds people,
