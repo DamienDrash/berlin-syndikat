@@ -35,19 +35,19 @@ export function nearest(net, x, z, maxC = 5) {
   return best;
 }
 
-// Weglängen von einem Knoten zu allen anderen
+// Weglängen von einem Knoten zu allen anderen; Warteschlange in Fächern zu je 5 m
 export function ways(net, from, max = 2500) {
-  const cost = new Map([[from, 0]]), open = new Set([from]), done = new Set();
-  while (open.size) {
-    let k = null; open.forEach((o) => { if (k === null || cost.get(o) < cost.get(k)) k = o; });
-    open.delete(k); done.add(k);
-    const n = net.get(k), c = cost.get(k);
-    if (c > max) continue;
-    n.to.forEach((m) => {
-      if (done.has(m)) return;
-      const q = net.get(m), d = c + Math.hypot(q.x - n.x, q.z - n.z);
-      if (d < (cost.get(m) ?? Infinity)) { cost.set(m, d); open.add(m); }
-    });
+  const cost = new Map([[from, 0]]), bins = [[from]];
+  for (let b = 0; b < bins.length; b++) {
+    const bin = bins[b] || [];
+    for (let i = 0; i < bin.length; i++) {
+      const k = bin[i], n = net.get(k), c = cost.get(k);
+      if (Math.floor(c / 5) !== b) continue;
+      n.to.forEach((m) => {
+        const q = net.get(m), d = c + Math.hypot(q.x - n.x, q.z - n.z);
+        if (d <= max && d < (cost.get(m) ?? Infinity)) { cost.set(m, d); (bins[Math.floor(d / 5)] ||= []).push(m); }
+      });
+    }
   }
   return cost;
 }

@@ -153,19 +153,14 @@ describe('Geschichten: Orte', () => {
     expect(far).toEqual([]);
   });
 
-  it('Hassans erste Runde ist in jedem Startkiez über echte Straßen kurz', () => {
-    const bad = [];
-    KIEZE.forEach((k) => {
-      const { engine } = makeEngine({ homeKiezId: k.id });
-      engine.story.attach({ ARCS, PLACES });
-      const h = engine.kiezPos(k.id), net = streetNet(h.x, h.z), node = (q) => nearest(net, q.x, q.z);
-      const [hassan, kowalke, yusuf, brandt] = ['hassan', 'kowalke', 'yusuf', 'brandt'].map((id) => node(engine.story.place(`intro_${id}`)));
-      [['Start', node(h), hassan, 0, 400], ['Kowalke', hassan, kowalke, 100, 400], ['Yusuf', kowalke, yusuf, 400, 1500], ['Brandt', yusuf, brandt, 150, 1500], ['zurück', brandt, hassan, 60, 900]].forEach(([n, a, b, min, max]) => {
-        const way = Math.round(ways(net, a).get(b) ?? Infinity);
-        if (way < min || way > max) bad.push(`${k.id} ${n}: ${way} m`);
-      });
-    });
-    expect(bad.join('\n')).toBe('');
+  it.each(KIEZE.map((k) => k.id))('Hassans erste Runde ist über echte Straßen kurz: %s', (id) => {
+    const { engine } = makeEngine({ homeKiezId: id });
+    engine.story.attach({ ARCS, PLACES });
+    const h = engine.kiezPos(id), net = streetNet(h.x, h.z), node = (q) => nearest(net, q.x, q.z);
+    const [hassan, kowalke, yusuf, brandt] = ['hassan', 'kowalke', 'yusuf', 'brandt'].map((w) => node(engine.story.place(`intro_${w}`)));
+    const bad = [['Start', node(h), hassan, 0, 400], ['Kowalke', hassan, kowalke, 100, 400], ['Yusuf', kowalke, yusuf, 400, 1500], ['Brandt', yusuf, brandt, 150, 1500], ['zurück', brandt, hassan, 60, 900]]
+      .map(([n, a, b, min, max]) => [n, Math.round(ways(net, a).get(b) ?? Infinity), min, max]).filter(([, way, min, max]) => way < min || way > max);
+    expect(bad).toEqual([]);
   });
 });
 
@@ -379,6 +374,23 @@ describe('Geschichten: Spielstand', () => {
     expect(e.mods().rivalCalm).toBeCloseTo(0.35);
     e.story.apply({ unperk: 'aziz_friede', perk: 'aziz_bruch' });
     expect(e.mods().rivalCalm).toBeCloseTo(-0.25);
+  });
+});
+
+describe('Geschichten: Fortschritt nach einer Fahrt', () => {
+  const reached = (types) => {
+    const saved = [], r = Object.create(MissionRunner.prototype), steps = types.map((type) => ({ type }));
+    r.active = { step: steps[0], stepIdx: 0, job: { story: true, steps } };
+    r.cb = { onCheckpoint: (i) => saved.push(i), needMet: () => true };
+    r._clearStage = () => { throw new Error('halt'); };
+    try { r._nextStep(); } catch (e) { if (e.message !== 'halt') throw e; }
+    return saved;
+  };
+
+  it('eine geschaffte Lieferung vor einem Gespräch muss nicht wiederholt werden', () => {
+    expect(reached(['deliver', 'talk'])).toEqual([1]);
+    expect(reached(['talk', 'drive'])).toEqual([1]);
+    expect(reached(['drive', 'fight'])).toEqual([]);
   });
 });
 

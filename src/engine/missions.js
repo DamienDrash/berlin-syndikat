@@ -23,7 +23,8 @@ const HOSPITAL = geoToWorld(52.5262, 13.3770);   // Charité
 const PRECINCT = geoToWorld(52.4766, 13.3853);   // Polizeigewahrsam Tempelhofer Damm
 const SEEN_RADIUS = 55;
 const ARREST_RADIUS = 5;
-export const PATROL_FROM = 0.3;    // darunter liegt nur Blechschaden: dafür fährt keine Streife los
+export const WAYS = ['deliver', 'drive', 'race', 'tail', 'chase', 'escort'];   // Schritte, die vor allem aus einem Weg bestehen
+const PATROL_FROM = 0.3;    // darunter liegt nur Blechschaden: dafür fährt keine Streife los
 const W = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 
 const ENEMY_LOOKS = {
@@ -196,7 +197,9 @@ export class MissionRunner {
       // Nach Gesprächen und Entscheidungen beginnt ein neuer Abschnitt
       const talked = before && (before.type === 'talk' || before.type === 'choice');
       const late = step.need && !this.cb.needMet(step.need);
-      if (talked || step.save || late) this.cb.onCheckpoint(a.stepIdx);
+      // Eine geschaffte Fahrt zählt, sobald danach geredet wird: Wer auf dem Rückweg verunglückt, fährt sie nicht noch einmal
+      const driven = before && WAYS.includes(before.type) && (step.type === 'talk' || step.type === 'choice');
+      if (talked || driven || step.save || late) this.cb.onCheckpoint(a.stepIdx);
       if (late) { this._endMission(true); this.cb.onPauseStory(step); return; }
     }
     this._clearStage();
