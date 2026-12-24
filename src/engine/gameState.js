@@ -2000,8 +2000,10 @@ export class GameEngine {
     }
     this.eventTimer -= dt * this.speed;
     if (this.eventTimer <= 0) {
-      this.eventTimer = 180 + Math.random() * 160;
-      this._maybeEvent();
+      // nicht mitten in eine Begegnung platzen
+      const busy = this.street.busy && this.street.busy();
+      this.eventTimer = busy ? 12 : 180 + Math.random() * 160;
+      if (!busy) this._maybeEvent();
     }
   }
 

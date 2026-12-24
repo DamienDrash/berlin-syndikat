@@ -29,6 +29,7 @@ export class StreetScenes {
     this.slots = Array(PEOPLE).fill(null);
     for (let i = 0; i < PEOPLE; i++) this.crowd.write(i, this.proxy, false);
     this.crowd.commit(0);
+    this.book.busy = () => Boolean(this.scene?.act);
     this.scene = null;             // laufende Begegnung
     this.works = null;             // Baustelle mit Stau
     this.wait = 35; this.workWait = 60; this.chatWait = 6;
@@ -71,14 +72,17 @@ export class StreetScenes {
   }
   scrap(o) { if (!o) return; this.root.remove(o.mesh); if (o.mesh.userData.own) o.mesh.geometry.dispose(); }
 
-  spot(min, max, w = 7) {
-    const net = this.world.traffic.nets.foot, p = this.p;
-    for (let i = 0; i < 8; i++) {
-      const s = net.randomSpot(p.x, p.z, min, max, 30);
-      if (!s) return null;
-      const q = s.line.pts, x = q[s.vi * 2], z = q[s.vi * 2 + 1];
-      if (s.line.w < w || !this.world.tiles.isLoadedAt(x, z)) continue;
-      return { x, z, w: s.line.w, yaw: Math.atan2(q[s.vi * 2 + 2] - x, q[s.vi * 2 + 3] - z) };
+  // Zufälliger Straßenpunkt im Ring [min, max] um die eigene Figur; test: weitere Bedingung
+  spot(min, max, w = 7, test = null) {
+    const p = this.p, list = [];
+    this.world.traffic.nets.foot.lines.forEach((l) => {
+      if (l.w < w) return;
+      for (let i = 0; i + 3 < l.pts.length; i += 2) { const d = Math.hypot(l.pts[i] - p.x, l.pts[i + 1] - p.z); if (d >= min && d <= max) list.push([l, i]); }
+    });
+    for (let n = 0; n < 10 && list.length; n++) {
+      const [[l, i]] = list.splice(Math.floor(Math.random() * list.length), 1), q = l.pts;
+      const s = { x: q[i], z: q[i + 1], w: l.w, yaw: Math.atan2(q[i + 2] - q[i], q[i + 3] - q[i + 1]) };
+      if (this.world.tiles.isLoadedAt(s.x, s.z) && (!test || test(s))) return s;
     }
     return null;
   }
@@ -94,11 +98,11 @@ export class StreetScenes {
 
   start(id = null, near = null) {
     const def = id ? MEETS.find((m) => m.id === id) : this.choose();
-    const road = def && (near || this.spot(26, 62));
+    let side = null;
+    const free = (q) => { side = besideRoad(this.world, q.x, q.z, q.w); return dist(side, q) < q.w / 2 + 12; };
+    const road = def && (near ? free(near) && near : this.spot(26, 62, 7, free));
     if (!road) return false;
     this.stop();
-    const side = besideRoad(this.world, road.x, road.z, road.w);
-    if (dist(side, road) > road.w / 2 + 16) return false;
     // Gehweg: x entlang der Straße, z zur Fahrbahn hin
     const into = Math.atan2(road.x - side.x, road.z - side.z), yaw = Math.round((into - road.yaw) / (Math.PI / 2)) * (Math.PI / 2) + road.yaw;
     const local = (x, z, r) => {
@@ -236,7 +240,7 @@ export class StreetScenes {
     }
     if (a.kind === 'catch') {
       const f = a.f, tr = this.world.traffic;
-      f.run.speed = a.t > 14 ? 4.4 : 5.4;          // geht ihm die Puste aus
+      f.run.speed = a.t < 1.5 ? 8 : a.t > 12 ? 4.6 : 6;          // Vorsprung am Anfang, dann geht ihm die Puste aus
       f.run.update(dt, tr.nets.foot, tr.netRev || 0);
       Object.assign(f, { x: f.run.px, z: f.run.pz, heading: f.run.heading, walk: 1.5 });
       const d = dist(p, f);
@@ -271,7 +275,7 @@ export class StreetScenes {
     }
     let walk = 0;
     if (goal) {
-      const d = dist(goal, m), v = Math.min(d, (a.slow ? 3.6 : 6.2) * Math.min(1.4, dist(m, p) / 4) * dt), h = Math.atan2(goal.x - m.x, goal.z - m.z);
+      const d = dist(goal, m), v = Math.min(d, (a.slow ? 4.6 : 6.4) * Math.min(1.4, dist(m, p) / 4) * dt), h = Math.atan2(goal.x - m.x, goal.z - m.z);
       if (d > 0.05) { m.x += Math.sin(h) * v; m.z += Math.cos(h) * v; walk = 1.1; if (f.mesh) f.mesh.rotation.y = h; else f.heading = h; }
     }
     if (f.mesh) f.mesh.position.y = 0.16 + (walk ? Math.abs(Math.sin(a.t * 11)) * 0.12 : 0); else f.walk = walk;

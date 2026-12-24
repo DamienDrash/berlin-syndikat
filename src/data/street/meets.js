@@ -72,8 +72,8 @@ export const MEETS = [
     who: [['oma', 0, 0, 'arme'], ['dieb', 5, 0.8]], props: [], urgent: true,
     say: [[0, ['Meine Tasche! Da sind die Fotos drin!', 'My bag! My photos are in there!']], [0, ['Der da! Der mit der Kapuze!', 'Him! The one in the hood!']]],
     opts: [
-      o(1, ['Hinterher!', 'After him!'], ['Schon gut! Nimm die Tasche! Da sind eh nur Fotos drin!', 'All right! Take the bag! It\'s only photos anyway!'], { act: { kind: 'catch', who: 1, secs: 28 }, fx: { respect: 9, xp: { ausdauer: 20 } }, rep: 9, fail: { out: ['Weg ist er. Mit den Fotos.', 'He\'s gone. With the photos.'], rep: 1 } }),
-      o(0, ['200 € „Finderlohn“ verlangen', 'Ask for a €200 "finder\'s fee"'], ['Junger Mensch, ich hab keine Tasche mehr. Womit soll ich dich bezahlen?', 'Young person, I no longer have a bag. What would I pay you with?'], { rep: -6 })
+      o(0, ['Hinterher!', 'After him!'], ['Schon gut! Nimm die Tasche! Da sind eh nur Fotos drin!', 'All right! Take the bag! It\'s only photos anyway!'], { act: { kind: 'catch', who: 1, secs: 28 }, fx: { respect: 9, xp: { ausdauer: 20 } }, rep: 9, fail: { out: ['Weg ist er. Mit den Fotos.', 'He\'s gone. With the photos.'], rep: 1 } }),
+      o(1, ['Halbe-halbe vorschlagen', 'Suggest going halves'], ['Hundert für dich. Und du hast mich nie gesehen.', 'A hundred for you. And you never saw me.'], { fx: { dirty: 100 }, rep: -9 })
     ], left: { rep: -2, out: [0, ['Und alle gucken zu.', 'And everybody just watches.']] } },
 
   { id: 'hochzeit', if: { hours: [11, 20] }, jam: true, name: ['Hochzeitskorso', 'A wedding convoy'],
@@ -103,7 +103,7 @@ export const MEETS = [
     ] },
 
   { id: 'flaschen', name: ['Der Flaschensammler', 'The bottle collector'],
-    who: [['sammler', 0, 0]], props: [['bottles', 0.9, 0.3, 0]],
+    who: [['sammler', 0, 0]], props: [['bottles', 1.8, 0.3, 0]],
     say: [[0, ['Acht Cent hier, acht Cent da. Und Ohren hab ich auch.', 'Eight cents here, eight cents there. And I\'ve got ears.']], [0, ['Die Leute reden, als wär ich ein Mülleimer.', 'People talk as if I were a dustbin.']]],
     opts: [
       o(0, ['20 € geben und zuhören', 'Give €20 and listen'], ['Pass auf, das hab ich heute früh aufgeschnappt:', 'Listen, I picked this up this morning:'], { cost: 20, tip: true, rep: 4 }),
@@ -168,7 +168,7 @@ export const MEETS = [
     ], left: { rep: -1, out: [0, ['Nimm dir ruhig einen. Vom Boden.', 'Help yourself. From the ground.']] } },
 
   { id: 'ring', name: ['Ein Ring im Gully', 'A ring down the drain'],
-    who: [['braeutigam', 0, 0]], props: [['drain', 0.9, 1.1, 0]],
+    who: [['braeutigam', 0, 0]], props: [['drain', 1.5, 1.3, 0]],
     say: [[0, ['Ich wollte ihn nur noch mal anschauen. Nur einmal!', 'I only wanted one more look. Just one!']], [0, ['In einer Stunde muss ich fragen. Ohne Ring frag ich nicht.', 'I\'m proposing in an hour. I can\'t without a ring.']]],
     opts: [
       o('p0', ['Den Ring herausangeln', 'Fish the ring out'], ['Du hast ihn! Wenn es ein Junge wird … nein, das wär zu viel.', 'You\'ve got it! If it\'s a boy… no, that would be too much.'], { act: { kind: 'hold', secs: 8 }, fx: { respect: 6, dirty: 30 }, rep: 6 }),
@@ -176,7 +176,7 @@ export const MEETS = [
     ] },
 
   { id: 'koffer', name: ['Der falsche Koffer', 'The wrong suitcase'],
-    who: [['tourist2', 0, 0]], props: [['suitcase', 0.9, 0.3, 0.3]],
+    who: [['tourist2', 0, 0]], props: [['suitcase', 2.1, 0.3, 0.3]],
     say: [[0, ['In dem Koffer sind achtzehn Paar Tanzschuhe. Ich tanze nicht.', 'There are eighteen pairs of dance shoes in this case. I don\'t dance.']], [0, ['Meiner steht sicher noch an der Haltestelle!', 'Mine must still be at the stop!']]],
     opts: [
       o(0, ['Den richtigen Koffer holen', 'Fetch the right one'], ['Das ist er! Und die Zahnbürste ist auch noch da!', 'That\'s the one! And the toothbrush is still in it!'], { act: { kind: 'fetch', kit: 'suitcase', dist: [45, 90] }, fx: { dirty: 50, respect: 4 }, rep: 5 }),
@@ -184,7 +184,7 @@ export const MEETS = [
     ] },
 
   { id: 'einkauf', if: { hours: [8, 20] }, name: ['Zwei Tüten und ein schlechtes Knie', 'Two bags and a bad knee'],
-    who: [['oma', 0, 0]], props: [['bags', 0.8, 0.3, 0]],
+    who: [['oma', 0, 0]], props: [['bags', 1.8, 0.3, 0]],
     say: [[0, ['Ich mach nur kurz Pause. Seit zwanzig Minuten.', 'I\'m just having a rest. For twenty minutes now.']], [0, ['Kartoffeln waren im Angebot. Alle.', 'Potatoes were on offer. All of them.']]],
     opts: [
       o('p0', ['Die Tüten nach Hause tragen', 'Carry the bags home'], ['Hier wohn ich. Du bekommst einen Pfannkuchen, keine Widerrede.', 'This is me. You\'re getting a pancake, no arguments.'], { act: { kind: 'lead', who: [0], dist: [60, 110], slow: true }, fx: { respect: 6 }, heal: 25, rep: 8 }),
@@ -200,7 +200,7 @@ export const MEETS = [
     ], left: { out: [1, ['Meine Schwester hat heute Geburtstag.', 'It\'s my sister\'s birthday today.']] } },
 
   { id: 'sprayer', if: { hours: [22, 5] }, name: ['Farbe in der Nacht', 'Paint in the night'],
-    who: [['dieb', 0, -0.4]], props: [['cans', 0.9, 0.2, 0], ['mural', -0.2, -1.2, 0]],
+    who: [['dieb', 0, -0.4]], props: [['cans', 1.8, 0.2, 0], ['mural', -0.2, -1.2, 0]],
     say: [[0, ['Psst. Das wird ein Wal. Der Block braucht einen Wal.', 'Shh. It\'s going to be a whale. This block needs a whale.']], [0, ['Schau mal, ob wer kommt.', 'See if anyone\'s coming.']]],
     opts: [
       o(0, ['Schmiere stehen', 'Keep watch'], ['Fertig. Morgen schwören alle, der war schon immer da.', 'Done. Tomorrow they\'ll all swear it was always there.'], { act: { kind: 'hold', secs: 9 }, fx: { respect: 7 }, rep: 4 }),
@@ -216,7 +216,7 @@ export const MEETS = [
     ], left: { out: [1, ['Da guckt wieder jemand nur, Papa.', 'They\'re just looking, Dad.']] } },
 
   { id: 'umfrage', if: { hours: [10, 19] }, name: ['„Haben Sie zwei Minuten?“', '"Have you got two minutes?"'],
-    who: [['tourist2', 0, 0.2]], props: [['clipstand', 1.1, 0.2, 0]],
+    who: [['tourist2', 0, 0.2]], props: [['clipstand', 1.8, 0.2, 0]],
     say: [[0, ['Nur zwei Minuten! Es sind neunzig Fragen.', 'Just two minutes! It\'s ninety questions.']], [0, ['Wie zufrieden sind Sie auf einer Skala von Berlin bis Potsdam?', 'How satisfied are you, on a scale from Berlin to Potsdam?']]],
     opts: [
       o(0, ['Alle neunzig Fragen beantworten', 'Answer all ninety questions'], ['Das hat noch niemand geschafft! Was mach ich denn jetzt? … Hier, ein Kugelschreiber.', 'You\'re the first! What do I do now? …Here, have a pen.'], { act: { kind: 'hold', secs: 10 }, fx: { respect: 3, xp: { charisma: 20 } }, rep: 3 }),
@@ -232,7 +232,7 @@ export const MEETS = [
     ], left: { rep: -1, out: [0, ['Ich schlaf hier. Ist auch Leder.', 'I\'ll sleep here. It\'s leather too.']] } },
 
   { id: 'blumen', if: { hours: [8, 19] }, name: ['Neunzig Rosen, eine falsche Adresse', 'Ninety roses, one wrong address'],
-    who: [['arbeiter', 0, 0]], props: [['flowers', 0.9, 0.3, 0], ['car:bike:#c2352a', -1.8, 0.4, 0.4]],
+    who: [['arbeiter', 0, 0]], props: [['flowers', 1.8, 0.3, 0], ['car:bike:#c2352a', -1.8, 0.4, 0.4]],
     say: [[0, ['Hausnummer 47 gibt es hier dreimal. Keine will Rosen.', 'There are three number 47s here. None of them wants roses.']], [0, ['Mein Akku ist leer und die Rosen gleich auch.', 'My battery\'s dead and the roses are next.']]],
     opts: [
       o('p0', ['Die Rosen selbst ausliefern', 'Deliver the roses yourself'], ['Für mich? Von wem? Ach, ist auch egal. Wie schön!', 'For me? Who from? Oh, who cares. How lovely!'], { act: { kind: 'lead', prop: 0, carry: true, dist: [80, 140], goal: 'oma' }, fx: { dirty: 45, respect: 5 }, rep: 5 }),
