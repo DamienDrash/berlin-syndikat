@@ -21,6 +21,7 @@ import { settings } from '../engine/settings.js';
 import { sfx } from '../engine/sound.js';
 import { iconSvg, hydrateIcons } from './icons.js';
 import { Windshield } from './windshield.js';
+import { whenText } from '../data/weatherJobs.js';
 import { portraitFor, portraitImg } from './portrait.js';
 import { t, num, eur, LANG, LOCALE } from '../i18n/index.js';
 
@@ -1390,6 +1391,7 @@ export class UIController {
           ${extras.map((x) => `<span class="pill clean">${x}</span>`).join('')}
           ${maxStars ? `<span class="pill heat">${t('Fahndung {n}★', { n: maxStars })}</span>` : ''}
           ${armed ? `<span class="pill heat">${t('bewaffnete Gegner')}</span>` : ''}
+          ${tpl.when ? `<span class="pill gold">${t('nur {when}', { when: whenText(tpl.when) })}</span>` : ''}
           ${tpl.timeLimit ? `<span class="pill">${tpl.timeLimit} s</span>` : ''}
         </div>`,
         actions

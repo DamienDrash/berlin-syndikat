@@ -11,6 +11,7 @@ import { CHATTER } from '../src/data/street/chatter.js';
 import { RESIDENTS, RESIDENT_CAST } from '../src/data/street/residents.js';
 import { PLACES } from '../src/data/story/places.js';
 import { KITS } from '../src/engine/street/kits.js';
+import { WEATHER_JOBS, openNow, whenText } from '../src/data/weatherJobs.js';
 import { makeEngine } from './helpers.js';
 
 const { STREET_EVENTS, NEWS, FILLER, GOODS, SHOCKS, ADS } = DATA;
@@ -209,5 +210,44 @@ describe('Spielstand', () => {
     delete old.street; old.version = 10; old.respect = 77;
     const s = migrate(old, () => e._fresh({}));
     expect(s.version).toBe(SAVE_VERSION); expect(s.respect).toBe(77); expect(s.street).toEqual(freshStreet());
+  });
+});
+
+describe('Wetter- und Zeitaufträge', () => {
+  it('zwölf Aufträge mit Fenster, Auftraggeber, Belohnung und beiden Sprachen', () => {
+    expect(WEATHER_JOBS).toHaveLength(12);
+    WEATHER_JOBS.forEach((m) => {
+      expect(m.name.length, m.id).toBeGreaterThan(3);
+      expect(m.from.every((c) => CONTACTS.some((x) => x.id === c)), m.id).toBe(true);
+      expect(Boolean(m.when.weather || m.when.hours || m.when.days), m.id).toBe(true);
+      expect(whenText(m.when).length, m.id).toBeGreaterThan(3);
+      expect((m.reward.dirty || 0) + (m.reward.clean || 0), m.id).toBeGreaterThan(0);
+    });
+  });
+
+  it('Fenster öffnen und schließen nach Wetter, Uhr und Wochentag', () => {
+    expect(openNow({ weather: ['nebel'] }, { weather: 'klar', hour: 5, day: 1 })).toBe(false);
+    expect(openNow({ hours: [22, 4] }, { weather: 'klar', hour: 2, day: 1 })).toBe(true);
+    expect(openNow({ hours: [4, 7] }, { weather: 'klar', hour: 7, day: 1 })).toBe(false);
+    expect(openNow({ days: [7] }, { weather: 'klar', hour: 12, day: 14 })).toBe(true);
+    expect(openNow({ days: [7] }, { weather: 'klar', hour: 12, day: 15 })).toBe(false);
+  });
+
+  it('werden nur im Fenster angeboten und verfallen danach', () => {
+    const e = engine();
+    CONTACTS.forEach((c) => e.meetContact(c.id, true));
+    e.weather; e._weather.force('schnee');
+    let o = null;
+    for (let i = 0; i < 80 && !o; i++) { e._windowOffers(); o = e.openOffers().find((x) => e.missionTpl(x.tplId).when); }
+    expect(o).toBeTruthy();
+    expect(e.windowOpen(e.missionTpl(o.tplId))).toBe(true);
+    expect(e.canStartMission(o.uid).ok).toBe(true);
+    const tpl = e.missionTpl(o.tplId);
+    if (tpl.when.weather) {
+      e._weather.force('klar');
+      expect(e.canStartMission(o.uid).ok).toBe(false);
+      e._windowOffers();
+      expect(o.status).toBe('abgelaufen');
+    }
   });
 });

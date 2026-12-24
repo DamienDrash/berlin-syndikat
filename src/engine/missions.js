@@ -237,8 +237,31 @@ export class MissionRunner {
   }
 
   // Festes Ziel aus der Ortsliste der Geschichten; rückt nach dem Laden auf die Straße
+  spotOf(q) { return typeof q === 'string' ? this.cb.place(q) : q; }
+
+  // Ziel eines Schritts: fester Ort (at) oder irgendwo in der Nähe (dist)
+  _aim(step, type = 'goto') {
+    if (step.at) { this._setTarget(step.at); return; }
+    const a = this.active, q = a.target = this._pickTarget({ dist: step.dist, type });
+    a.dist = Math.hypot(q.x - this.player.pos.x, q.z - this.player.pos.z);
+    this.marker.visible = true;
+    this.marker.position.set(q.x, 0, q.z);
+  }
+
+  // Rundkurs aus Straßenpunkten in der Nähe, jeder so weit vom vorigen wie leg angibt
+  circuit(n, leg) {
+    const net = this.world.traffic.nets.car, out = [];
+    let q = this.player.pos;
+    for (let i = 0; i <= n; i++) {
+      const s = net.randomSpot(q.x, q.z, i ? leg[0] : 60, i ? leg[1] : 160, 40);
+      q = s ? { x: s.line.pts[s.vi * 2], z: s.line.pts[s.vi * 2 + 1] } : { x: q.x + leg[0], z: q.z };
+      out.push(q);
+    }
+    return out;
+  }
+
   _setTarget(id) {
-    const q = this.cb.place(id);
+    const q = this.spotOf(id);
     this.active.target = { x: q.x, z: q.z, snapped: false, id };
     this.active.dist = Math.hypot(q.x - this.player.pos.x, q.z - this.player.pos.z);
     this.marker.visible = true;
@@ -1019,7 +1042,10 @@ export class MissionRunner {
       }
     } else if (st.type === 'hold') {
       const okPos = st.inVehicle ? (dist < 8 && this.player.inVehicle) : (dist < 6 && !this.player.inVehicle);
-      if (okPos) {
+      // Bei Donner hört niemand die Brechstange: nur dann geht es voran
+      const loud = !st.thunder || !this.cb.storm?.() || this.time - (this.world.thunderAt ?? -99) < 5.5;
+      a.waiting = okPos && !loud;
+      if (okPos && !loud) { /* warten */ } else if (okPos) {
         a.holdT += dt;
         if (a.holdT >= st.secs) {
           if (st.wanted && this.cb.addWanted) this.cb.addWanted(st.wanted);
@@ -1349,6 +1375,7 @@ export class MissionRunner {
     const ride = this._waitingRide(st);
     if (ride) text = t('Steig in den Wagen: {text}', { text: st.text });
     else if (st.type === 'drive' && !this.player.inVehicle) text = t('{text} (Fahrzeug knacken: {vehicle})', { text: st.text });
+    if (a.waiting) text = t('Warte auf den Donner …');
     if (st.type === 'hold' && st.inVehicle && !this.player.inVehicle) text = t('{text} (im Fahrzeug)', { text: st.text });
     return {
       title: a.job.name,

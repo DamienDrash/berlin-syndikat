@@ -174,7 +174,7 @@ const search = {
   enter(r, a, st) {
     a.spots = null;
     a.susp = 0;
-    if (st.at) r._setTarget(st.at);
+    if (st.at || st.dist) r._aim(st);
   },
   _setup(r, a, st) {
     const R = st.radius || 22, n = st.spots.length;
@@ -244,7 +244,7 @@ const search = {
       if (r.active !== a) return;
       if (a.spots.filter((x) => x.def.key).every((x) => x.seen)) r._nextStep();
     };
-    if (!r.cb.talk) { done(); return true; }
+    if (!r.cb.talk || !s.def.lines) { done(); return true; }
     a.talking = true;
     r.cb.talk({ lines: s.def.lines, step: st }, () => { a.talking = false; done(); });
     return true;
@@ -330,12 +330,13 @@ const defend = {
 const deliver = {
   enter(r, a, st) {
     if (st.ride) r.giveRide(st.ride);
-    r._setTarget(st.at);
+    r._aim(st, 'drive');
     a.cargo = 100;
     a.hp = null;
   },
-  update(r, a, st) {
+  update(r, a, st, dt) {
     const p = r.player;
+    if (st.melt) a.cargo -= st.melt * dt;
     const right = p.inVehicle && (!st.ride || p.vehicleType === st.ride.type);
     a.inRide = right;
     if (right) {
@@ -356,7 +357,8 @@ const deliver = {
 const race = {
   enter(r, a, st) {
     if (st.ride) r.giveRide(st.ride);
-    r._setTarget(st.points[0]);
+    a.points = st.points || r.circuit(st.legs, st.leg);
+    r._setTarget(a.points[0]);
     a.phase = 'hin';
     a.cp = 1;
     a.count = 3.2;
@@ -368,9 +370,9 @@ const race = {
       a.phase = 'start';
       a.rivals = st.rivals.map((o, i) => ({
         ...o, cp: 1, actor: r.addActor(o.who, a.target.x + 3 + i * 3, a.target.z + 3, o.car),
-        w: new Walker({ x: a.target.x + 2 + i * 2, z: a.target.z + 2, to: r.cb.place(st.points[1]), speed: o.speed || 15, foot: false })
+        w: new Walker({ x: a.target.x + 2 + i * 2, z: a.target.z + 2, to: r.spotOf(a.points[1]), speed: o.speed || 15, foot: false })
       }));
-      r._setTarget(st.points[1]);
+      r._setTarget(a.points[1]);
       return;
     }
     if (a.phase === 'start') {
@@ -383,12 +385,12 @@ const race = {
       sfx.levelUp();
     }
     if (!p.inVehicle) { a.out = (a.out || 0) + dt; if (a.out > 15) { r._fail(t('Aus dem Rennen')); return; } } else a.out = 0;
-    const myLeft = this._left(r, st, a.cp, p.pos);
+    const myLeft = this._left(r, a, a.cp, p.pos);
     let lost = false;
     a.place = 1;
     a.rivals.forEach((o) => {
-      if (o.cp >= st.points.length) { a.place += 1; lost = true; return; }
-      const left = this._left(r, st, o.cp, { x: o.w.x, z: o.w.z });
+      if (o.cp >= a.points.length) { a.place += 1; lost = true; return; }
+      const left = this._left(r, a, o.cp, { x: o.w.x, z: o.w.z });
       if (left < myLeft) a.place += 1;
       // Wer weit vorn liegt, nimmt etwas Gas weg; wer zurückfällt, holt auf
       const gap = myLeft - left;
@@ -397,7 +399,7 @@ const race = {
       r.moveActor(o.actor, o.w.px, o.w.pz, o.w.heading, o.w.speed);
       if (o.w.arrived) {
         o.cp += 1;
-        if (o.cp < st.points.length) { o.w.arrived = false; o.w.to = r.cb.place(st.points[o.cp]); o.w.path = null; }
+        if (o.cp < a.points.length) { o.w.arrived = false; o.w.to = r.spotOf(a.points[o.cp]); o.w.path = null; }
       }
     });
     if (lost) {
@@ -407,18 +409,18 @@ const race = {
     if (a.target.snapped && a.dist < 16) {
       a.cp += 1;
       sfx.unlock();
-      if (a.cp >= st.points.length) { if (st.flag) r.cb.setFlag(st.flag, 'gewonnen'); r._nextStep(); } else r._setTarget(st.points[a.cp]);
+      if (a.cp >= a.points.length) { if (st.flag) r.cb.setFlag(st.flag, 'gewonnen'); r._nextStep(); } else r._setTarget(a.points[a.cp]);
     }
   },
-  _left(r, st, cp, pos) {
+  _left(r, a, cp, pos) {
     let from = pos, sum = 0;
-    for (let i = cp; i < st.points.length; i++) { const q = r.cb.place(st.points[i]); sum += near2(from, q); from = q; }
+    for (let i = cp; i < a.points.length; i++) { const q = r.spotOf(a.points[i]); sum += near2(from, q); from = q; }
     return sum;
   },
   hud(r, a, st) {
     if (a.phase === 'hin') return { text: r.player.inVehicle === 'car' ? st.text : t('{text} (im Auto)', { text: st.text }), dist: a.dist };
     if (a.phase === 'start') return { text: a.count > 0.2 ? t('Start in {n} …', { n: Math.ceil(a.count) }) : t('Los!'), dist: null };
-    return { text: t('Punkt {n} von {m} · Platz {p}', { n: a.cp, m: st.points.length - 1, p: a.place }), dist: a.dist, progress: (a.cp - 1) / (st.points.length - 1) };
+    return { text: t('Punkt {n} von {m} · Platz {p}', { n: a.cp, m: a.points.length - 1, p: a.place }), dist: a.dist, progress: (a.cp - 1) / (a.points.length - 1) };
   }
 };
 

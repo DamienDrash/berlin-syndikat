@@ -1,4 +1,5 @@
 import { localize } from '../i18n/index.js';
+import { WEATHER_JOBS } from './weatherJobs.js';
 
 // ---------------------------------------------------------------------------
 // Straßen-Katalog: Figur, Hintergründe, Waffen, Fahrzeuge, Kontakte, Aufträge,
@@ -335,5 +336,6 @@ localize(STREET_NPCS, ['name']);
 localize(MISSION_CATS, ['name']);
 localize(MISSIONS, ['name', 'desc']);
 MISSIONS.forEach((m) => localize(m.steps, ['text']));
+MISSIONS.push(...WEATHER_JOBS);          // schon übersetzt
 localize(TASKS, ['name', 'desc']);
 localize(POLICE_LEVELS, ['name']);

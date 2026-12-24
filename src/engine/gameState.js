@@ -1,3 +1,4 @@
+import { WEATHER_JOBS, openNow, whenText } from '../data/weatherJobs.js';
 import {
   TIERS, DISTRICTS, RIVALS, KIEZE, RIVAL_START_KIEZE, CREW_ROLES, CREW_NAMES, CREW_NICKS,
   CREW_OPS, RACKETS, RACKET_SLOTS, FRONTS, OFFICIALS, VICTORY
@@ -617,6 +618,24 @@ export class GameEngine {
     });
   }
 
+  // Fenster eines Wetter- oder Zeitauftrags
+  windowOpen(tpl) { return openNow(tpl.when, { weather: this.weather.kind, hour: this.clockHour, day: this.clockDay }); }
+
+  // Aufträge, die nur gerade jetzt gehen: höchstens zwei zugleich, derselbe frühestens nach einem halben Tag wieder
+  _windowOffers() {
+    const s = this.state, open = this.openOffers().filter((o) => this.missionTpl(o.tplId)?.when);
+    open.forEach((o) => { if (!this.windowOpen(this.missionTpl(o.tplId))) { o.status = 'abgelaufen'; o.doneAt = this.now; o.result = t('Die Gelegenheit ist vorbei.'); } });
+    if (open.filter((o) => o.status !== 'abgelaufen').length >= 2 || Math.random() > 0.3) return;
+    const pool = WEATHER_JOBS.filter((m) => m.minTier <= s.tier && this.windowOpen(m) && m.from.some((c) => s.contacts[c] && this.contactDef(c).minTier <= s.tier)
+      && !s.offers.some((o) => o.tplId === m.id && this.now - o.createdAt < 30));
+    if (!pool.length) return;
+    // Wetter ist seltener als eine Uhrzeit und geht vor
+    const wet = pool.filter((m) => m.when.weather), tpl = pick(wet.length ? wet : pool);
+    const cid = pick(tpl.from.filter((c) => s.contacts[c] && this.contactDef(c).minTier <= s.tier)), def = this.contactDef(cid);
+    this._makeOffer(tpl, { kind: 'kontakt', id: cid, name: `${def.name} (${def.role})` }, this._offerKiez());
+    if (this.cb.onToast) this.cb.onToast(t('📱 {name}: „{job}“, geht nur jetzt ({when})', { name: def.name, job: tpl.name, when: whenText(tpl.when) }), 'info');
+  }
+
   // Jemand auf der Straße spricht dich an
   streetOffer(npcId, kiezId) {
     const npc = STREET_NPCS.find((n) => n.id === npcId);
@@ -677,6 +696,7 @@ export class GameEngine {
     if (!tpl) return { ok: false, msg: t('Unbekannter Auftrag') };
     if (this.activeJob) return { ok: false, msg: t('Du bist schon auf einem Auftrag.') };
     if (this.isJailed()) return { ok: false, msg: t('Du sitzt in U-Haft.') };
+    if (!this.windowOpen(tpl)) return { ok: false, msg: t('Das geht nur {when}.', { when: whenText(tpl.when) }) };
     if (tpl.steps.some((st) => st.toKiez === 'rival') && !this.state.kieze.some((k) => k.owner && k.owner !== 'player')) {
       return { ok: false, msg: t('Kein feindliches Revier mehr übrig.') };
     }
@@ -748,6 +768,7 @@ export class GameEngine {
     const heatBase = { raub: 3, gewalt: 2.2, klau: 1.5, deal: 1.2, fahren: 0.6, training: 0, crew: 1.5 }[job.cat] ?? 1;
     this.addHeat(heatBase * (dist ? dist.policeIntensity : 1));
     if (r.heat) this.addHeat(r.heat);
+    if (r.rep && kd) this.street.addRep(kd.districtId, r.rep);
 
     const parts = [];
     if (dirty) parts.push(`+${fmt(dirty)}`);
@@ -2047,6 +2068,7 @@ export class GameEngine {
     this._runTasks();
     this._ensureOffers(false);
     this._expireOffers();
+    this._windowOffers();
 
     // Aufträge
     const done = s.ops.filter((o) => o.endsAt <= now);

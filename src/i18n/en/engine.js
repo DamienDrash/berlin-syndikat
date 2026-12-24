@@ -1,6 +1,11 @@
 // Englische Übersetzungen (Schlüssel: deutscher Originaltext)
 // Engine: Spiellogik, Aufträge, Spielstände, Einstellungen, Ton
 export default {
+  "Die Gelegenheit ist vorbei.": "The chance has passed.",
+  "📱 {name}: „{job}“, geht nur jetzt ({when})": "📱 {name}: \"{job}\", only right now ({when})",
+  "Das geht nur {when}.": "That only works {when}.",
+  "nur {when}": "only {when}",
+  "Warte auf den Donner …": "Wait for the thunder …",
   "{boss}, {bg}, steht allein an der {kiez}. Wenig Geld, keine Leute – nur ein Ziel: Berlin.": "{boss}, {bg}, stands alone on {kiez}. Little money, no crew – just one goal: Berlin.",
   "{n} Respekt": "{n} Respect",
   "{sum} Schwarzgeld": "{sum} dirty money",

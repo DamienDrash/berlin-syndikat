@@ -104,6 +104,7 @@ export function startGame() {
   // Straße <-> Spiellogik
   const W_FIST = { def: { id: 'faust', name: t('Fäuste'), type: 'melee', dmg: 14, range: 1.6, rate: 0.35 }, ammo: 0 };
   world.missions.cb = {
+    storm: () => engine.weather.kind === 'gewitter',
     getWanted: () => engine.state.wanted,
     addWanted: (n) => { engine.addWanted(n); if (ui) ui.renderTopHud(); },
     decayWanted: (n) => engine.decayWanted(n),
@@ -301,7 +302,7 @@ export function startGame() {
   // Ton startet erst nach der ersten Eingabe (Browser-Regel)
   const startAudio = () => {
     sfx.startAmbient();
-    world.weatherView.onThunder = (dist) => sfx.thunder(dist, world.hideout.active || world.cockpitActive);
+    world.weatherView.onThunder = (dist) => { world.thunderAt = world.missions?.time; sfx.thunder(dist, world.hideout.active || world.cockpitActive); };
     sfx.startMusic();
     window.removeEventListener('pointerdown', startAudio);
     window.removeEventListener('keydown', startAudio);
