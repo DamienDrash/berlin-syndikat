@@ -72,7 +72,7 @@ export const BEARS_NEEDED = 7;
 
 export const SPOTS = {
   sender: { x: -10787, z: 1947 }, versteck: { x: -10916, z: 1025 },
-  schwein: { x: -12549, z: 7938 }, feld: { x: 88, z: 4600 }, bruecke: at(52.50205, 13.44510),
+  schwein: { x: -12549, z: 7938 }, feld: { x: 88, z: 4600 }, bruecke: { x: 3093, z: 1471.6 },
   turm: { x: 639.5, z: -648, y: 213 }, alex: at(52.5210, 13.4155), rohrpost: { x: -701, z: -1051 },
   tegel: { x: -8179, z: -8969 }, see: { x: 16360, z: 7597 }, ampel: { x: -747, z: -223 }
 };

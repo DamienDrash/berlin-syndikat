@@ -147,6 +147,7 @@ export class OsmTileManager {
       group,
       ix, iz,
       collision: res.collision,
+      water: res.water || [],
       roads: res.roads,
       rails: res.rails,
       props: res.props,
@@ -182,6 +183,11 @@ export class OsmTileManager {
   }
 
   // Steht an (x, z) ein Gebäude?
+  // Liegt der Punkt auf Wasser? Brücken zählen mit, dort fragt man besser nach Straßen
+  onWater(x, z) {
+    return this._nearTiles(x, z).some((t) => t.water.some(({ bb, rings }) => x > bb[0] && x < bb[2] && z > bb[1] && z < bb[3] && pointInFlatRing(x, z, rings[0]) && !rings.slice(1).some((r) => pointInFlatRing(x, z, r))));
+  }
+
   insideBuilding(x, z) {
     const near = this._nearTiles(x, z);
     for (let t = 0; t < near.length; t++) {

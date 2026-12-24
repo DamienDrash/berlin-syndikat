@@ -145,7 +145,7 @@ export const SAY = {
   gong: ['♪ Ding, dang, dong ♪', '♪ Ding, dang, dong ♪'], ansage: ['„Zug nach Gartenfeld fährt ein. Bitte zurückbleiben.“', '"The train to Gartenfeld is arriving. Please stand back."'],
   grollen: ['Die Schienen summen. Ein Zug kommt näher …', 'The rails are humming. A train is coming closer …'], vorbei: ['… und nichts. Nur Nebel.', '… and nothing. Just fog.'],
   klau: ['Ein Wildschwein! Es hat deine Tasche mit {n} €. Hinterher!', 'A wild boar! It has your bag with €{n}. After it!'], grunz: ['Grunz!', 'Oink!'], schwein_weg: ['Weg ist sie, samt Tasche. Morgen ist sie wieder hungrig.', 'She\'s gone, and so is the bag. She\'ll be hungry again tomorrow.'],
-  katze: ['Schnurr …', 'Purr …'], katze_neu: ['Die Katze kennt dich jetzt von {n} Plätzen.', 'The cat now knows you from {n} spots.'], katze_alt: ['Hier wart ihr schon. Sie tut so, als wäre es das erste Mal.', 'You two have met here before. She acts as if it were the first time.'],
+  katze: ['Schnurr …', 'Purr …'], katze_neu: ['Die Katze kennt dich: {n} von 5 Plätzen.', 'The cat knows you: {n} of 5 spots.'], katze_alt: ['Hier wart ihr schon. Sie tut so, als wäre es das erste Mal.', 'You two have met here before. She acts as if it were the first time.'],
   motor: ['Über dir brummt ein Flugzeug ohne Lichter.', 'A plane without lights drones above you.'], abwurf: ['Etwas hängt an einem Fallschirm.', 'Something is hanging from a parachute.'],
   platsch: ['Platsch!', 'Splat!'], raus: ['Sechs Tomaten im Gesicht. Kurz abwischen, dann noch mal.', 'Six tomatoes to the face. Wipe it off, then go again.'],
   poch: ['Poch. Poch. Poch.', 'Knock. Knock. Knock.'], still: ['Du bist weitergegangen. Es ist wieder still.', 'You moved on. It is quiet again.'],

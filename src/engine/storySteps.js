@@ -38,7 +38,7 @@ export function besideRoad(world, x, z, w = 6) {
     for (let i = 0; i < 16; i++) {
       const ang = (i / 16) * Math.PI * 2 + 0.2, nx = x + Math.sin(ang) * d, nz = z + Math.cos(ang) * d;
       if (!onRoad(nx, nz) && [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].every(([ox, oz]) => world._canStandAt(nx + ox, nz + oz))) {
-        const cover = world.tiles.coverAt(nx, nz, yaw) + (d - w / 2) * 0.03;
+        const cover = world.tiles.coverAt(nx, nz, yaw) + (d - w / 2) * 0.03 + (world.tiles.onWater && world.tiles.onWater(nx, nz) ? 3 : 0);   // lieber nicht im Wasser
         if (cover < low) { low = cover; best = { x: nx, z: nz }; }
       }
     }

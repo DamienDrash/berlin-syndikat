@@ -145,6 +145,7 @@ export class StreetLife {
   markers() {
     const out = this.npcs.map((n) => ({ x: n.x, z: n.z, kind: 'npc', label: n.def.name }));
     if (this.world.hideout) this.world.hideout.doors.forEach((d) => out.push({ x: d.x, z: d.z, kind: 'door', label: '' }));
+    if (this.eggs) out.push(...this.eggs.markers());
     CHOPS.forEach((c) => out.push({ x: c.x, z: c.z, kind: 'chop', label: c.name }));
     return out;
   }

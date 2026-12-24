@@ -56,7 +56,7 @@ class Egg {
 // 1 · Riesenrad: nachts dreht es sich, eine Runde mit Blick über die Stadt, danach der Karussellmast
 class Rad extends Egg {
   where() { return this.m.places ? RAD : null; }
-  start() { this.pl = this.m.places; this.q = this.pl.at('riesenrad', 6, 9); this.mast = this.pl.at('riesenrad', 15, -8.2); this.quast = this.person('quast', this.q.x, this.q.z); this.beat = this.step = 0; }
+  start() { this.pl = this.m.places; this.q = this.pl.at('riesenrad', 6, 9); this.mast = this.pl.at('riesenrad', -16, 18); this.quast = this.person('quast', this.q.x, this.q.z); this.beat = this.step = 0; }
   stop() { if (this.ride) this._end(false); if (this.pl) this.pl.turning = false; super.stop(); }
   tick(dt) {
     this.pl.turning = this.open || Boolean(this.ride);
@@ -72,7 +72,7 @@ class Rad extends Egg {
     this.p.set(r.x, this.p.y, r.z);
     const h = Math.max(0, (g.y - RAD.y) / RAD.r + 1) / 2, q = this.pl.at('riesenrad', 0, g.z);
     if (r.f) Object.assign(r.f, { x: q.x, z: q.z, y: g.y - 2.4, heading: Math.PI / 4 });
-    w.desiredZoom = r.zoom / (1 + (settings.values.reduceMotion ? 4 : 11 * h));
+    w.desiredZoom = r.zoom / (1 + (settings.values.reduceMotion ? 2.5 : 6 * h));
     [9, 18, 27].forEach((at, i) => { if (r.t > at && r.said === i) { r.said++; this.say(q, SAY.rad_oben[i]); } });
     if (r.t > 39.3) this._end();
   }
@@ -175,7 +175,7 @@ class Schwein extends Egg {
     if (this.done || !this.open || !this.foot || dist(this.p, SPOTS.schwein) > 110) return;
     if (s.friend) { if (c.day >= s.friend + 2) this._family(); return; }
     if (s.day === c.day || this.m.busy) return;
-    const a = Math.random() * 6.28, spot = [0, 1, 2, 3, 4, 5].map((i) => ({ x: this.p.x + Math.sin(a + i) * 26, z: this.p.z + Math.cos(a + i) * 26 })).find((q) => this.world._canStandAt(q.x, q.z));
+    const a = Math.random() * 6.28, spot = [0, 1, 2, 3, 4, 5].map((i) => ({ x: this.p.x + Math.sin(a + i) * 26, z: this.p.z + Math.cos(a + i) * 26 })).find((q) => this.world._canStandAt(q.x, q.z) && !this.world.tiles.onWater(q.x, q.z));
     if (!spot) return;
     this.boar = this.put(K.boarKit(), spot.x, spot.z);
     Object.assign(this, { phase: 'come', t: 0, run: 0, dir: 0 });
@@ -184,7 +184,7 @@ class Schwein extends Egg {
   stop() { this._music(false); this.boar = this.bag = this.fam = null; super.stop(); }
   _music(on) { if (on) sfx.special = CHASE; else if (sfx.special === CHASE) sfx.special = null; }
   _step(speed, want, dt) {
-    const b = this.boar.position, ok = (a) => this.world._canStandAt(b.x + Math.sin(a) * 1.6, b.z + Math.cos(a) * 1.6);
+    const b = this.boar.position, ok = (a) => { const x = b.x + Math.sin(a) * 1.8, z = b.z + Math.cos(a) * 1.8; return this.world._canStandAt(x, z) && !this.world.tiles.onWater(x, z); };
     const a = [0, 0.5, -0.5, 1, -1, 1.7, -1.7, 2.6, -2.6].map((o) => want + o).find(ok);
     if (a !== undefined) { this.dir = a; b.x += Math.sin(a) * speed * dt; b.z += Math.cos(a) * speed * dt; }
     this.run += speed * dt;
@@ -207,7 +207,8 @@ class Schwein extends Egg {
       return;
     }
     // etwas langsamer als eine rennende Figur, wird müde
-    this._step(this.t < 1.5 ? 9 : d < 16 ? Math.max(4.6, 6.7 - this.t * 0.03) : 4, away + Math.sin(this.t * 0.8) * 0.7, dt);
+    this._step(this.t < 1.5 ? 9 : d < 16 ? Math.max(4.6, 6.5 - this.t * 0.05) : 4, away + Math.sin(this.t * 0.8) * 0.7, dt);
+    if ((this.oink = (this.oink || 0) - dt) <= 0) { this.oink = 4; tones.grunt(); this.say(b, SAY.grunz); }
     this.bag.position.set(b.x + Math.sin(this.dir) * 1.8, b.y + 0.5, b.z + Math.cos(this.dir) * 1.8);
     this.bag.rotation.y = this.dir;
     if (this.t > 2 && this.foot && d < 2.3) {
@@ -234,6 +235,7 @@ class Schwein extends Egg {
     this.put(K.bagKit('#c98a9c'), q.x + Math.sin(yaw) * 2.2, q.z + Math.cos(yaw) * 2.2, yaw);
     tones.grunt(); this.say(this.fam, SAY.grunz);
   }
+  marker() { return this.boar && this.phase === 'flee' ? this.boar.position : null; }
   hint() { return this.fam && !this.done && this.near(this.fam, 4) ? this.hintAt(this.fam, ['Langsam näher gehen', 'Go closer, slowly'], 3) : null; }
   use() { this.m.talk(LINES.schwein_familie); }
 }
@@ -320,20 +322,19 @@ class Gemuese extends Egg {
   start() { this.set = false; }
   stop() { this.game = null; this.set = false; super.stop(); }
   _setup() {
-    const w = this.world, r = w.tiles.nearestRoadPoint(SPOTS.bruecke.x, SPOTS.bruecke.z, 5);
-    if (!r) return;
+    const w = this.world, r = SPOTS.bruecke;   // die Fahrbahn neben der Hochbahn
     // Richtung der Brücke: von Kreuzberg nach Friedrichshain
-    const a = Math.atan2(170, -330), u = { x: Math.sin(a), z: Math.cos(a) }, v = { x: u.z, z: -u.x };
+    const a = Math.atan2(92, -119), u = { x: Math.sin(a), z: Math.cos(a) }, v = { x: u.z, z: -u.x };
     this.mid = { x: r.x, z: r.z }; this.u = u;
     const free = (x, z) => (w._canStandAt(x, z) ? { x, z } : null);
-    this.teams = [-1, 1].map((s) => [-4.5, -1.5, 1.5, 4.5].map((o) => {
+    this.teams = [-1, 1].map((s) => [-3, -1, 1, 3].map((o) => {
       const q = [10, 8, 12, 6].map((d) => free(r.x + u.x * d * s + v.x * o, r.z + u.z * d * s + v.z * o)).find(Boolean);
       const f = q && this.person(null, q.x, q.z, a + (s > 0 ? Math.PI : 0));
       if (f) f.fix = true;
       return f;
     }).filter(Boolean));
     [-1, 1].forEach((s) => this.put(K.barrelKit(), r.x + u.x * 13 * s, r.z + u.z * 13 * s, a));
-    this.boss = this.person('gemuesefrau', r.x - v.x * 6, r.z - v.z * 6);
+    this.boss = this.person('gemuesefrau', r.x + v.x * 5, r.z + v.z * 5);
     this.set = true; this.shots = []; this.cd = 1;
   }
   tick(dt) {
@@ -631,6 +632,9 @@ export class Eggs {
     });
     this.crowd.commit(time);
   }
+
+  // Punkte für die Minikarte
+  markers() { return this.list.map((x) => x.on && x.marker && x.marker()).filter(Boolean).map((q) => ({ x: q.x, z: q.z, kind: 'npc', label: '' })); }
 
   _active() {
     if (this.world.missions.active || this.world.mode !== 'street') return null;

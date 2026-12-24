@@ -39,9 +39,9 @@ function wheelBase() {
   k.box(2.6, 2.6, 2.4, 8.5, 0, 6, '#c2352a', S.WOOD).box(1.5, 1.1, 0.1, 8.5, 1.1, 7.22, '#2b1b14').box(3.3, 0.3, 3.1, 8.5, 2.6, 6, '#f2bd48').box(2.2, 0.6, 0.12, 8.5, 2.95, 7.4, '#fbf1d6');
   for (let i = 0; i < 4; i++) k.box(3, 0.1, 1.8, 13 - i * 0.7, 0.1 + i * 0.05, -3 + i * 3.2, '#8e887a', S.METAL, 0.3 * i);
   // Karussell ohne Pferde, Mast mit loser Klappe
-  k.cyl(5.5, 5.8, 0.6, 15, 0, -10, '#875180', S.WOOD, 14).cyl(0.7, 0.8, 5.6, 15, 0.6, -10, '#c9a871', S.METAL, 8).cyl(0.5, 6.2, 2.6, 15, 6.2, -10, '#c2352a', S.PLAIN, 14).cyl(5.9, 5.9, 0.5, 15, 5.8, -10, '#f2bd48', S.PLAIN, 14);
-  k.box(0.6, 0.9, 0.12, 15, 1.4, -9.2, '#54301e');
-  for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3; k.cyl(0.07, 0.07, 5.2, 15 + Math.sin(a) * 4.4, 0.6, -10 + Math.cos(a) * 4.4, '#e6d6b2', S.METAL, 5); }
+  k.cyl(5.5, 5.8, 0.6, -16, 0, 16, '#875180', S.WOOD, 14).cyl(0.7, 0.8, 5.6, -16, 0.6, 16, '#c9a871', S.METAL, 8).cyl(0.5, 6.2, 2.6, -16, 6.2, 16, '#c2352a', S.PLAIN, 14).cyl(5.9, 5.9, 0.5, -16, 5.8, 16, '#f2bd48', S.PLAIN, 14);
+  k.box(0.6, 0.9, 0.12, -16, 1.4, 16.8, '#54301e');
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3; k.cyl(0.07, 0.07, 5.2, -16 + Math.sin(a) * 4.4, 0.6, 16 + Math.cos(a) * 4.4, '#e6d6b2', S.METAL, 5); }
   [[-9, 8], [10, 12], [-7, -11], [6, -9], [20, -3]].forEach(([x, z], i) => k.leaf(1.1 + (i % 3) * 0.4, x, 0.7, z, i % 2 ? GREEN : '#7f9244'));
   return k;
 }
@@ -110,7 +110,7 @@ export class SecretPlaces {
     ];
     // Hindernisse gelten immer, die Modelle entstehen erst in der Nähe
     const solid = (id, list) => list.forEach(([x, z, r]) => { const p = this.at(id, x, z); (world.solids || (world.solids = [])).push({ x: p.x, z: p.z, r }); });
-    solid('riesenrad', [[-2.6, -5, 0.9], [2.6, -5, 0.9], [-2.6, 5, 0.9], [2.6, 5, 0.9], [8.5, 6, 1.9], [15, -10, 1.3]]);
+    solid('riesenrad', [[-2.6, -5, 0.9], [2.6, -5, 0.9], [-2.6, 5, 0.9], [2.6, 5, 0.9], [8.5, 6, 1.9], [-16, 16, 1.3]]);
     solid('bahnsteig', [[-25, -1.5, 2.6], ...[-21, -14, -7, 0, 7, 14, 21].map((x) => [x, 0, 0.5])]);
     solid('lauben', [-1, 0, 1].flatMap((i) => [-1, 1].map((s) => [i * 13 - 1.8, s * 10.7, 2.9])));
   }
@@ -134,6 +134,12 @@ export class SecretPlaces {
     g.add(this._mesh(wheelBase()));
     this.wheel = this._mesh(wheelKit());
     this.wheel.position.y = RAD.y;
+    // Glühbirnen, nur solange es sich dreht
+    const bulbs = new Kit();
+    for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2, r = RAD.r * (i % 2 ? 1.02 : 0.63); [-1.55, 1.55].forEach((x) => bulbs.box(0.42, 0.42, 0.42, x, Math.cos(a) * r - 0.2, Math.sin(a) * r, i % 4 < 2 ? '#ffe9a0' : '#ff9a5a', S.GLOW)); }
+    this.bulbs = this._mesh(bulbs);
+    this.bulbs.visible = false;
+    this.wheel.add(this.bulbs);
     g.add(this.wheel);
     const colors = ['#c2352a', '#f2bd48', '#3a659a', '#5e958c'].map((c) => gondolaKit(c).geometry());
     this.gondolas = Array.from({ length: 12 }, (_, i) => { const m = new THREE.Mesh(colors[i % 4], this.world.tileMats.flat); m.castShadow = true; g.add(m); return m; });
@@ -162,6 +168,7 @@ export class SecretPlaces {
         if (s.obj) s.obj.visible = near;
       });
     }
+    if (this.bulbs) this.bulbs.visible = this.turning;
     if (this.turning && this.wheel) this._turn(dt);
   }
 }

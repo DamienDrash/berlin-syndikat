@@ -1073,6 +1073,11 @@ function buildTile(key, data) {
     walls: walls.out(),
     roofs: roofs.out(),
     flat: flat.out(),
+    // Wasserflächen für Abfragen: Außenring und Inseln in Weltmetern
+    water: waters.map((rings) => {
+      const x = rings[0].map((p) => (Array.isArray(p) ? p[0] : p.x)), z = rings[0].map((p) => (Array.isArray(p) ? p[1] : p.y ?? p.z));
+      return { bb: [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)], rings: rings.map((r) => Float32Array.from(r.flatMap((p) => (Array.isArray(p) ? [p[0], p[1]] : [p.x, p.y ?? p.z])))) };
+    }),
     collision,
     roads,
     rails
