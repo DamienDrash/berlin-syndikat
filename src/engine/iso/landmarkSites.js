@@ -36,6 +36,15 @@ export const SITES = [
   { style: 'festung', x: -12896, z: -2852.4, h: 14 }
 ];
 
+// Lichtungen um frei aufgestellte Bauwerke: dort wachsen keine Bäume und stehen keine Straßenmöbel.
+// Beim Riesenrad nach Süden versetzt, damit man es zwischen den Kronen sieht.
+export const CLEARINGS = [
+  { x: 6050, z: 3472, r: 44 },    // Riesenrad
+  { x: -8584, z: -2540, r: 38 },  // alter Bahnsteig
+  { x: 4325, z: 3872, r: 32 }     // Schrebergärten
+];
+export const inClearing = (x, z) => CLEARINGS.some((c) => Math.hypot(c.x - x, c.z - z) < c.r);
+
 // Index des Wahrzeichens zu einem Haus (Mittel der Eckpunkte, Höhe) oder -1
 export function siteAt(x, z, h) {
   return SITES.findIndex((s) => Math.abs(s.h - h) < 0.6 && Math.hypot(s.x - x, s.z - z) < 7);

@@ -104,12 +104,11 @@ export class SecretPlaces {
     this.turning = false;      // dreht sich das Riesenrad?
     this.spin = 0;
     this.sites = [
-      { id: 'riesenrad', ...RAD, r: 46, rot: Math.PI / 4, build: () => this._wheel() },
-      { id: 'bahnsteig', ...BAHNSTEIG, r: 38, rot: 0.42, build: () => this._mesh(platformKit()) },
-      { id: 'lauben', ...LAUBEN, r: 27, rot: 0, build: () => this._mesh(gardenKit()) }
+      { id: 'riesenrad', ...RAD, rot: Math.PI / 4, build: () => this._wheel() },
+      { id: 'bahnsteig', ...BAHNSTEIG, rot: 0.42, build: () => this._mesh(platformKit()) },
+      { id: 'lauben', ...LAUBEN, rot: 0, build: () => this._mesh(gardenKit()) }
     ];
-    // Lichtungen und Hindernisse gelten immer, die Modelle entstehen erst in der Nähe
-    this.sites.forEach((s) => world.props.addClearing(s.x, s.z, s.r));
+    // Hindernisse gelten immer, die Modelle entstehen erst in der Nähe
     const solid = (id, list) => list.forEach(([x, z, r]) => { const p = this.at(id, x, z); (world.solids || (world.solids = [])).push({ x: p.x, z: p.z, r }); });
     solid('riesenrad', [[-2.6, -5, 0.9], [2.6, -5, 0.9], [-2.6, 5, 0.9], [2.6, 5, 0.9], [8.5, 6, 1.9], [15, -10, 1.3]]);
     solid('bahnsteig', [[-25, -1.5, 2.6], ...[-21, -14, -7, 0, 7, 14, 21].map((x) => [x, 0, 0.5])]);

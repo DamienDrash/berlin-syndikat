@@ -4,7 +4,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import { S } from './iso/surfaceCodes.js';
 import { placeProps } from './iso/propPlacement.js';
 import { pierNotches } from './iso/piers.js';
-import { siteAt, SITES, LANDMARK_ID, STONE_CAP } from './iso/landmarkSites.js';
+import { inClearing, siteAt, SITES, LANDMARK_ID, STONE_CAP } from './iso/landmarkSites.js';
 
 const TILE = 500;
 
@@ -1030,6 +1030,7 @@ function buildTile(key, data) {
   const tr = data.t || [];
   for (let i = 0; i < tr.length; i += 3) {
     const x = ox + tr[i] / 10, z = oz + tr[i + 1] / 10;
+    if (inClearing(x, z)) continue;
     addTree(trees, x, z, tr[i + 2], hash(x, z));
     treeAt.push(x, z);
   }
@@ -1053,8 +1054,8 @@ function buildTile(key, data) {
       let inHole = false;
       for (let hI = 1; hI < rings.length; hI++) if (pointInRing2(x, z, rings[hI])) { inHole = true; break; }
       if (inHole) continue;
-      addTree(trees, x, z, kind === 1 ? 16 + rnd() * 10 : 0, rnd());
-      treeAt.push(x, z);
+      const height = kind === 1 ? 16 + rnd() * 10 : 0, form = rnd();
+      if (!inClearing(x, z)) { addTree(trees, x, z, height, form); treeAt.push(x, z); }
       n--; budget--;
     }
   });
