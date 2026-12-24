@@ -48,6 +48,16 @@ export function gapAhead(list, pos, heading, width = 1.9, reach = 26) {
   }, reach);
 }
 
+// Schleicht vorn jemand her, daran vorbei: kleinster Ausschlag, bei dem deutlich mehr Platz ist, links zuerst
+export function dodge(list, pos, heading, gap, free) {
+  for (const turn of [0.22, -0.22, 0.4, -0.4, 0.6, -0.6]) {
+    const h = heading + turn, s = Math.sin(h), c = Math.cos(h);
+    if (gapAhead(list, pos, h) < Math.min(26, gap + 8)) continue;
+    if ([4, 8, 12].every((d) => free(pos.x + s * d, pos.z + c * d))) return turn;
+  }
+  return 0;
+}
+
 export class MouseGo {
   constructor(world) {
     Object.assign(this, { world, path: null, last: 0 });
@@ -81,10 +91,12 @@ export class MouseGo {
   get running() { return Boolean(this.path && this.fast && !this.car); }
 
   // Schreibt in dieselben Werte wie ein Stick; eigene Eingaben gehen vor
-  _gap() {
+  _around() {
     const { traffic: t, player: pl } = this.world, near = (m) => m && m.visible && Math.abs(m.position.x - pl.pos.x) < 30 && Math.abs(m.position.z - pl.pos.z) < 30, at = (o) => o.mesh.position;
-    return gapAhead([...t.vehicles.filter((v) => v.line && near(v.mesh)), ...t.pedestrians.filter((v) => v.line && !v.dead && near(v.mesh))].map(at), pl.pos, pl.heading);
+    return [...t.vehicles.filter((v) => v.line && near(v.mesh)), ...t.pedestrians.filter((v) => v.line && !v.dead && near(v.mesh))].map(at);
   }
+
+  _gap() { const pl = this.world.player; return gapAhead(this._around(), pl.pos, pl.heading); }
 
   steer(dt, a, keys) {
     if (!this.path) return;
@@ -101,9 +113,11 @@ export class MouseGo {
       if (this.back > 0) this.back -= dt; else if (this.stuck > 1.5) { this.back = 1.2; this.stuck = 1.5 - 1e-3; }
       const rev = this.back > 0, left = d + (lastOne ? 0 : 12), top = Math.min(this.fast ? 22 : 11, Math.sqrt(left * 7)) * (Math.abs(diff) > 0.8 ? 0.4 : 1);
       // Einfacher Klick fährt vorausschauend und hält vor Wagen und Leuten; Doppelklick nimmt keine Rücksicht
-      const gap = this.fast || rev ? Infinity : this._gap(), max = Math.min(top, Math.sqrt(Math.max(0, gap - 4.5) * 7));
+      const list = this.fast || rev ? [] : this._around(), gap = this.fast || rev ? Infinity : gapAhead(list, pos, pl.heading);
+      const turn = gap < 14 && Math.abs(diff) < 0.6 ? dodge(list, pos, pl.heading, gap, (x, z) => w._canStandAt(x, z)) : 0;
+      const max = Math.min(top, Math.max(turn && gap > 3.2 ? 3 : 0, Math.sqrt(Math.max(0, gap - 4.5) * 7)));
       if (gap < 7 && (this.held += dt) < 4) this.stuck = 0; else if (gap >= 7) this.held = 0;
-      a.x = Math.max(-1, Math.min(1, -diff * 2.2)) * (rev ? -1 : 1);
+      a.x = Math.max(-1, Math.min(1, -(turn || diff) * 2.2)) * (rev ? -1 : 1);
       if (rev) a.brake = 0.7; else if (pl.fwdSpeed < max) a.gas = Math.abs(diff) > 0.8 ? 0.5 : 1; else if (pl.fwdSpeed > max + (gap < 26 ? 0.3 : 1.5)) a.brake = gap < 26 ? 1 : 0.6;
       return;
     }

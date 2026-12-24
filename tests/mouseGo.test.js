@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { route, gapAhead } from '../src/engine/mouseGo.js';
+import { route, gapAhead, dodge } from '../src/engine/mouseGo.js';
 
 const walk = (free, from, path) => { let p = from; path.forEach((q) => { const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) * 4); for (let i = 0; i <= n; i++) expect(free(p.x + (q.x - p.x) * i / n, p.z + (q.z - p.z) * i / n)).toBe(true); p = q; }); return p; };
 
@@ -27,5 +27,18 @@ describe('Rechtsklick im Wagen: vorausschauend', () => {
     expect(gapAhead([{ x: 0, z: 12 }, { x: 0.5, z: 8 }], me, 0)).toBe(8);
     expect(gapAhead([{ x: 4, z: 8 }, { x: 0, z: -8 }], me, 0)).toBe(26);
     expect(gapAhead([{ x: 9, z: 0 }], me, Math.PI / 2)).toBeCloseTo(9);
+  });
+});
+
+describe('Ausweichen', () => {
+  const at = { x: 0, z: 0 }, alles = () => true;
+  it('fährt an einem langsamen Fußgänger vorbei, wenn Platz ist', () => {
+    expect(dodge([{ x: 0, z: 8 }], at, 0, 8, alles)).not.toBe(0);
+  });
+  it('bleibt dahinter, wenn rechts und links Mauern stehen', () => {
+    expect(dodge([{ x: 0, z: 8 }], at, 0, 8, (x) => Math.abs(x) < 0.5)).toBe(0);
+  });
+  it('nimmt die Seite ohne Gegenverkehr', () => {
+    expect(dodge([{ x: 0, z: 8 }, { x: 3, z: 12 }, { x: 5, z: 10 }], at, 0, 8, alles)).toBeLessThan(0);
   });
 });

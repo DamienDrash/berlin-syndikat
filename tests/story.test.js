@@ -6,7 +6,7 @@ import { PERKS } from '../src/data/story/perks.js';
 import { CONTACTS, BACKGROUNDS, WEAPONS, VEHICLE_STATS } from '../src/data/streetCatalog.js';
 import { RIVALS, DISTRICTS } from '../src/data/gameCatalog.js';
 import { freeSpot } from '../src/engine/streetPlayer.js';
-import { MissionRunner } from '../src/engine/missions.js';
+import { MissionRunner, underCar } from '../src/engine/missions.js';
 import { toughFor, STEP_KINDS } from '../src/engine/storySteps.js';
 import { sfx } from '../src/engine/sound.js';
 import { WEATHER } from '../src/engine/weather.js';
@@ -436,6 +436,14 @@ describe('Gegner und lange Fahrten', () => {
     expect(q.x).toBeLessThan(0);
     expect(Math.hypot(q.x - 1.2, q.z - 5)).toBeLessThan(2);
     expect(freeSpot(() => false, 0, 0)).toBeNull();
+  });
+
+  it('Angefahren wird nur, wer vor dem Wagen steht, nicht wer daneben läuft', () => {
+    const at = { x: 0, z: 0 };
+    expect(underCar(at, 0, { x: 0.5, z: 2 })).toBe(true);
+    expect(underCar(at, 0, { x: 1.7, z: 0 })).toBe(false);
+    expect(underCar(at, 0, { x: 0, z: -2 })).toBe(false);
+    expect(underCar(at, Math.PI / 2, { x: 2, z: 0.5 })).toBe(true);
   });
 
   it('Ein langer Weg darf mehr Rempler kosten als ein kurzer', () => {

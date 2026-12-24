@@ -86,7 +86,7 @@ export default {
             opt('Wo ist der Teich?', 'Where\'s the pond?', [P('Das merkst du dann schon.', 'You\'ll notice.')])
           )
         ] },
-        { type: 'race', flag: 'dragan_rennen', ride: { type: 'sports', color: '#c2352a' }, points: ['adlershof', 'adlershof_4', 'adlershof_3', 'adlershof_2', 'adlershof'], rivals: [{ who: 'pfeil', car: { type: 'sports', color: '#f3f4f6' }, speed: 16.5 }, { who: 'bote', car: { type: 'hatch', color: '#d79a2c' }, speed: 14 }], text: ['Fahr zum Start', 'Drive to the start'] },
+        { type: 'race', flag: 'dragan_rennen', ride: { type: 'sports', color: '#c2352a', tough: 2.5 }, points: ['adlershof', 'adlershof_4', 'adlershof_3', 'adlershof_2', 'adlershof'], rivals: [{ who: 'pfeil', car: { type: 'sports', color: '#f3f4f6' }, speed: 16.5 }, { who: 'bote', car: { type: 'hatch', color: '#d79a2c' }, speed: 14 }], text: ['Fahr zum Start', 'Drive to the start'] },
         { type: 'talk', at: 'adlershof', who: 'pfeil', text: ['Rechne mit Conny ab', 'Settle up with Conny'], lines: [
           when(flag('dragan_rennen', 'gewonnen'), [P('Der zweite Gang klemmt seit Jahren, und du fährst einfach drumrum. Nimm das Ding. Und grüß den Alten.', 'Second gear\'s been stuck for years and you just drove round it. Take the thing. Say hello to the old man.')], [
             P('Knapp. Also, für mich nicht. Tausend, und du sagst jedem, dass ich dich besiegt hab.', 'Close. Well, not for me. A thousand, and you tell everyone I beat you.'),

@@ -410,12 +410,12 @@ export class BerlinTrafficSystem {
     });
   }
 
-  nearestPed(x, z, maxD) {
+  nearestPed(x, z, maxD, only = null) {
     let best = null, bd = maxD;
     this.pedestrians.forEach((p) => {
       if (!p.line || p.dead) return;
       const d = Math.hypot(p.mesh.position.x - x, p.mesh.position.z - z);
-      if (d < bd) { bd = d; best = p; }
+      if (d < bd && (!only || only(p.mesh.position))) { bd = d; best = p; }
     });
     return best;
   }

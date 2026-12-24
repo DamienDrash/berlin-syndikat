@@ -35,6 +35,13 @@ const ENEMY_LOOKS = {
 
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
 
+// Nur wer wirklich vor oder unter dem Wagen ist, wird angefahren, nicht, wer auf dem Gehweg daneben läuft
+export function underCar(pos, heading, q) {
+  const dx = q.x - pos.x, dz = q.z - pos.z, s = Math.sin(heading), c = Math.cos(heading);
+  const ahead = dx * s + dz * c;
+  return ahead > -1 && ahead < 2.6 && Math.abs(dx * c - dz * s) < 1.15;
+}
+
 export class MissionRunner {
   constructor(world, cb = {}) {
     this.precinct = PRECINCT;
@@ -859,7 +866,7 @@ export class MissionRunner {
       }
       // Passanten anfahren
       if (speed > 5) {
-        const ped = traffic.nearestPed(p.x, p.z, car ? 1.9 : 1.2);
+        const ped = traffic.nearestPed(p.x, p.z, car ? 2.9 : 1.2, car ? (q) => underCar(p, pl.heading, q) : null);
         if (ped) {
           const killed = traffic.damagePed(ped, speed * 5, p.x - Math.sin(pl.heading) * 3, p.z - Math.cos(pl.heading) * 3);
           sfx.hit();
