@@ -790,6 +790,7 @@ export class BerlinWorld {
         this.fireHeld = true;
         this.missions.attack(this.aimPoint);
       }
+      if (this.mode === 'street' && e.button === 0 && this.hideout.active && this.hideout.guest) this.hideout.guest.strike();
       this.isDragging = true;
       this.dragMoved = false;
       this.lastMouse = { x: e.clientX, y: e.clientY };
@@ -914,7 +915,7 @@ export class BerlinWorld {
       if (!handled && acts.includes('reload') && this.mode === 'street') { this.missions.reload(); handled = true; }
       if (!handled && acts.includes('attack')) {
         if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
-        this.missions.attack();
+        if (this.hideout.active) this.hideout.guest?.strike(); else this.missions.attack();
         handled = true;
       }
       if (!handled && acts.includes('cancel') && this.mode === 'street') { this.missions.cancel(); handled = true; }
@@ -981,6 +982,10 @@ export class BerlinWorld {
       else if (fire) this.missions.holdFire(null);
       this._padFire = fire;
       if (pad.axes.rx) this.camDesiredYaw -= pad.axes.rx * 2.4 * dt;
+    } else if (this.hideout.active && this.hideout.guest) {
+      const fire = (pad.connected && (pad.axes.rt > 0.5 || H(2))) || (tc && tc.held.fire);
+      if (fire && !this._padFire) this.hideout.guest.strike();
+      this._padFire = fire;
     } else this._padFire = false;
 
     if (!street) {

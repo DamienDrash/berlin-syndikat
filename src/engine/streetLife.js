@@ -94,7 +94,7 @@ export class StreetLife {
       if (this.cb.onSellVehicle) this.cb.onSellVehicle(type, chop);
       return true;
     }
-    if (this.world.missions.interact() || (this.folk && this.folk.interact()) || (this.eggs && this.eggs.interact()) || (this.scenes && this.scenes.interact()) || (this.fairs && this.fairs.interact()) || (this.secrets && this.secrets.interact())) return true;
+    if (this.world.missions.interact() || (this.folk && this.folk.interact()) || (this.eggs && this.eggs.interact()) || (this.scenes && this.scenes.interact()) || (this.scout && this.scout.interact()) || (this.fairs && this.fairs.interact()) || (this.secrets && this.secrets.interact())) return true;
     const npc = this.nearNpc();
     if (npc && !this.player.inVehicle) {
       this.npcs = this.npcs.filter((n) => n !== npc);
@@ -139,6 +139,8 @@ export class StreetLife {
     if (egg) return egg;
     const scene = this.scenes && this.scenes.hint();
     if (scene) return scene;
+    const spy = this.scout && this.scout.hint();
+    if (spy) return spy;
     const fair = this.fairs && this.fairs.hint();
     if (fair) return fair;
     const n = this.nearNpc();
@@ -152,6 +154,7 @@ export class StreetLife {
     if (this.eggs) out.push(...this.eggs.markers());
     if (this.scenes) out.push(...this.scenes.markers());
     if (this.fairs) out.push(...this.fairs.markers());
+    if (this.scout) out.push(...this.scout.markers());
     CHOPS.forEach((c) => out.push({ x: c.x, z: c.z, kind: 'chop', label: c.name }));
     return out;
   }
@@ -162,6 +165,7 @@ export class StreetLife {
     if (this.eggs) this.eggs.update(dt, t);
     if (this.scenes) this.scenes.update(dt, t);
     if (this.fairs) this.fairs.update(dt, t);
+    if (this.scout) this.scout.update(dt, t);
     const street = this.world.mode === 'street';
     this.root.visible = street;
     if (!street) return;

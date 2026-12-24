@@ -8,6 +8,7 @@ import {
   TASKS, POLICE_LEVELS, RIVAL_TENSIONS, MERC_ROLES, BLACKMAIL_ROLES, DEFAULT_LOOK
 } from '../data/streetCatalog.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
+import { CoupBook, freshCoups } from './coup/book.js';
 import { SaveStore, SAVE_VERSION } from './saveStore.js';
 import { Weather } from './weather.js';
 import { StoryBook, freshStory } from './story.js';
@@ -45,6 +46,7 @@ export class GameEngine {
     this.story = new StoryBook(this);
     this.secrets = new SecretBook(this);
     this.street = new StreetBook(this);
+    this.coups = new CoupBook(this);
   }
 
   // -------------------------------------------------------------------------
@@ -147,6 +149,7 @@ export class GameEngine {
       story: freshStory(),
       secrets: freshSecrets(),
       street: freshStreet(),
+      coups: freshCoups(),
       garage: [],
       victory: false,
       logs: [t('{boss}, {bg}, steht allein an der {kiez}. Wenig Geld, keine Leute – nur ein Ziel: Berlin.', { boss: bossName, bg: bg.name, kiez: home.name })]
@@ -740,6 +743,7 @@ export class GameEngine {
 
   completeMission(uid, kiezId, escorts = []) {
     if (uid === 'story') return this._storyDone(escorts);
+    if (uid === 'coup') return this.coups.finish();
     const run = this.activeJob;
     this.activeJob = null;
     if (!run) return null;
@@ -850,6 +854,7 @@ export class GameEngine {
   }
 
   failMission(uid, reason) {
+    if (uid === 'coup') return this.coups.fail(reason);
     if (uid === 'story') {
       const run = this.activeJob;
       this.story.interrupt();

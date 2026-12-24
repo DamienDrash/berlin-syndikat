@@ -197,6 +197,7 @@ export class MissionRunner {
     a.actor = a.walker = a.spots = a.phase = null;
     a.talking = a.blocked = false;
     if (step.wantedOnStart && this.cb.addWanted) this.cb.addWanted(step.wantedOnStart);
+    if (step.coupStars && this.cb.addWanted && this.cb.coupStars) this.cb.addWanted(this.cb.coupStars());
     if (step.type === 'evade') this.spawnT = 0;   // die Streife ist sofort da
     if (step.giveWeapon && !(this.cb.hasWeapon && this.cb.hasWeapon(step.giveWeapon))) {
       this.tempWeapon = { id: step.giveWeapon, ammo: 60 };

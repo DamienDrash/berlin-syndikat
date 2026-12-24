@@ -77,7 +77,7 @@ export class StoryUi {
     this.ui.renderAll();
   }
 
-  _talkBook() { return { test: (c) => this.book.test(c), apply: (f) => (f && f.call ? f.call() : this.book.apply(f)), canPay: (n) => this.book.canPay(n) }; }
+  _talkBook() { return { test: (c) => this.book.test(c), apply: (f) => { if (f && f.call) return f.call(); if (f && f.coup) this.engine.coups.apply(f.coup); if (f && f.heist) this.onHeist?.(f.heist); return this.book.apply(f); }, canPay: (n) => this.book.canPay(n) }; }
 
   // Freies Gespräch außerhalb eines Auftrags
   talk(lines, opts = {}) { this.dialog.start(lines, this._talkBook(), opts); }

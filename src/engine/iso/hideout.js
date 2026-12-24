@@ -125,6 +125,7 @@ export class Hideout {
   hint() {
     if (this.active) {
       const anchor = { x: this.pos.x, y: 4.1, z: this.pos.z };
+      if (this.guest) { const text = this.guest.hint(); return text ? { action: 'interact', text, anchor } : null; }
       if (this._atMirror()) return { action: 'interact', text: t('In den Spiegel schauen'), anchor };
       if (this._atRoomDoor()) return { action: 'interact', text: t('Zurück auf die Straße'), anchor };
       const spot = this._spot();
@@ -137,6 +138,7 @@ export class Hideout {
 
   // Aktionstaste: hinein oder hinaus. true = Eingabe verbraucht
   interact() {
+    if (this.active && this.guest) { this.guest.interact(); return true; }
     if (this.active) { if (this._atMirror()) this.onMirror(); else if (this._atRoomDoor()) this.leave(); else if (this._spot()) this.onSpot(this._spot().act); else if (this._canWait()) this.onWait(); return true; }
     const r = this._streetRoom();
     if (!r) return false;
@@ -168,7 +170,20 @@ export class Hideout {
     if (look && r && r.crowd) r.crowd.setLook(0, { ...look, hair: look.bald ? look.skin : look.hair });
   }
 
-  leave() { this.active = false; }
+  leave() { this.active = false; this.guest = null; }
+
+  // Raum ohne Tür zur Straße, nur für einen Einbruch: guest führt Regie (engine/coup/raid.js)
+  enterSet(def, guest, start) {
+    const r = this.room = def;
+    if (!r.scene) this._build(r);
+    this.staged = true;
+    this.guest = guest;
+    this.pos.set(start[0], 0, start[1]);
+    this.dress();
+    this.active = true;
+    this.world.fireHeld = false;
+    this.resize();
+  }
 
   // --- Raum ------------------------------------------------------------------
 
@@ -237,6 +252,8 @@ export class Hideout {
       if (this._free(this.pos.x, this.pos.z + dz * v)) this.pos.z += dz * v;
       this.heading = Math.atan2(dx, dz);
     }
+    if (this.guest) this.guest.update(dt, time, { moving, sprint: keys.has('sprint') });
+    if (!this.active) return;
     const { crowd, plan } = this.room;
     const lively = !settings.values.reduceMotion;
     const p = this._proxy;

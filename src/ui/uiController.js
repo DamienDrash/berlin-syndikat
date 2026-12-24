@@ -1066,7 +1066,7 @@ export class UIController {
     const e = this.engine;
     const offers = e.state.offers.filter((o) => o.status === 'neu' || o.status === 'angenommen');
     const active = !!this.world.missions.getHud();
-    const story = this.story ? this.story.quest() : '';
+    const story = (this.story ? this.story.quest() : '') + (this.coupLine ? this.coupLine() : '');
     const sig = `${story.length}${story.slice(-90)}|${active}|${offers.map((o) => o.uid + o.status).join(',')}|${e.isJailed()}`;
     if (sig === this._questSig) return;
     this._questSig = sig;

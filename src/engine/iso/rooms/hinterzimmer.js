@@ -205,7 +205,7 @@ export function hinterzimmer() {
 
   // Morgenzeitung auf dem Zähltisch
   b.drop(new Kit().box(0.85, 0.06, 0.6, 0, 0, 0, '#f0deb6').box(0.7, 0.02, 0.12, 0, 0.06, -0.18, '#2f1e16').box(0.32, 0.02, 0.22, -0.18, 0.06, 0.08, '#a59684').box(0.3, 0.02, 0.05, 0.2, 0.06, 0.02, '#6b5a48').box(0.3, 0.02, 0.05, 0.2, 0.06, 0.12, '#6b5a48'), -1.75, 4.05, 1.2, 0.25);
-  b.spots = [{ x: -0.8, z: 3.9, r: 1.5, act: 'zeitung', text: 'Zeitung lesen' }];
+  b.spots = [{ x: -0.8, z: 3.9, r: 1.5, act: 'zeitung', text: 'Zeitung lesen' }, { x: x0 + 1.5, z: -1.7, r: 1.7, act: 'pinnwand', text: 'Große Dinger planen' }];
   // Wände: Sicherungskasten, Uhr, Bretter, Notizen, Leitungen
   b.onWall('back', -0.45, 2.15, wall.fuse()).onWall('back', 0.75, 2.75, wall.board(1.5, 4)).onWall('back', 0.75, 3.5, wall.notes(4, 2)).onWall('back', 5.5, 3.25, wall.poster(3, 0.9, 0.9));
   b.onWall('back', -5.9, 2.0, wall.poster(5)).onWall('back', -4.0, 3.75, wall.conduit(4.6, 0.5, 2)).onWall('left', -4.3, 2.0, wall.poster(8)).onWall('left', 3.5, 2.2, wall.notes(8, 5));
