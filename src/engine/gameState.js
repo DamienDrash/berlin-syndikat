@@ -44,6 +44,8 @@ export class GameEngine {
     this.activeJob = null;
     this.pendingStart = null;
     this.store = callbacks.store || new SaveStore();
+    this.mates = new Map();   // Mitspielende einer gemeinsamen Stadt (src/engine/multi)
+    this.lane = null;         // eigener Speicherplatz in dieser Stadt, ersetzt „auto“
     this.state = this._fresh({});
     this.story = new StoryBook(this);
     this.secrets = new SecretBook(this);
@@ -158,6 +160,7 @@ export class GameEngine {
       hunter: freshHunter(),
       garage: [],
       victory: false,
+      multi: null,             // gemeinsame Stadt: { code, me, got, read, kieze }
       logs: [t('{boss}, {bg}, steht allein an der {kiez}. Wenig Geld, keine Leute – nur ein Ziel: Berlin.', { boss: bossName, bg: bg.name, kiez: home.name })]
     };
     state.clockOffset = offsetFor(state, 1, 14 * 60);   // Beginn: Tag 1, 14:00 Uhr
@@ -165,7 +168,9 @@ export class GameEngine {
     return state;
   }
 
+  // hold: noch nicht sichern (Figur für eine gemeinsame Stadt, der Einzelstand bleibt)
   startNewGame(opts = {}) {
+    this.lane = null; this.mates.clear();
     this.state = this._fresh(opts);
     this.jobCooldowns = {};
     this.activeEvent = null;
@@ -173,13 +178,18 @@ export class GameEngine {
     this.refreshRecruits(true);
     this._ensureOffers(true);
     this.store.currentSlot = 'auto';
-    this.save('auto');
+    if (!opts.hold) this.save('auto');
     this._emit();
   }
 
   hasSave() { return this.store.hasAny(); }
 
   save(slot) {
+    if (!slot || slot === 'auto') {
+      if (this.lane) slot = this.lane;
+      // Stadt schon verlassen: der Einzelstand wird nicht überschrieben
+      else if (this.state.multi) return true;
+    }
     const ok = this.store.save(this.state, slot);
     if (!ok && this.cb.onSaveError) this.cb.onSaveError(this.store.lastError);
     return ok;
@@ -199,6 +209,9 @@ export class GameEngine {
     this.activeEvent = null;
     this.activeJob = null;
     this.hourAccumulator = 0;
+    // Ein Stand außerhalb seiner gemeinsamen Stadt ist ein Stand für eine Person
+    this.lane = null;
+    if (!target.startsWith('stadt_')) { this.dropMates(); this.state.multi = null; }
     this._emit();
     return true;
   }
@@ -238,7 +251,25 @@ export class GameEngine {
   kiezDef(id) { return KIEZ_DEF.get(id); }
   kiezPos(id) { return KIEZ_POS.get(id); }
   kiez(id) { return this.state.kieze.find((k) => k.id === id); }
-  rival(id) { return this.state.rivals.find((r) => r.id === id); }
+  // Mitspielende einer gemeinsamen Stadt verhalten sich hier wie eine verbündete Gruppe, stehen aber nicht in state.rivals
+  rival(id) { return this.state.rivals.find((r) => r.id === id) || this.mates.get(id); }
+  mateKieze() { return this.mates.size ? this.state.kieze.filter((k) => this.mates.has(k.owner)) : []; }
+  // In einer gemeinsamen Stadt zählen die Kieze aller für Aufstieg und Ziel
+  cityKieze() { return this.ownedKieze().concat(this.mateKieze()); }
+
+  // Besitz von außen setzen (gemeinsame Stadt): Wachen kommen zurück, Rackets enden
+  setKiezOwner(k, owner) {
+    if (k.owner === 'player') {
+      k.guards.forEach((uid) => { const m = this.member(uid); if (m && m.status === 'wache') { m.status = 'frei'; m.kiezId = null; } });
+      k.guards = []; k.rackets = [];
+    }
+    k.owner = owner;
+    if (owner === 'player') k.inf = 100;
+    else if (owner) { k.inf = Math.min(k.inf, 40); k.defense = Math.max(k.defense, 25); }
+  }
+  // Kieze von Mitspielenden, die es ohne die Stadt nicht mehr gibt, werden frei
+  dropMates() { this.state.kieze.forEach((k) => { if (typeof k.owner === 'string' && k.owner.startsWith('m:')) { this.setKiezOwner(k, null); k.inf = 45; } }); this.mates.clear(); }
+  recount() { this._recalcControl(this.state); this._emit(); }
   member(uid) { return this.state.crew.find((m) => m.uid === uid); }
   ownedKieze() { return this.state.kieze.filter((k) => k.owner === 'player'); }
   officialsOnPayroll() { return Object.keys(this.state.officials); }
@@ -383,7 +414,7 @@ export class GameEngine {
     if (r.respect) list.push({ label: t('{n} Respekt', { n: r.respect }), ok: s.respect >= r.respect, have: Math.round(s.respect) });
     if (r.dirty) list.push({ label: t('{sum} Schwarzgeld', { sum: fmt(r.dirty) }), ok: s.dirtyCash >= r.dirty, have: fmt(s.dirtyCash) });
     if (r.crew) list.push({ label: t('{n} Leute (inkl. dir)', { n: r.crew }), ok: s.crew.length >= r.crew, have: s.crew.length });
-    if (r.kieze) list.push({ label: t('{n} eigene Kieze', { n: r.kieze }), ok: this.ownedKieze().length >= r.kieze, have: this.ownedKieze().length });
+    if (r.kieze) list.push({ label: t('{n} eigene Kieze', { n: r.kieze }), ok: this.cityKieze().length >= r.kieze, have: this.cityKieze().length });
     if (r.fronts) list.push({ label: t('{n} Tarnfirmen', { n: r.fronts }), ok: s.fronts.length >= r.fronts, have: s.fronts.length });
     if (r.officials) list.push({ label: t('{n} Beamte auf der Gehaltsliste', { n: r.officials }), ok: this.officialsOnPayroll().length >= r.officials, have: this.officialsOnPayroll().length });
     if (r.highOfficial) {
@@ -776,6 +807,7 @@ export class GameEngine {
     s.dirtyCash += dirty;
     s.cleanCash += clean;
     s.respect += respect;
+    if (this.jobShare) this.jobShare(dirty);
     s.stats[job.cat] = (s.stats[job.cat] || 0) + 1;
     s.stats.missions += 1;
     if (['raub', 'gewalt', 'deal', 'klau', 'fahren'].includes(job.cat)) this.street.note(job.cat, kd?.districtId);
@@ -817,7 +849,7 @@ export class GameEngine {
           rv.relation = Math.max(-100, rv.relation - 8);
         }
         parts.push(t('Verteidigung {kiez} ↓ {n}', { kiez: kd.name, n: Math.round(k.defense) }));
-        if (k.defense <= 2 && s.tier >= 2) {
+        if (k.defense <= 2 && s.tier >= 2 && !this.mates.has(k.owner)) {
           this._takeKiez(k, rv);
           parts.push(t('{kiez} erobert!', { kiez: kd.name }));
         }
@@ -1228,7 +1260,7 @@ export class GameEngine {
       // Einfluss im Kiez wächst durch Präsenz
       if (k && !k.owner && (m.task === 'dealen' || m.task === 'schutzgeld')) k.inf = clamp(k.inf + 0.15, 0, 100);
       // Ärger in fremden Revieren
-      if (k && k.owner && k.owner !== 'player') {
+      if (k && k.owner && k.owner !== 'player' && !this.mates.has(k.owner)) {
         const r = this.rival(k.owner);
         if (r) r.relation = Math.max(-100, r.relation - 0.15);
         if (Math.random() < 0.012) {
@@ -1513,6 +1545,7 @@ export class GameEngine {
   }
 
   _takeKiez(k, fromRival) {
+    if (this.mates.has(k.owner)) return;
     k.owner = 'player';
     k.inf = 100;
     k.rackets = [];
@@ -2259,7 +2292,7 @@ export class GameEngine {
   _checkVictory() {
     const s = this.state;
     if (s.victory) return;
-    if (s.tier >= VICTORY.tier && this.ownedKieze().length >= VICTORY.kieze && VICTORY.officials.every((id) => s.officials[id])) {
+    if (s.tier >= VICTORY.tier && this.cityKieze().length >= VICTORY.kieze && VICTORY.officials.every((id) => s.officials[id])) {
       s.victory = true;
       this.log(t('{org} regiert die Unterwelt Berlins.', { org: s.orgName }));
       if (this.cb.onVictory) this.cb.onVictory();

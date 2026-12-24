@@ -330,6 +330,7 @@ export function startGame() {
     sfx.setWeather(running ? engine.weather : null, !street || world.cockpitActive);
   }
 
+  let multi = null;               // gemeinsame Stadt (kommt nach)
   let crew = null;                // Gespräche mit der Crew, Rückblick, Erfolge (kommt nach)
   let coups = null;               // Pinnwand und große Coups (kommt nach)
   let street = null;              // Radio, Zeitung, Markt (kommt nach)
@@ -369,6 +370,7 @@ export function startGame() {
     if (street && !shell.blocksGame) street.update(dt);
     if (coups && !shell.blocksGame) coups.update(dt);
     if (crew && !shell.blocksGame) crew.update(dt);
+    if (multi) multi.update(dt, performance.now() / 1000);
     ui.updateCockpit(dt);
     ui.updateFloatingLabels();
     ui.updateFrameHud(dt);
@@ -397,6 +399,7 @@ export function startGame() {
   // Bauwerke ohne Grundriss in der Karte und die Geheimnisse der Stadt kommen nach; das Spiel läuft auch ohne sie
   import('./engine/secretPlaces.js').then(({ SecretPlaces }) => { world.streetLife.places = new SecretPlaces(world); }).catch((err) => reporter.capture(err, { source: 'orte' }));
   import('./engine/eggs/index.js').then(({ Eggs }) => { world.streetLife.eggs = new Eggs({ world, engine, ui, story }); }).catch((err) => reporter.capture(err, { source: 'geheimnisse' }));
+  import('./ui/multiUi.js').then(({ MultiUi }) => { multi = new MultiUi({ world, engine, ui, story, shell }); }).catch((err) => reporter.capture(err, { source: 'mehrspieler' }));
   // Ereignisse, Begegnungen, Nachrichten und Markt der lebendigen Straße
   Promise.all([import('./data/street/index.js'), import('./engine/street/scenes.js'), import('./engine/street/fairs.js'), import('./ui/streetUi.js'), import('./engine/iso/rooms/kiez.js'), story.ready]).then(([data, { StreetScenes }, { Fairs }, { StreetUi }, { KIEZ_ROOMS }]) => {
     engine.street.attach(data);

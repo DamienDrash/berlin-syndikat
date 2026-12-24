@@ -193,6 +193,14 @@ Screenshots show the German interface; the game switches to English automaticall
 - language: German for German browsers, English for everything else; switchable under Menu → Settings
 - first start loads about 3 MB of code and city map, then map tiles as needed (up to 90 MB in total, cached in the browser)
 
+**Play together (prototype):** up to four people share one Berlin, at the same time or whenever each of you likes. Crew, money and stories
+stay with your own character, neighborhoods count for everyone. For now this only connects windows in the same browser; between devices, use a file.
+How it could go online is described in [docs/mehrspieler.md](docs/mehrspieler.md) (German).
+
+| On the street | What has been going on |
+| --- | --- |
+| <img src="docs/screenshots/gemeinsam/strasse.jpg" alt="A second player character with a name tag on the sidewalk"> | <img src="docs/screenshots/gemeinsam/stadt.jpg" alt="Shared city page with goal, people and news"> |
+
 **Saves** live in the browser: autosave every 90 seconds and after every round, three more slots,
 a fallback copy for each, export/import as a file. Older saves are migrated automatically.
 
@@ -299,6 +307,7 @@ src/engine/
   eggs/                 Behaviour, models and sounds of the secrets (loaded after start)
   coup/                 Big jobs: rules, break-ins, scouting (loaded after start)
   crew/                 Crew: conversations, unrest, betrayal (texts loaded after start)
+  multi/                shared city: document, transport, syncing, the others' characters
   finale/               the detective's pattern matching, achievements
   street/               Living street: memory, reputation, market, scenes, festivals (loaded after start)
   talk.js               Runs a conversation

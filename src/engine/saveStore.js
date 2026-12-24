@@ -4,7 +4,7 @@
 import { t } from '../i18n/index.js';
 import { clockMinutes, dayOf, minuteOfDay, offsetFor } from './gameClock.js';
 
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 export const SLOTS = ['auto', '1', '2', '3'];
 const PREFIX = 'berlin_syndikat_slot_';
 const META_KEY = 'berlin_syndikat_slots';
@@ -101,6 +101,12 @@ const MIGRATIONS = {
     s.crewLife = structuredClone(fresh.crewLife);
     s.hunter = structuredClone(fresh.hunter);
     s.version = 13;
+    return s;
+  },
+  // v13 → v14: gemeinsame Stadt
+  13: (s) => {
+    s.multi = null;
+    s.version = 14;
     return s;
   }
 };

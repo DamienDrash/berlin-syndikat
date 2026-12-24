@@ -32,6 +32,7 @@
 12. **Lebendige Straße abnehmen und veröffentlichen?** Branch `feature/lebendige-strasse`, baut auf `feature/geheimes-berlin` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
 13. **Große Coups abnehmen und veröffentlichen?** Branch `feature/coups`, baut auf `feature/lebendige-strasse` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
 14. **Crew, Rivalen und Finale abnehmen und veröffentlichen?** Branch `feature/crew-endspiel`, baut auf `feature/coups` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
+15. **Gemeinsam spielen über das Internet?** Der Prototyp verbindet nur Fenster eines Browsers. Für mehr braucht es einen kleinen Vermittlungsserver, Zugangsschlüssel und eine ergänzte Datenschutzerklärung (`docs/mehrspieler.md`). *Default:* beim lokalen Prototyp bleiben.
 
 ## ESKALIERT-Flags
 

@@ -94,7 +94,7 @@ export class StreetLife {
       if (this.cb.onSellVehicle) this.cb.onSellVehicle(type, chop);
       return true;
     }
-    if (this.world.missions.interact() || (this.folk && this.folk.interact()) || (this.eggs && this.eggs.interact()) || (this.scenes && this.scenes.interact()) || (this.scout && this.scout.interact()) || (this.fairs && this.fairs.interact()) || (this.secrets && this.secrets.interact())) return true;
+    if (this.world.missions.interact() || (this.mates && this.mates.interact()) || (this.folk && this.folk.interact()) || (this.eggs && this.eggs.interact()) || (this.scenes && this.scenes.interact()) || (this.scout && this.scout.interact()) || (this.fairs && this.fairs.interact()) || (this.secrets && this.secrets.interact())) return true;
     const npc = this.nearNpc();
     if (npc && !this.player.inVehicle) {
       this.npcs = this.npcs.filter((n) => n !== npc);
@@ -135,6 +135,8 @@ export class StreetLife {
     if (this.player.inVehicle && this.player.stolen && this.nearChop()) return { action: 'interact', text: t('Fahrzeug beim Hehler verkaufen') };
     const step = this.world.missions.stepHint() || (this.storyHint && this.storyHint());
     if (step) return step;
+    const mate = this.mates && !(this.world.hideout && this.world.hideout.active) && this.mates.hint();
+    if (mate) return mate;
     const egg = this.eggs && this.eggs.hint();
     if (egg) return egg;
     // Im Raum zählt nichts, was draußen vor der Tür steht
@@ -153,6 +155,7 @@ export class StreetLife {
   markers() {
     const out = this.npcs.map((n) => ({ x: n.x, z: n.z, kind: 'npc', label: n.def.name }));
     if (this.world.hideout) this.world.hideout.doors.forEach((d) => out.push({ x: d.x, z: d.z, kind: 'door', label: '' }));
+    if (this.mates) out.push(...this.mates.markers());
     if (this.eggs) out.push(...this.eggs.markers());
     if (this.scenes) out.push(...this.scenes.markers());
     if (this.fairs) out.push(...this.fairs.markers());

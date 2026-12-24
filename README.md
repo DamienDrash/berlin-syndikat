@@ -191,6 +191,14 @@ verkürzen die Sicht der Polizei. „Weniger Bewegung“ schaltet Blitze ab und 
 - Sprache: Deutsch bei deutschem Browser, sonst Englisch; umstellbar unter Menü → Einstellungen
 - beim ersten Start ca. 3 MB Code und Stadtplan, danach Kartenkacheln nach Bedarf (insgesamt bis 90 MB, werden im Browser zwischengespeichert)
 
+**Gemeinsam spielen (Prototyp):** Bis zu vier Leute teilen sich ein Berlin, gleichzeitig oder jede Person, wann sie mag. Crew, Geld und Geschichten
+bleiben bei der eigenen Figur, die Kieze zählen für alle. Bisher verbindet das nur Fenster im selben Browser, zwischen Geräten hilft eine Datei.
+Wie es ins Internet käme, steht in [docs/mehrspieler.md](docs/mehrspieler.md).
+
+| Auf der Straße | Was sich getan hat |
+| --- | --- |
+| <img src="docs/screenshots/gemeinsam/strasse.jpg" alt="Eine zweite Spielfigur mit Namensschild auf dem Gehweg"> | <img src="docs/screenshots/gemeinsam/stadt.jpg" alt="Seite der gemeinsamen Stadt mit Ziel, Personen und Neuigkeiten"> |
+
 **Spielstände** liegen im Browser: Autosave alle 90 Sekunden und nach jeder Runde, drei weitere Plätze,
 je eine Rückfallkopie, Export/Import als Datei. Ältere Spielstände werden automatisch übernommen.
 
@@ -297,6 +305,7 @@ src/engine/
   eggs/                 Ablauf, Modelle und Töne der Geheimnisse (wird nachgeladen)
   coup/                 Große Coups: Regelwerk, Einbruch, Ausspähen (wird nachgeladen)
   crew/                 Crew: Gespräche, Unruhe, Verrat (Inhalte werden nachgeladen)
+  multi/                gemeinsame Stadt: Dokument, Leitung, Abgleich, Figuren der anderen
   finale/               Ermittlerin mit Mustererkennung, Erfolge
   street/               Lebendige Straße: Gedächtnis, Ruf, Markt, Szenen, Feste (wird nachgeladen)
   talk.js               Ablauf eines Gesprächs

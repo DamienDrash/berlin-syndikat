@@ -49,7 +49,7 @@ export function inkColor(hex) {
 }
 
 // Porträt-Merkmale für die eigene Figur aus dem Charakter-Editor
-function bossPortraitOpts(look) {
+export function bossPortraitOpts(look) {
   if (!look) return {};
   const [head, wear] = styleFor(look);
   return { skin: look.skin, hair: look.hair, shirt: look.top, accent: look.accent, head, wear, locken: false, beard: false, scar: false, shades: false };
@@ -422,10 +422,11 @@ export class UIController {
       const orgName = document.getElementById('input-org-name').value;
       const bossName = document.getElementById('input-boss-name').value;
       const startKiez = document.getElementById('input-start-district').value;
-      this.engine.startNewGame({ orgName, bossName, homeKiezId: startKiez, look: this.creator.look, attrs: this.creator.attrs, background: this.creator.bg });
+      this.engine.startNewGame({ orgName, bossName, homeKiezId: startKiez, look: this.creator.look, attrs: this.creator.attrs, background: this.creator.bg, hold: Boolean(this.multi && this.multi.pending) });
       this._afterLoad();
       if (this.tutorial) this.tutorial.reset();
       if (this.story) this.story.beginIntro();
+      if (this.multi) this.multi.started();
     });
 
     document.getElementById('btn-creator-back').addEventListener('click', () => {
@@ -1585,6 +1586,9 @@ export class UIController {
       desc = t('Unorganisierter Kiez. Erledige hier Jobs oder schick deine Crew zum „Präsenz zeigen“, bis dein Einfluss 100 % erreicht. Dann kannst du ihn übernehmen.');
       body += `<div class="card-desc">${t('Dein Einfluss: {n} %', { n: Math.round(k.inf) })}</div><div class="bar"><div style="width:${k.inf}%;background:${PLAYER_COLOR}"></div></div>`;
       actions = `<button class="px-btn primary" data-act="claim" ${k.inf >= 100 && s.tier >= 2 ? '' : 'disabled'}>${s.tier < 2 ? t('AB CLIQUE (STUFE 2)') : t('ÜBERNEHMEN ({v})', { v: fmtEur(cost) })}</button>` + actions;
+    } else if (e.mates.has(k.owner)) {
+      const r = e.rival(k.owner);
+      desc = t('Revier von {org} in eurer gemeinsamen Stadt. Hier entscheidet {name}. Der Kiez zählt für euer gemeinsames Ziel.', { org: r.name, name: r.leader });
     } else if (k.owner !== 'player') {
       const r = e.rival(k.owner);
       const pv = e.attackPreview(k.id);
@@ -1600,7 +1604,7 @@ export class UIController {
       if (k.guards.length) body += `<div class="card-desc">${t('Wachen: {names}', { names: k.guards.map((u) => e.member(u)?.name).filter(Boolean).join(', ') })}</div>`;
       actions = `<button class="px-btn primary" data-act="best-guard" ${e.freeMembers().length ? '' : 'disabled'}>${t('BESTE FREIE WACHE')}</button>` + actions;
     }
-    let html = this._card({ title: kd.name.toUpperCase(), tag: k.owner === 'player' ? t('DEIN REVIER') : (k.owner ? t('FEINDLICH') : t('NEUTRAL')), tagClass: k.owner === 'player' ? 'green' : (k.owner ? 'red' : ''), cls: 'highlight', desc, body, actions });
+    let html = this._card({ title: kd.name.toUpperCase(), tag: k.owner === 'player' ? t('DEIN REVIER') : (e.mates.has(k.owner) ? t('GEMEINSAM') : k.owner ? t('FEINDLICH') : t('NEUTRAL')), tagClass: k.owner === 'player' || e.mates.has(k.owner) ? 'green' : (k.owner ? 'red' : ''), cls: 'highlight', desc, body, actions });
 
     if (k.owner === 'player') {
       html += `<div class="section-title">${t('RACKETS')}</div>`;
@@ -1932,6 +1936,11 @@ export class UIController {
           ctx.fillStyle = '#f6c945';
           ctx.fillRect(mx - 1, my - 5, 2, 5);
           ctx.fillRect(mx - 1, my + 1, 2, 2);
+        } else if (m.kind === 'mate') {
+          ctx.fillStyle = m.color;
+          ctx.strokeStyle = '#fff7e0';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(mx, my, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         } else {
           ctx.fillStyle = '#f4c430';
           ctx.strokeStyle = '#3a2614';
