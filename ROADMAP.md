@@ -1,6 +1,6 @@
 # ROADMAP · Berlin Syndikat
 
-**Stand:** 2026-12-10 · **Fortschritt: 97 %** (gewichtet, belegt)
+**Stand:** 2026-12-24 · **Fortschritt: 97 %** (gewichtet, belegt)
 
 Browserspiel ab 18: selbst auf der echten Karte Berlins spielen und gleichzeitig ein Syndikat vom Einzelgänger zur Großfamilie führen. „Fertig“ heißt: öffentlich auf GitHub Pages spielbar, rechtlich sauber gekennzeichnet, ausbalanciert und getestet.
 
@@ -15,9 +15,10 @@ Referenzdokumente: [README](README.md) · [Release-Konfiguration](src/config.js)
 - [x] **M1.5 Haft-Folgen (geschwächt, Beobachtung)** — Beleg: Test „U-Haft und Beobachtung“ grün, Commit `b823bae`
 - [x] **M1.6 Aufstieg ohne Festfahren** — Beleg: Tests „Kein Festfahren im Aufstieg“ grün, Commit `31af7ff`
 - [x] **M1.7 Zusätzliche Aufträge** — Beleg: 6 neue Aufträge, Katalog-Test grün, Commit `81c8293`
-- [x] **M1.8 Balance** — Beleg: `npm run sim:balance` 4/4 Vorleben siegen an Tag 93–130 (Stufe 5), nie pleite (2026-12-10), Commit `6948dde`
+- [x] **M1.8 Balance** — Beleg: `npm run sim:balance` 4/4 Vorleben siegen an Tag 93–130 (Stufe 5), nie pleite (2026-12-10), Commit `6948dde`; mit neuem Computerspieler und Hürden 7.000/18.000 Respekt: ohne Geschichten 100/100 Siege, Median 5,7 h (3,3–7,3), mit Geschichten 60/60 Siege, Median 5,0 h (3,1–6,8), nie pleite (2026-12-24, Commit `cc25eaf`)
 - [x] **M1.9 Englische Sprachfassung** — `src/i18n/`: Deutsch bei deutscher Browsersprache, sonst Englisch, umschaltbar in den Einstellungen; README.en.md
 - [x] **M1.10 Iso-Pixel-Stil** — Etappe 1 (Straße, ein Innenraum) und Etappe 2 (Figuren, Fahrzeuge, Hausaufschnitt, Wahrzeichen, Ufer, Parks, drei weitere Innenräume) und Etappe 3 (Nachbesserungen: Eingänge, Raumdetails, Club, Torhäuser, Schnittflächen, Brückenpfeiler, belebte Straße nach Ortssprung) — Beleg: [PR 1](https://github.com/DamienDrash/berlin-syndikat/pull/1), Commit `41874d5`. Regeln: [docs/stil-iso-pixel.md](docs/stil-iso-pixel.md)
+- [~] **M1.11 Geschichten** — neun Bekannte mit je fünf Kapiteln und sieben Vorleben mit je zwei, zusammen 59 Kapitel, Deutsch und Englisch, alles freiwillig. Beleg: Tests in `tests/story.test.js` grün, alle 59 Kapitel mit einem Testspieler im Browser durchlaufen (2026-12-24), Branch `feature/geschichten`, nur lokal; offen: Abnahme durch Damien (siehe PO-STATUS, Frage 10)
 
 ## M2 · Stabilität und Qualität · Gewicht 15 · erfüllt: 13
 

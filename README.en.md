@@ -138,6 +138,14 @@ shorten how far the police can see. "Reduce motion" turns lightning off and calm
 |---|---|
 | <img src="docs/screenshots/wetter/gewitter-blitz.jpg" alt="Lightning strikes next to a junction"> | <img src="docs/screenshots/wetter/cockpit-regen.jpg" alt="Cockpit in the rain with drops and a windscreen wiper"> |
 
+| A talk in Neukölln | Tailing someone |
+|---|---|
+| <img src="docs/screenshots/geschichten/gespraech.jpg" alt="Conversation with Frau Kowalke offering three replies"> | <img src="docs/screenshots/geschichten/beschatten.jpg" alt="A person being tailed turns round in the street"> |
+
+| Night shift at the kiosk | Stories in the case file |
+|---|---|
+| <img src="docs/screenshots/geschichten/nachtoeffnung.jpg" alt="Night-time raid on the kiosk in the rain"> | <img src="docs/screenshots/geschichten/akte.jpg" alt="Case file with diary entries from two stories"> |
+
 Screenshots show the German interface; the game switches to English automatically in non-German browsers.
 
 ## Playing

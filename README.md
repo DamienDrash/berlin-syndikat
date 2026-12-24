@@ -138,6 +138,14 @@ verkürzen die Sicht der Polizei. „Weniger Bewegung“ schaltet Blitze ab und 
 |---|---|
 | <img src="docs/screenshots/wetter/gewitter-blitz.jpg" alt="Blitz schlägt neben einer Kreuzung ein"> | <img src="docs/screenshots/wetter/cockpit-regen.jpg" alt="Cockpit bei Regen mit Tropfen und Scheibenwischer"> |
 
+| Gespräch in Neukölln | Beschatten |
+|---|---|
+| <img src="docs/screenshots/geschichten/gespraech.jpg" alt="Gespräch mit Frau Kowalke mit drei Antworten zur Wahl"> | <img src="docs/screenshots/geschichten/beschatten.jpg" alt="Eine Person dreht sich beim Beschatten auf der Straße um"> |
+
+| Nachtöffnung am Kiosk | Geschichten in der Akte |
+|---|---|
+| <img src="docs/screenshots/geschichten/nachtoeffnung.jpg" alt="Nächtlicher Überfall auf den Kiosk bei Regen"> | <img src="docs/screenshots/geschichten/akte.jpg" alt="Akte mit den Tagebucheinträgen zweier Geschichten"> |
+
 ## Spielen
 
 **Im Browser:** [https://damiendrash.github.io/berlin-syndikat/](https://damiendrash.github.io/berlin-syndikat/) – ohne Installation, ohne Konto. Voraussetzungen:
