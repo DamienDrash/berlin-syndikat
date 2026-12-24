@@ -17,7 +17,7 @@ with keyboard and mouse, gamepad or touch, in English and German.
 [![on itch.io](https://img.shields.io/badge/itch.io-berlin--syndikat-fa5c5c?style=flat-square&logo=itchdotio&logoColor=white)](https://damiendrash.itch.io/berlin-syndikat)
 [![Contributions welcome](https://img.shields.io/badge/contributions-welcome-a855f7?style=flat-square)](CONTRIBUTING.md)
 ![Recommended 18+](https://img.shields.io/badge/recommended-18%2B-d62828?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.0.0-f4c430?style=flat-square)
+[![Version](https://img.shields.io/badge/version-2.0.0-f4c430?style=flat-square)](CHANGELOG.en.md)
 [![Tests and Pages](https://github.com/DamienDrash/berlin-syndikat/actions/workflows/pages.yml/badge.svg)](https://github.com/DamienDrash/berlin-syndikat/actions/workflows/pages.yml)
 ![three.js](https://img.shields.io/badge/three.js-r170-000000?style=flat-square)
 ![License MIT](https://img.shields.io/badge/code-MIT-3c527a?style=flat-square)
@@ -92,8 +92,9 @@ You start **alone** on a street corner of your choice. Two layers interlock:
 
 **The world** is pixel art throughout, isometric on foot and indoors: a limited palette, hard pixels, warm pools of light at night.
 Buildings that hide your character open up and show a floor plan (invented, not real homes). The TV Tower, Brandenburg Gate,
-Victory Column, Memorial Church and Oberbaum Bridge have their own models. **Four interiors** can be entered: a back room and
-a corner shop on Sonnenallee, a club at Kottbusser Tor and a garage on Hermannstraße. Some chapters take place there, and you
+Victory Column, Memorial Church and Oberbaum Bridge have their own models. **Ten interiors** can be entered: a back room,
+a corner shop and Hassan's kiosk on Sonnenallee, a club and a snack bar at Kottbusser Tor, a garage on Hermannstraße, plus a taxi office,
+a boxing cellar, a restaurant and a law office. The heists have rooms of their own. Some chapters take place there, and you
 can sit out the time in the back room. They stay closed while you are wanted or on a job.
 
 **Rise through five tiers:** Lone wolf → Clique → Street gang → Syndicate → **Crime family**.
@@ -103,7 +104,7 @@ Each tier brings a tougher opponent: from the local precinct up to state and fed
 stamina) with 8 free points, home turf and background – taxi driver, small-time dealer, thug, car thief,
 ex-soldier, con artist or bouncer. The rotatable preview shows them exactly as they look in the game. Attributes grow by doing and through training jobs.
 
-**Getting started:** "Play now" drops a ready-made character a few steps from Hassan's kiosk, "Create your own character" opens the editor. Hassan's first chapter teaches walking, talking, driving and losing the police; tips only appear when you need them and match keyboard, gamepad or touch. Change your look and names later at the mirror in the back room.
+**Getting started:** "Play now" drops a ready-made character a few steps from Hassan's kiosk, "Create your own character" opens the editor. Hassan's first round always takes place in your chosen home turf and teaches walking, talking, driving and losing the police; tips only appear when you need them and match keyboard, gamepad or touch. Change your look and names later at the mirror in the back room.
 
 **Stories:** nine people you know – Hassan from the kiosk, Mehmet with his taxi, Dragan the mechanic, Kalle, Lena, Ivo, Dr. Sommerfeld, Aziz and
 Inspector Overbeck – each have a story of their own in five chapters, plus one for every background. You talk, wait for night or fog,
@@ -347,7 +348,7 @@ tools/build_osm.py      Generates the map data from OpenStreetMap
 | Area | Implementation |
 |---|---|
 | Tests | Vitest: saves and migration, custody consequences, crew tasks, 30-day economy, rival wars/alliances, promotion without dead ends, catalogue references, error-report sanitising, key bindings and prompts, game clock and daylight, weather and braking distances, translations, isometric rendering (camera, palette, props, cutaway, entrances, waterfronts) |
-| Performance | City overview loaded at runtime instead of bundled, game code about 180 kB and three.js about 132 kB (gzip) in separate chunks, tile streaming in web workers, instanced models, quality levels per device, dynamic resolution to hold the frame rate, service-worker cache |
+| Performance | City overview loaded at runtime instead of bundled, game code about 256 kB and three.js about 132 kB (gzip) in separate chunks, tile streaming in web workers, instanced models, quality levels per device, dynamic resolution to hold the frame rate, service-worker cache |
 | Security | strict Content Security Policy in the build, no external scripts or fonts, the game-start counter is the only third-party address allowed, `no-referrer` |
 | Robustness | per-frame errors are caught; on repetition a crash dialog with a saved game; WebGL context loss is detected; fallback copy for corrupted saves |
 | Accessibility | text size, colour-blind palettes, reduced motion, visible keyboard focus, rebindable keys |

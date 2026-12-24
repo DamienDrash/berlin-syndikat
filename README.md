@@ -17,7 +17,7 @@ mit Tastatur und Maus, Gamepad oder Touch, auf Deutsch und Englisch.
 [![auf itch.io](https://img.shields.io/badge/itch.io-berlin--syndikat-fa5c5c?style=flat-square&logo=itchdotio&logoColor=white)](https://damiendrash.itch.io/berlin-syndikat)
 [![Mitmachen erwünscht](https://img.shields.io/badge/mitmachen-erw%C3%BCnscht-a855f7?style=flat-square)](CONTRIBUTING.md)
 ![Empfohlen ab 18](https://img.shields.io/badge/empfohlen%20ab-18-d62828?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.0.0-f4c430?style=flat-square)
+[![Version](https://img.shields.io/badge/version-2.0.0-f4c430?style=flat-square)](CHANGELOG.md)
 [![Tests und Pages](https://github.com/DamienDrash/berlin-syndikat/actions/workflows/pages.yml/badge.svg)](https://github.com/DamienDrash/berlin-syndikat/actions/workflows/pages.yml)
 ![three.js](https://img.shields.io/badge/three.js-r170-000000?style=flat-square)
 ![Lizenz MIT](https://img.shields.io/badge/Code-MIT-3c527a?style=flat-square)
@@ -92,8 +92,9 @@ Du beginnst **allein** an einer Straßenecke deiner Wahl. Zwei Ebenen greifen in
 
 **Die Welt** ist durchgehend Pixel-Art, zu Fuß und in Innenräumen isometrisch: begrenzte Farbpalette, harte Pixel, warme Lichtinseln
 bei Nacht. Häuser, die deine Figur verdecken, klappen auf und zeigen einen Grundriss (erfunden, keine echten Wohnungen).
-Fernsehturm, Brandenburger Tor, Siegessäule, Gedächtniskirche und Oberbaumbrücke haben eigene Modelle. **Vier Innenräume**
-sind begehbar: Hinterzimmer und Späti an der Sonnenallee, Club am Kottbusser Tor, Werkstatt an der Hermannstraße.
+Fernsehturm, Brandenburger Tor, Siegessäule, Gedächtniskirche und Oberbaumbrücke haben eigene Modelle. **Zehn Innenräume**
+sind begehbar: Hinterzimmer, Späti und Hassans Kiosk an der Sonnenallee, Club und Imbiss am Kottbusser Tor, Werkstatt an der Hermannstraße,
+dazu Taxizentrale, Boxkeller, Restaurant und Kanzlei. Die Coups haben eigene Räume.
 Einige Kapitel spielen dort, im Hinterzimmer kann man Zeit absitzen. Sie bleiben zu, solange du gesucht wirst oder ein Auftrag läuft.
 
 **Aufstieg in fünf Stufen:** Einzelgänger → Clique → Straßenbande → Syndikat → **Großfamilie**.
@@ -103,7 +104,7 @@ Mit jeder Stufe wird auch die Gegenseite härter: vom Polizeiabschnitt bis zu LK
 Knacken, Charisma, Ausdauer) mit 8 freien Punkten, Startkiez und Vorleben – Taxifahrer, Kleindealer, Schläger,
 Autoknacker, Ex-Soldat, Kleinbetrüger oder Türsteher. Die drehbare Vorschau zeigt sie so, wie sie im Spiel aussieht. Eigenschaften wachsen durch Tun und Training-Aufträge.
 
-**Einstieg:** „Sofort spielen“ startet mit fertiger Figur ein paar Schritte vor Hassans Kiosk, „Eigene Figur erstellen“ öffnet den Editor. Hassans erstes Kapitel führt in Laufen, Reden, Fahren und Fahndung ein; Tipps erscheinen erst, wenn man sie braucht, passend zu Tastatur, Gamepad oder Touch. Aussehen und Namen ändert man später am Spiegel im Hinterzimmer.
+**Einstieg:** „Sofort spielen“ startet mit fertiger Figur ein paar Schritte vor Hassans Kiosk, „Eigene Figur erstellen“ öffnet den Editor. Hassans erste Runde liegt immer im gewählten Startkiez und führt in Laufen, Reden, Fahren und Fahndung ein; Tipps erscheinen erst, wenn man sie braucht, passend zu Tastatur, Gamepad oder Touch. Aussehen und Namen ändert man später am Spiegel im Hinterzimmer.
 
 **Geschichten:** Neun Bekannte – Hassan vom Kiosk, Mehmet mit seinem Taxi, der Schrauber Dragan, Kalle, Lena, Ivo, Dr. Sommerfeld, Aziz und
 Kommissar Overbeck – haben je eine eigene Geschichte in fünf Kapiteln, dazu kommt eine zu jedem Vorleben. Man redet, wartet auf Nacht oder Nebel,
@@ -345,7 +346,7 @@ tools/build_osm.py      Erzeugt die Kartendaten aus OpenStreetMap
 | Bereich | Umsetzung |
 |---|---|
 | Tests | Vitest: Spielstände und Migration, Haft-Folgen, Crew-Aufgaben, 30-Tage-Wirtschaft, Rivalen-Kriege/Bündnisse, Aufstieg ohne Festfahren, Katalog-Verweise, Fehlerbericht-Bereinigung, Tastenbelegung und Tastenhinweise, Spieluhr und Tageslicht, Wetter und Bremswege, Übersetzungen, Iso-Darstellung (Kamera, Palette, Requisiten, Hausaufschnitt, Eingänge, Ufer) |
-| Leistung | Kartenübersicht zur Laufzeit statt im Bundle, Spielcode rund 180 kB und three.js rund 132 kB (gzip) in getrennten Paketen, Kachel-Streaming in Web Workern, instanzierte Modelle, Grafikstufen nach Gerät, dynamische Auflösung zum Halten der Bildrate, Service-Worker-Cache |
+| Leistung | Kartenübersicht zur Laufzeit statt im Bundle, Spielcode rund 256 kB und three.js rund 132 kB (gzip) in getrennten Paketen, Kachel-Streaming in Web Workern, instanzierte Modelle, Grafikstufen nach Gerät, dynamische Auflösung zum Halten der Bildrate, Service-Worker-Cache |
 | Sicherheit | strenge Content-Security-Policy im Build, keine externen Skripte oder Schriften, einzige erlaubte Fremdadresse ist der Spielstart-Zähler, `no-referrer` |
 | Robustheit | Fehler pro Bild werden abgefangen; bei Wiederholung Absturzdialog mit gesichertem Spielstand; WebGL-Verlust wird erkannt; Rückfallkopie bei beschädigtem Spielstand |
 | Barrierefreiheit | Textgröße, Farbsehschwäche-Paletten, reduzierte Bewegung, sichtbarer Tastaturfokus, frei belegbare Tasten |

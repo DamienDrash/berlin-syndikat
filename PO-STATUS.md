@@ -3,7 +3,7 @@
 **Phase:** 3 (Release-Vorbereitung)
 **Fortschritt:** 97 % (belegt, siehe ROADMAP.md)
 **Roadmap-Status:** Entwurf (2026-12-10) — Übernahme durch Damien steht aus
-**Version:** 1.0.0 (Build siehe `git rev-parse --short HEAD`)
+**Version:** 2.0.0, nur lokal, siehe [CHANGELOG.md](CHANGELOG.md); veröffentlicht ist 1.2.0, das sich im Spiel noch 1.0.0 nennt (Build siehe `git rev-parse --short HEAD`)
 **Vertrieb:** in Entwicklung
 **Plattformen:** Web (Chrome, Edge, Firefox, Safari mit WebGL 2)
 
