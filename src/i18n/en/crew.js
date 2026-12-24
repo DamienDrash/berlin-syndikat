@@ -50,6 +50,8 @@ export default {
   "VERDECKT": "HIDDEN",
   "Das findest du selbst heraus.": "You'll find this one out for yourself.",
   "{n} halten Verbündete. Bündnisse lassen sich lösen.": "{n} held by allies. Pacts can be broken.",
+  "{text} (auf dem Rad)": "{text} (by bike)",
+  "UNRUHIG": "UNEASY",
   "verbündet": "allied",
   "eingebunden": "works for you",
   "besiegt": "beaten",

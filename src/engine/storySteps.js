@@ -353,6 +353,9 @@ const deliver = {
   hud: (r, a, st) => ({ text: a.inRide ? st.text : t('Steig in den Wagen: {text}', { text: st.text }), dist: a.dist, progress: Math.max(0, a.cargo / 100), label: st.cargo ? r.cb.tx(st.cargo) : t('Zustand') })
 };
 
+// Womit man antritt: auf dem gestellten Zweirad oder in irgendeinem Auto
+const mountOf = (st) => (st.ride && ['bike', 'scooter'].includes(st.ride.type) ? 'bike' : 'car');
+
 // Rennen über feste Punkte gegen Fahrer, die demselben Weg folgen
 const race = {
   enter(r, a, st) {
@@ -366,7 +369,7 @@ const race = {
   update(r, a, st, dt) {
     const p = r.player;
     if (a.phase === 'hin') {
-      if (!a.target.snapped || a.dist > 9 || p.inVehicle !== 'car' || !netOf(r, true).lines.length) return;
+      if (!a.target.snapped || a.dist > 9 || p.inVehicle !== mountOf(st) || !netOf(r, true).lines.length) return;
       a.phase = 'start';
       a.rivals = st.rivals.map((o, i) => ({
         ...o, cp: 1, actor: r.addActor(o.who, a.target.x + 3 + i * 3, a.target.z + 3, o.car),
@@ -418,7 +421,7 @@ const race = {
     return sum;
   },
   hud(r, a, st) {
-    if (a.phase === 'hin') return { text: r.player.inVehicle === 'car' ? st.text : t('{text} (im Auto)', { text: st.text }), dist: a.dist };
+    if (a.phase === 'hin') return { text: r.player.inVehicle === mountOf(st) ? st.text : mountOf(st) === 'bike' ? t('{text} (auf dem Rad)', { text: st.text }) : t('{text} (im Auto)', { text: st.text }), dist: a.dist };
     if (a.phase === 'start') return { text: a.count > 0.2 ? t('Start in {n} …', { n: Math.ceil(a.count) }) : t('Los!'), dist: null };
     return { text: t('Punkt {n} von {m} · Platz {p}', { n: a.cp, m: a.points.length - 1, p: a.place }), dist: a.dist, progress: (a.cp - 1) / (a.points.length - 1) };
   }

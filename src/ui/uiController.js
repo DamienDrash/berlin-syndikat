@@ -1509,7 +1509,7 @@ export class UIController {
       html += `<div class="card compact">
         <div class="member-row"><span class="card-title">${m.name}</span><span class="status ${status}">${label}${where}</span></div>
         <div class="member-stats">${role}${TYPE_TXT[m.type] ? ` (${TYPE_TXT[m.type]})` : ''} · ${t('Lvl {lvl} · Kampf {kampf} · Geschick {geschick} · Loyalität', { lvl: m.lvl, kampf: m.kampf, geschick: m.geschick })} <span style="color:${m.loyal < 30 ? 'var(--dirty)' : 'inherit'}">${Math.round(m.loyal)}%</span>${m.wage ? ` · ${t('{v}/Runde', { v: fmtEur(m.wage) })}` : ''}${inc ? ` · ${t('bringt ~{v}/Runde', { v: fmtEur(inc) })}` : ''}</div>
-        ${this.crewInfo && m.per ? `<div class="card-desc">${this.crewInfo(m).join(' · ') || t('Rede im Hinterzimmer mit deinen Leuten, um sie kennenzulernen.')}</div>` : ''}
+        ${this.crewInfo && m.per ? `<div class="card-desc">${m.per.worry && m.per.worry.signs > 1 ? `<span class="pill dirty">${t('UNRUHIG')}</span> ` : ''}${this.crewInfo(m).join(' · ') || t('Rede im Hinterzimmer mit deinen Leuten, um sie kennenzulernen.')}</div>` : ''}
         ${actions ? `<div class="card-actions">${actions}</div>` : ''}
       </div>`;
     });

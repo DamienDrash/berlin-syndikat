@@ -476,7 +476,7 @@ body.mode-city #hotbar-wrap, body.mode-city #action-hud { display: none; }
 .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .card-actions .px-btn { flex: 1; }
 .card-actions .task-select { flex: 1 1 100%; }
-.card-offer { display: grid; grid-template-columns: 48px 1fr; gap: 10px; }
+.card-offer { display: grid; grid-template-columns: 64px 1fr; gap: 10px; }
 .card-offer .portrait { width: 64px; height: 64px; }
 
 .pill { background: var(--paper-2); border: 1px solid var(--paper-line); border-radius: 3px; padding: 1px 7px; color: var(--ink); }

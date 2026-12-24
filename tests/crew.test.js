@@ -129,6 +129,17 @@ describe('Crew: persönliche Aufträge', () => {
   });
 });
 
+describe('Rennen', () => {
+  it('auf dem gestellten Rad tritt man auf dem Rad an, sonst im Auto', () => {
+    const { race } = STEP_KINDS, text = ['Los', 'Go'];
+    const hud = (st, inVehicle) => race.hud({ player: { inVehicle } }, { phase: 'hin', dist: 1 }, { text, ...st }).text;
+    expect(hud({ ride: { type: 'bike' } }, 'bike')).toBe(text);
+    expect(hud({ ride: { type: 'bike' } }, 'car')).not.toBe(text);
+    expect(hud({}, 'car')).toBe(text);
+    expect(hud({}, 'bike')).not.toBe(text);
+  });
+});
+
 describe('KK Reimann', () => {
   let e;
   beforeEach(() => { e = fresh(); e.state.tier = 2; e.setClock(12); });

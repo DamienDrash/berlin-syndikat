@@ -172,6 +172,15 @@ export class Dialog {
     this._mark();
   }
 
+  // Langes Blatt über dem Gespräch: Pfeile, Bild auf/ab und Steuerkreuz blättern, bis das Ende erreicht ist
+  _scroll(d) {
+    const el = [this.q.sheet, ...this.q.sheet.querySelectorAll('.board-sheet')].find((x) => x.scrollHeight > x.clientHeight + 4);
+    if (!el) return false;
+    const y = el.scrollTop;
+    el.scrollTop += d * Math.max(90, el.clientHeight * 0.45);
+    return Math.abs(el.scrollTop - y) > 1;
+  }
+
   _key(e) {
     if (!this.talk || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Tab') return;
@@ -179,11 +188,14 @@ export class Dialog {
     e.stopImmediatePropagation();
     if (e.repeat) return;
     const k = e.key.toLowerCase();
+    if (k === 'pagedown' || k === 'pageup') { this._scroll(k === 'pageup' ? -1 : 1); return; }
+    if (!this.talk.cur.ask && (k === 'arrowdown' || k === 'arrowup') && this._scroll(k === 'arrowup' ? -1 : 1)) return;
     if (this.talk.cur.ask) {
       if (/^[1-9]$/.test(k)) this.choose(Number(k) - 1);
       else if (k === 'arrowdown' || k === 's') this._move(1);
       else if (k === 'arrowup' || k === 'w') this._move(-1);
-      else if (k === 'enter' || k === ' ' || k === 'e') this.choose(this.sel);
+      // auch hier: der auslösende Tastendruck wählt nicht gleich mit
+      else if ((k === 'enter' || k === ' ' || k === 'e') && performance.now() - this._opened >= 220) this.choose(this.sel);
     } else if (k === 's' || k === 'escape') this.skip();
     else if (k === 'enter' || k === ' ' || k === 'e' || k === 'arrowright' || k === 'arrowdown') this.next();
   }
@@ -195,8 +207,8 @@ export class Dialog {
       if (!this.talk) return;
       if (b === 0) { if (this.talk.cur.ask) this.choose(this.sel); else this.next(); }
       else if (b === 3) this.skip();
-      else if (b === 13) this._move(1);
-      else if (b === 12) this._move(-1);
+      else if (b === 13) { if (this.talk.cur.ask) this._move(1); else this._scroll(1); }
+      else if (b === 12) { if (this.talk.cur.ask) this._move(-1); else this._scroll(-1); }
     });
     return true;
   }
