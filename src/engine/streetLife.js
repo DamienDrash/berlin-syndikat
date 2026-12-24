@@ -94,7 +94,7 @@ export class StreetLife {
       if (this.cb.onSellVehicle) this.cb.onSellVehicle(type, chop);
       return true;
     }
-    if (this.world.missions.interact() || (this.folk && this.folk.interact())) return true;
+    if (this.world.missions.interact() || (this.folk && this.folk.interact()) || (this.secrets && this.secrets.interact())) return true;
     const npc = this.nearNpc();
     if (npc && !this.player.inVehicle) {
       this.npcs = this.npcs.filter((n) => n !== npc);
@@ -137,7 +137,7 @@ export class StreetLife {
     if (step) return step;
     const n = this.nearNpc();
     if (n && !this.player.inVehicle) return { action: 'interact', text: t('{name} ansprechen', { name: n.def.name }), anchor: { x: n.x, y: 4.4, z: n.z } };
-    return this.world.missions.vehicleHint();
+    return (this.secrets && this.secrets.hint()) || this.world.missions.vehicleHint();
   }
 
   markers() {
@@ -148,6 +148,7 @@ export class StreetLife {
   }
 
   update(dt, t) {
+    if (this.secrets) this.secrets.update(dt);
     const street = this.world.mode === 'street';
     this.root.visible = street;
     if (!street) return;

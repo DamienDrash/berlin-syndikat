@@ -582,6 +582,8 @@ export class MissionRunner {
       } else if (hit.ped) {
         const killed = this.world.traffic.damagePed(hit.ped, dmg, p.x, p.z);
         if (this.cb.addWanted) this.cb.addWanted(killed ? 0.45 : 0.15);
+      } else if (hit.camera) {
+        this.world.streetLife.secrets.smash(hit.camera);
       } else if (hit.vehicle) {
         const v = hit.vehicle;
         this.world.traffic.damageVehicle(v, dmg * 0.8);
@@ -643,6 +645,7 @@ export class MissionRunner {
     this.enemies.forEach((e) => { if (e.hp > 0) test(e.x, e.z, 0.6, { enemy: e }); });
     this.world.traffic.policeCars.forEach((c) => { if (c.life > 0) test(c.mesh.position.x, c.mesh.position.z, 1.5, { police: c }); });
     this.world.traffic.rayTargets(ox, oz, dx, dz, range, test);
+    if (this.world.streetLife.secrets) this.world.streetLife.secrets.rayTargets(test);
     // Wände halten Kugeln auf
     if (best) {
       const steps = Math.floor(best.t / 2);

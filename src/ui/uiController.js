@@ -503,6 +503,7 @@ export class UIController {
 
   _afterLoad() {
     const s = this.engine.state;
+    if (this.world.streetLife.secrets) this.world.streetLife.secrets.reset();
     this.world.hideout.leave();
     this.world.missions.cancel(true);
     this.world.businessMeshes.forEach((b) => this.world.scene.remove(b.mesh));
@@ -1252,6 +1253,7 @@ export class UIController {
     if (tab === 'missions') html = this._missionsTab();
     else if (tab === 'stories') html = this.story ? this.story.tab((o) => this._card(o)) : '';
     else if (tab === 'me') html = this._meTab();
+    else if (tab === 'secrets') html = this._secretsTab();
     else if (tab === 'crew') html = this._crewTab();
     else if (tab === 'turf') html = this._turfTab();
     else if (tab === 'fronts') html = this._frontsTab();
@@ -1709,6 +1711,18 @@ export class UIController {
       });
     });
     return html;
+  }
+
+  // Geheimes Berlin: Zählung je Bezirk, ohne zu verraten, wo etwas ist
+  _secretsTab() {
+    const e = this.engine, b = e.secrets, total = e.state.districts.length * 5;
+    const rows = e.state.districts.map((d) => {
+      const n = b.brokenIn(d.id), of = b.camerasOf(d.id).length;
+      return this._card({ title: t(d.name), tag: `${n} / ${of}`, tagClass: n === of ? 'green' : '', cls: 'compact',
+        desc: n === of ? t('Blind. Die Fahndung steigt hier dauerhaft langsamer.') : `${'✖ '.repeat(n)}${'◉ '.repeat(of - n)}` });
+    }).join('');
+    return `<div class="section-title">${t('ÜBERWACHUNGSKAMERAS')} · ${b.broken} / ${total}</div>
+      <div class="card-desc">${t('In der Nähe einer Kamera steigt die Fahndung schneller. Ein Stein oder ein Schuss genügt. Ist ein ganzer Bezirk blind, bleibt das ein Vorteil für immer.')}</div>${rows}`;
   }
 
   _logTab() {

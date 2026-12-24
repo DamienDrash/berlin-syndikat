@@ -10,6 +10,7 @@ import { geoToWorld } from '../data/berlinMapGeo.js';
 import { SaveStore, SAVE_VERSION } from './saveStore.js';
 import { Weather } from './weather.js';
 import { StoryBook, freshStory } from './story.js';
+import { SecretBook, freshSecrets } from './secrets.js';
 import { STEP_SECONDS, STEPS_PER_ROUND, stepsOf, clockMinutes, dayOf, minuteOfDay, timeText, spanText, offsetFor } from './gameClock.js';
 import { tx } from '../data/story/dsl.js';
 import { t, eur } from '../i18n/index.js';
@@ -40,6 +41,7 @@ export class GameEngine {
     this.store = callbacks.store || new SaveStore();
     this.state = this._fresh({});
     this.story = new StoryBook(this);
+    this.secrets = new SecretBook(this);
   }
 
   // -------------------------------------------------------------------------
@@ -140,6 +142,7 @@ export class GameEngine {
       tutorial: { seen: {}, done: false },
       playMinutes: 0,
       story: freshStory(),
+      secrets: freshSecrets(),
       garage: [],
       victory: false,
       logs: [t('{boss}, {bg}, steht allein an der {kiez}. Wenig Geld, keine Leute – nur ein Ziel: Berlin.', { boss: bossName, bg: bg.name, kiez: home.name })]
@@ -858,6 +861,7 @@ export class GameEngine {
 
   addWanted(stars) {
     if (stars > 0 && this.isWatched()) stars *= 1.5;
+    if (stars > 0) stars *= this.secrets.wantedMult();
     this.state.wanted = clamp(this.state.wanted + stars, 0, 5);
     if (stars > 0) this.addHeat(stars * 1.2);
   }

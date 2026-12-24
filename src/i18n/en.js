@@ -5,5 +5,6 @@ import data from './en/data.js';
 import shell from './en/shell.js';
 import input from './en/input.js';
 import story from './en/story.js';
+import secrets from './en/secrets.js';
 
-export const EN = { ...data, ...engine, ...shell, ...ui, ...input, ...story };
+export const EN = { ...data, ...engine, ...shell, ...ui, ...input, ...story, ...secrets };

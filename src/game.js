@@ -1,3 +1,4 @@
+import { SecretSites } from './engine/secretSites.js';
 import { DISTRICTS } from './data/gameCatalog.js';
 import { BerlinWorld } from './engine/berlinWorld.js';
 import { GameEngine } from './engine/gameState.js';
@@ -172,6 +173,19 @@ export function startGame() {
     const res = engine.equip(target.id);
     if (ui && res.ok) ui.toast(res.msg, 'info');
   };
+
+  // Geheimes Berlin: Kameras und Verstecktes auf der Straße
+  engine.secrets.where = () => (world.mode === 'street' ? { x: world.player.pos.x, z: world.player.pos.z, district: world.districtAt(world.player.pos.x, world.player.pos.z) } : null);
+  world.streetLife.secrets = new SecretSites(world, engine.secrets, {
+    onCamera: ({ cam, clear, broken, of, respect }) => {
+      const district = t(engine.state.districts.find((d) => d.id === cam.district).name);
+      if (ui) {
+        ui.toast(clear ? t('{district} ist blind: Alle Kameras sind aus, die Fahndung steigt hier ab jetzt langsamer. +{r} Respekt', { district, r: respect })
+          : t('Kamera zerstört: {district} {n} von {m}. +{r} Respekt', { district, n: broken, m: of, r: respect }), 'success');
+        ui.renderAll();
+      }
+    }
+  });
 
   ui = new UIController(engine, world);
   world.applyQuality();

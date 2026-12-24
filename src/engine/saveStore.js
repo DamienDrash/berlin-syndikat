@@ -4,7 +4,7 @@
 import { t } from '../i18n/index.js';
 import { clockMinutes, dayOf, minuteOfDay, offsetFor } from './gameClock.js';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 export const SLOTS = ['auto', '1', '2', '3'];
 const PREFIX = 'berlin_syndikat_slot_';
 const META_KEY = 'berlin_syndikat_slots';
@@ -70,6 +70,12 @@ const MIGRATIONS = {
     s.garage = [];
     s.tutorial = { seen: {}, done: true };   // die Einführung steckt jetzt in Hassans erstem Kapitel
     s.version = 8;
+    return s;
+  },
+  // v8 → v9: Geheimes Berlin, alles noch unentdeckt
+  8: (s, fresh) => {
+    s.secrets = structuredClone(fresh.secrets);
+    s.version = 9;
     return s;
   }
 };
