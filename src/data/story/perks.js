@@ -1,5 +1,17 @@
 // Dauerhafte Folgen der Geschichten. mods wirken wie die der Beamten (GameEngine.mods), daily je Runde.
 export const PERKS = {
+  zwoelf_meinungen: {
+    name: ['Zwölf Meinungen', 'Twelve opinions'], desc: ['Zwölf Bezirke im Bauch. Du hältst mehr aus und bist schneller zu Fuß.', 'Twelve districts in your belly. You can take more and you are faster on foot.'],
+    mods: { hp: 25, foot: 0.06 }
+  },
+  gruene_welle: {
+    name: ['Grüne Welle', 'Green wave'], desc: ['Du weißt, wann jede Ampel umspringt. Verfolger verlieren dich schneller.', 'You know when every light will change. Pursuers lose you faster.'],
+    mods: { wantedDecay: 0.1 }
+  },
+  alte_fahrkarte: {
+    name: ['Die alte Fahrkarte', 'The old ticket'], desc: ['Gilt bis auf Weiteres. Taxifahrer sehen sie an und wollen kein Geld.', 'Valid until further notice. Taxi drivers look at it and won\'t take your money.'],
+    mods: { freeTaxi: true }
+  },
   neukoelln_schweigt: {
     name: ['Neukölln schweigt', 'Neukölln keeps quiet'], desc: ['Aus Neukölln kommen kaum noch Hinweise bei der Polizei an.', 'Hardly any tips reach the police from Neukölln.'],
     mods: { heatDaily: -0.6, wantedDecay: 0.08 }

@@ -2,9 +2,10 @@ import { CAMERAS } from '../data/secrets/cameras.js';
 import { STICKER_SPOTS } from '../data/secrets/finds.js';
 import { TAPES, tapeSpot } from '../data/secrets/tapes.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
+import { EGGS, bearIndex, nextFullMoon, nextVeggieDay } from '../data/secrets/eggs.js';
 
 // Geheimes Berlin: was gefunden und zerstört ist und was es bringt. Ohne Grafik, damit es testbar bleibt.
-export const freshSecrets = () => ({ cams: {}, tapes: {}, stickers: {} });
+export const freshSecrets = () => ({ cams: {}, tapes: {}, stickers: {}, eggs: {} });
 
 export const CAMERA_RANGE = 60;     // Meter, in denen eine heile Kamera mitschreibt
 export const CAMERA_MULT = 1.5;     // so viel schneller steigt dort die Fahndung
@@ -52,6 +53,35 @@ export class SecretBook {
     const respect = FIND_REWARD[site.kind] + (n === of ? SET_REWARD[site.kind] : 0);
     this.engine.state.respect += respect;
     return { site, n, of, complete: n === of, respect };
+  }
+
+  // --- Die fünfzehn Geheimnisse der Stadt -------------------------------------------
+  egg(id) { return this.s.eggs[id] || (this.s.eggs[id] = {}); }
+  eggDone(id) { return Boolean(this.s.eggs[id]?.done); }
+  get eggsDone() { return EGGS.filter((x) => this.eggDone(x.id)).length; }
+
+  // Lage für die Bedingungen in data/secrets/eggs.js
+  now() { const e = this.engine; return { hour: e.clockHour, day: e.clockDay, weather: e.weather.kind }; }
+
+  // Gelüftet: zählt genau einmal, die Wirkung läuft über die Geschichten (story.apply)
+  finishEgg(id, effect = {}) {
+    const s = this.egg(id);
+    if (s.done) return false;
+    s.done = true;
+    this.engine.story.apply(effect);
+    return true;
+  }
+
+  // Schauplatz, an dem der Bär heute steht (Orte werden nachgeladen)
+  bearPlace(day = this.engine.clockDay) {
+    const ids = Object.keys(this.engine.story.places).sort();
+    return ids.length ? this.engine.story.places[ids[bearIndex(day, this.engine.state.weatherSeed || 1, ids.length)]] : null;
+  }
+
+  // Werte für die Platzhalter in den Gerüchten
+  rumorVars(lang) {
+    const day = this.engine.clockDay, p = this.bearPlace();
+    return { moon: nextFullMoon(day), veggie: nextVeggieDay(day), bear: p ? p.name[lang] : '…' };
   }
 
   breakCamera(id) {

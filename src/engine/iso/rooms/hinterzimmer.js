@@ -1,4 +1,5 @@
 import { COLS, PICTURE, PIC_H, PIC_W, TILE } from '../../../data/secrets/spatz.js';
+import { bearKit, catKit, gnomeKit } from '../../eggs/kits.js';
 import { tapeKit } from '../../secretSites.js';
 import * as THREE from 'three';
 import { BERLIN_DISTRICT_POLYGONS, BERLIN_BOUNDS } from '../../../data/berlinMapGeo.js';
@@ -40,7 +41,15 @@ function collection(scene, b, x0, z0) {
   shelf.rotation.y = Math.PI / 4;
   scene.add(g, shelf);
   const c = new THREE.Color();
+  // Mitgebrachtes aus den Geheimnissen: Katze auf dem Sofa, Zwerg an der Tür, kleiner Bär auf dem Ständer
+  const extra = [['katze', catKit(false), x0 + 1.15, 1.0, -2.3, 0.7, 1.15], ['laube', gnomeKit(), x0 + 0.75, 0, 3.1, 0.9, 1.25], ['baer', bearKit(false), -2.55, 1.29, -0.42, Math.PI / 4, 0.27]].map(([id, kit, x, y, z, rot, size]) => {
+    const m = new THREE.Mesh(kit.geometry(), makeSurfaceMaterial());
+    m.position.set(x, y, z); m.rotation.y = rot; m.scale.setScalar(size); m.visible = false;
+    scene.add(m);
+    return [id, m];
+  });
   b.refresh = (flags, secrets) => {
+    extra.forEach(([id, m]) => { m.visible = Boolean(secrets && secrets.eggDone(id)); });
     const has = (kind, i) => Boolean(secrets && (kind === 'tape' ? secrets.s.tapes[`tape${i + 1}`] : secrets.s.stickers[`spatz${i + 1}`]));
     tapes.forEach((m, i) => { m.visible = has('tape', i); });
     for (let y = 0; y < PIC_H; y++) for (let x = 0; x < PIC_W; x++) {

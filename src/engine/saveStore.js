@@ -4,7 +4,7 @@
 import { t } from '../i18n/index.js';
 import { clockMinutes, dayOf, minuteOfDay, offsetFor } from './gameClock.js';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 export const SLOTS = ['auto', '1', '2', '3'];
 const PREFIX = 'berlin_syndikat_slot_';
 const META_KEY = 'berlin_syndikat_slots';
@@ -76,6 +76,12 @@ const MIGRATIONS = {
   8: (s, fresh) => {
     s.secrets = structuredClone(fresh.secrets);
     s.version = 9;
+    return s;
+  },
+  // v9 → v10: die fünfzehn Geheimnisse der Stadt
+  9: (s, fresh) => {
+    s.secrets.eggs = structuredClone(fresh.secrets.eggs);
+    s.version = 10;
     return s;
   }
 };

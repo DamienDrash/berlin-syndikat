@@ -1,4 +1,5 @@
 import { COLS, PICTURE, PIC_H, PIC_W, SPATZ, TILE } from '../data/secrets/spatz.js';
+import { CODE, EGGS } from '../data/secrets/eggs.js';
 import { TAPES } from '../data/secrets/tapes.js';
 import { STICKER_SITES, TAPE_SITES } from '../engine/secrets.js';
 import { tx } from '../data/story/dsl.js';
@@ -1741,7 +1742,14 @@ export class UIController {
       const on = b.has(x), d = t(e.state.districts.find((o) => o.id === x.district).name);
       return this._card({ title: on ? TAPES[x.i].name : t('Unbekanntes Band'), tag: d, tagClass: on ? 'green' : '', cls: 'compact', desc: on ? tx(TAPES[x.i].note) : near(x) });
     }).join('')}`;
-    return `${spatz}${tapes}<div class="section-title">${t('ÜBERWACHUNGSKAMERAS')} · ${b.broken} / ${total}</div>
+    // Gerüchte: nur Andeutungen, solange das Geheimnis nicht gelüftet ist
+    const vars = b.rumorVars(LANG === 'en' ? 1 : 0), fill = (s) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+    const rumors = `<div class="section-title">${t('GERÜCHTE')} · ${b.eggsDone} / ${EGGS.length}</div>${EGGS.map((x) => {
+      const on = b.eggDone(x.id), s = b.s.eggs[x.id] || {};
+      const extra = x.id === 'zahlen' && s.heard && !on ? `<br><b>${CODE.join(' – ')}</b>` : x.id === 'doener' && s.n && !on ? `<br>${t('Buden probiert: {n} von 12', { n: Object.keys(s.n).length })}` : '';
+      return this._card({ title: on ? tx(x.name) : t('Gerücht'), tag: on ? t('GELÜFTET') : '', tagClass: on ? 'green' : '', cls: 'compact', desc: (on ? tx(x.after) : fill(tx(x.rumor))) + extra });
+    }).join('')}`;
+    return `${rumors}${spatz}${tapes}<div class="section-title">${t('ÜBERWACHUNGSKAMERAS')} · ${b.broken} / ${total}</div>
       <div class="card-desc">${t('In der Nähe einer Kamera steigt die Fahndung schneller. Ein Stein oder ein Schuss genügt. Ist ein ganzer Bezirk blind, bleibt das ein Vorteil für immer.')}</div>${rows}`;
   }
 

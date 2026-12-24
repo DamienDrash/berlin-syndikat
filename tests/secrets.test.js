@@ -4,6 +4,12 @@ import { CAMERA_SITES, CAMERA_MULT, CLEAR_MULT, FIND_SITES, STICKER_SITES, TAPE_
 import { TAPES } from '../src/data/secrets/tapes.js';
 import { PICTURE, PIC_H, PIC_W, SPATZ, stickerPixels } from '../src/data/secrets/spatz.js';
 import { migrate, SAVE_VERSION } from '../src/engine/saveStore.js';
+import { CAT_SPOTS, CODE, DOENER, EGGS, WHEN, bearIndex, catSpot } from '../src/data/secrets/eggs.js';
+import { EGG_CAST, LETTERS, LINES, STANDS, standLines } from '../src/data/secrets/eggTexts.js';
+import { WEATHER } from '../src/engine/weather.js';
+import { Talk } from '../src/engine/talk.js';
+import { PLACES } from '../src/data/story/places.js';
+import { PERKS } from '../src/data/story/perks.js';
 
 const fresh = () => new GameEngine({});
 
@@ -85,5 +91,86 @@ describe('Geheimes Berlin: Sammelreihen', () => {
     expect(res[11].respect).toBeGreaterThan(res[0].respect);
     expect(e.secrets.take(TAPE_SITES[0].id)).toBeNull();
     expect(e.state.respect - before).toBe(res.reduce((s, r) => s + r.respect, 0));
+  });
+});
+
+describe('Geheimes Berlin: fünfzehn Geheimnisse', () => {
+  const HOURS = Array.from({ length: 48 }, (_, i) => i / 2), KINDS = Object.keys(WEATHER);
+  const noRepeat = (list) => new Set(list).size === list.length;
+
+  it('jedes hat Namen, Gerücht und Nachsatz in beiden Sprachen und kann eintreten', () => {
+    expect(EGGS).toHaveLength(15);
+    expect(noRepeat(EGGS.map((x) => x.id))).toBe(true);
+    EGGS.forEach((x) => {
+      [x.name, x.rumor, x.after].forEach((p) => { expect(p, x.id).toHaveLength(2); expect(p[0] && p[1], x.id).toBeTruthy(); });
+      const some = Array.from({ length: 24 }, (_, d) => d + 1).some((day) => HOURS.some((hour) => KINDS.some((weather) => WHEN[x.id]({ hour, day, weather }))));
+      expect(some, x.id).toBe(true);
+    });
+  });
+
+  it('eine Bude je Bezirk, die Katze ist an jedem Platz einmal zu finden', () => {
+    const e = fresh();
+    expect(DOENER.map((d) => d.district).sort()).toEqual(e.state.districts.map((d) => d.id).sort());
+    expect(STANDS).toHaveLength(12);
+    const spots = new Set(HOURS.flatMap((hour) => KINDS.map((weather) => catSpot({ hour, weather }))));
+    expect(spots.size).toBe(CAT_SPOTS.length);
+  });
+
+  it('der Bär wiederholt keinen Ort, bis alle dran waren', () => {
+    [79, 58, 30].forEach((n) => expect(noRepeat(Array.from({ length: n }, (_, d) => bearIndex(d + 1, 4294967295, n))), String(n)).toBe(true));
+    const e = fresh();
+    expect(e.secrets.bearPlace()).toBeNull();
+    e.story.attach({ PLACES, ARCS: [], FOLK: [] });
+    expect(e.secrets.bearPlace().name).toHaveLength(2);
+    expect(e.secrets.rumorVars(0)).toMatchObject({ moon: 4, veggie: 6 });
+  });
+
+  it('die Zahlen ergeben den Straßennamen', () => {
+    expect(CODE.map((n) => String.fromCharCode(64 + n)).join('')).toBe('KRANZALLEE');
+  });
+
+  // Alle Gespräche in allen Zweigen: enden immer, kurze Sprechblasen, nur bekannte Figuren und Wirkungen
+  it('jedes Gespräch endet in jedem Zweig', () => {
+    const talks = { ...LINES, ...Object.fromEntries(LETTERS.map((l, i) => [`brief${i}`, l])), ...Object.fromEntries(STANDS.flatMap((_, i) => [[`bude${i}`, standLines(i, false, false)], [`satt${i}`, standLines(i, true, true)]])) };
+    const finished = new Set();
+    Object.entries(talks).forEach(([id, lines]) => {
+      const run = (path) => {
+        const seen = [];
+        const talk = new Talk(lines, { test: () => path.length % 2 === 0, canPay: () => true, apply: (f) => { if (f.finish) { finished.add(f.finish[0]); expect(f.finish[1].perk ? PERKS[f.finish[1].perk] : true, id).toBeTruthy(); } } });
+        let i = 0, guard = 0;
+        while (!talk.done) {
+          expect(guard++, id).toBeLessThan(80);
+          if (talk.cur.ask) { talk.cur.ask.forEach((o) => expect(o.t[0] && o.t[1], id).toBeTruthy()); seen.push(talk.cur.ask.length); talk.choose(Math.min(path[i++] ?? talk.cur.ask.length - 1, talk.cur.ask.length - 1)); continue; }
+          const c = talk.cur;
+          expect(c.t[0] && c.t[1], id).toBeTruthy();
+          if (c.who && c.who !== 'ich') expect(EGG_CAST[c.who], `${id}: ${c.who}`).toBeTruthy();
+          expect(c.t[0].split(/[.!?…]+[“"]?(?=\s|$)/).filter((x) => x.trim()).length, `${id}: ${c.t[0]}`).toBeLessThanOrEqual(4);
+          talk.next();
+        }
+        return seen;
+      };
+      run([]);
+      [0, 1, 2, 3].forEach((a) => { run([a]); run([a, 0, 0, 0, 0]); });
+    });
+    // Katze und Bär lüften sich ohne Gespräch
+    expect([...finished].sort()).toEqual(EGGS.map((x) => x.id).filter((x) => !['katze', 'baer'].includes(x)).sort());
+  });
+
+  it('ein Geheimnis zählt genau einmal, die Vorteile wirken', () => {
+    const e = fresh(), hp = e.maxHp(), foot = e.footMult(), r = e.state.respect;
+    expect(e.secrets.finishEgg('doener', { perk: 'zwoelf_meinungen', respect: 30 })).toBe(true);
+    expect(e.secrets.finishEgg('doener', { perk: 'zwoelf_meinungen', respect: 30 })).toBe(false);
+    expect([e.maxHp() - hp, e.state.respect - r, e.secrets.eggsDone]).toEqual([25, 30, 1]);
+    expect(e.footMult()).toBeGreaterThan(foot);
+    expect(e.mods().freeTaxi).toBe(false);
+    e.secrets.finishEgg('zug', { perk: 'alte_fahrkarte' });
+    expect(e.mods().freeTaxi).toBe(true);
+  });
+
+  it('ein Stand der Version 9 behält Kameras und Bänder und bekommt die Geheimnisse dazu', () => {
+    const s = JSON.parse(JSON.stringify(fresh().state));
+    s.version = 9; delete s.secrets.eggs; s.secrets.tapes.tape3 = true; s.secrets.cams.x = true;
+    const m = migrate(s, () => fresh().createInitialState?.() ?? fresh().state);
+    expect(m).toMatchObject({ version: SAVE_VERSION, secrets: { tapes: { tape3: true }, cams: { x: true }, eggs: {} } });
   });
 });

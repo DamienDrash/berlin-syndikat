@@ -103,6 +103,14 @@ export class StoryBook {
     if (f.news) { story.news.unshift({ t: f.news, day: e.clockDay }); story.news.length = Math.min(story.news.length, 30); }
   }
 
+  // Summe eines einzelnen Werts aus den Vorteilen (läuft jedes Bild, daher ohne neue Objekte)
+  perkSum(key) {
+    let sum = 0;
+    const perks = this.engine.state.story?.perks || [];
+    for (let i = 0; i < perks.length; i++) sum += PERKS[perks[i]]?.mods?.[key] || 0;
+    return sum;
+  }
+
   perkMods(m) {
     const story = this.engine.state.story;
     if (!story) return m;

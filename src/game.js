@@ -180,7 +180,7 @@ export function startGame() {
   // Geheimes Berlin: Kameras und Verstecktes auf der Straße
   engine.secrets.where = () => (world.mode === 'street' ? { x: world.player.pos.x, z: world.player.pos.z, district: world.districtAt(world.player.pos.x, world.player.pos.z) } : null);
   world.streetLife.secrets = new SecretSites(world, engine.secrets, {
-    onReset: () => { sfx.tapes = engine.secrets.found('tape').map((x) => x.i); sfx.tapeAt = 0; },
+    onReset: () => { if (world.streetLife.eggs) world.streetLife.eggs.reset(); sfx.tapes = engine.secrets.found('tape').map((x) => x.i); sfx.tapeAt = 0; },
     onFind: ({ site, n, of, complete, respect }) => {
       const tape = site.kind === 'tape';
       sfx.tapes = engine.secrets.found('tape').map((x) => x.i);
@@ -201,9 +201,6 @@ export function startGame() {
       }
     }
   });
-
-  // Bauwerke ohne Grundriss in der Karte kommen nach; das Spiel läuft auch ohne sie
-  import('./engine/secretPlaces.js').then(({ SecretPlaces }) => { world.streetLife.places = new SecretPlaces(world); }).catch((err) => reporter.capture(err, { source: 'orte' }));
 
   ui = new UIController(engine, world);
   world.applyQuality();
@@ -390,6 +387,9 @@ export function startGame() {
   }
 
   story.load().catch((err) => reporter.capture(err, { source: 'geschichten' }));
+  // Bauwerke ohne Grundriss in der Karte und die Geheimnisse der Stadt kommen nach; das Spiel läuft auch ohne sie
+  import('./engine/secretPlaces.js').then(({ SecretPlaces }) => { world.streetLife.places = new SecretPlaces(world); }).catch((err) => reporter.capture(err, { source: 'orte' }));
+  import('./engine/eggs/index.js').then(({ Eggs }) => { world.streetLife.eggs = new Eggs({ world, engine, ui, story }); }).catch((err) => reporter.capture(err, { source: 'geheimnisse' }));
   if (shotPreset) { shell.inGame = true; shell._syncPause(); } else shell.boot();
   requestAnimationFrame(animate);
 }

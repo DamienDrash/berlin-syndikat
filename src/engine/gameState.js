@@ -257,7 +257,7 @@ export class GameEngine {
   }
 
   mods() {
-    const m = { wantedDecay: 0, frontHeat: 0, raidWarn: 0, racketMult: 0, launderMult: 0, heatGrowth: 0, heatDaily: 0, jailMult: 0, bailMult: 0, blocksIndictment: false, dealMult: 0, chopMult: 0, crewLoyal: 0, rivalCalm: 0, lawyerFree: false, frontCost: 0, cleanMult: 0, policeMult: 0, respectDaily: 0 };
+    const m = { wantedDecay: 0, frontHeat: 0, raidWarn: 0, racketMult: 0, launderMult: 0, heatGrowth: 0, heatDaily: 0, jailMult: 0, bailMult: 0, blocksIndictment: false, dealMult: 0, chopMult: 0, crewLoyal: 0, rivalCalm: 0, lawyerFree: false, frontCost: 0, cleanMult: 0, policeMult: 0, respectDaily: 0, hp: 0, foot: 0, freeTaxi: false };
     Object.entries(this.state.officials).forEach(([id, o]) => {
       const def = OFFICIALS.find((x) => x.id === id);
       if (!def || o.loyal <= 0) return;
@@ -406,10 +406,10 @@ export class GameEngine {
   // -------------------------------------------------------------------------
   attr(id) { return this.state.player.attrs[id] || ATTR_START; }
   background() { return BACKGROUNDS.find((b) => b.id === this.state.player.background) || BACKGROUNDS[1]; }
-  maxHp() { return 100 + (this.attr('ausdauer') - 3) * 8; }
+  maxHp() { return 100 + (this.attr('ausdauer') - 3) * 8 + this.story.perkSum('hp'); }
   meleeMult() { return (1 + (this.attr('kampf') - 3) * 0.07) * (this.isWeak() ? 0.7 : 1); }
   driveMult() { return 1 + (this.attr('fahren') - 3) * 0.03; }
-  footMult() { return (1 + (this.attr('ausdauer') - 3) * 0.015) * (this.isWeak() ? 0.8 : 1); }
+  footMult() { return (1 + (this.attr('ausdauer') - 3) * 0.015 + this.story.perkSum('foot')) * (this.isWeak() ? 0.8 : 1); }
   crackMult() { return Math.max(0.3, 1 - (this.attr('knacken') - 3) * 0.06); }
   alarmChance() { return clamp(0.55 - this.attr('knacken') * 0.035, 0.05, 0.6); }
   charismaDiscount() {

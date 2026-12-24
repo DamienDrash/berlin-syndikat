@@ -312,7 +312,7 @@ class PixelSound {
     const tick = () => {
       if (!this.music) return;
       const m = this.music;
-      let st = this.station ? RADIO[this.station] : null;
+      let st = this.special || (this.station ? RADIO[this.station] : null);   // special: eigene Musik eines Geheimnisses
       if (st && st.style === 'tape') st = { ...TAPES[this.tapes[this.tapeAt % this.tapes.length] ?? 0], style: 'tape' };
       const s16 = 60 / (st ? st.bpm : 84 + m.intensity * 18) / 4;
       while (m.next < ctx.currentTime + 0.25) {

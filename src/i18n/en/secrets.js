@@ -1,6 +1,10 @@
 // Geheimes Berlin
 export default {
   "Geheimes": "Secrets",
+  "GERÜCHTE": "RUMOURS",
+  "Gerücht": "Rumour",
+  "GELÜFTET": "UNCOVERED",
+  "Buden probiert: {n} von 12": "Stands tried: {n} of 12",
   "Mixtape": "Mixtape",
   "MIXTAPES": "MIXTAPES",
   "Mixtape einstecken": "Pocket the mixtape",

@@ -155,7 +155,7 @@ export class StoryUi {
     const place = this.book.place(a.target.id), km = a.dist / 1000;
     this.talk([
       ERZ(`${place.name[0]}. Das sind ${km.toFixed(1).replace('.', ',')} Kilometer.`, `${place.name[1]}. That's ${km.toFixed(1)} kilometres.`),
-      ask(opt('Taxi rufen', 'Call a taxi', [], { cost: TAXI, fx: { ride: a.target.id } }), opt('Ich komm schon hin', 'I\'ll get there myself'))
+      ask(opt('Taxi rufen', 'Call a taxi', [], { cost: this.engine.mods().freeTaxi ? 0 : TAXI, fx: { ride: a.target.id } }), opt('Ich komm schon hin', 'I\'ll get there myself'))
     ]);
     const go = this.dialog.done;
     this.dialog.done = () => {

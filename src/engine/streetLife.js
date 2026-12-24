@@ -94,7 +94,7 @@ export class StreetLife {
       if (this.cb.onSellVehicle) this.cb.onSellVehicle(type, chop);
       return true;
     }
-    if (this.world.missions.interact() || (this.folk && this.folk.interact()) || (this.secrets && this.secrets.interact())) return true;
+    if (this.world.missions.interact() || (this.folk && this.folk.interact()) || (this.eggs && this.eggs.interact()) || (this.secrets && this.secrets.interact())) return true;
     const npc = this.nearNpc();
     if (npc && !this.player.inVehicle) {
       this.npcs = this.npcs.filter((n) => n !== npc);
@@ -135,6 +135,8 @@ export class StreetLife {
     if (this.player.inVehicle && this.player.stolen && this.nearChop()) return { action: 'interact', text: t('Fahrzeug beim Hehler verkaufen') };
     const step = this.world.missions.stepHint() || (this.storyHint && this.storyHint());
     if (step) return step;
+    const egg = this.eggs && this.eggs.hint();
+    if (egg) return egg;
     const n = this.nearNpc();
     if (n && !this.player.inVehicle) return { action: 'interact', text: t('{name} ansprechen', { name: n.def.name }), anchor: { x: n.x, y: 4.4, z: n.z } };
     return (this.secrets && this.secrets.hint()) || this.world.missions.vehicleHint();
@@ -150,6 +152,7 @@ export class StreetLife {
   update(dt, t) {
     if (this.secrets) this.secrets.update(dt);
     if (this.places && this.world.mode === 'street') this.places.update(dt);
+    if (this.eggs) this.eggs.update(dt, t);
     const street = this.world.mode === 'street';
     this.root.visible = street;
     if (!street) return;
