@@ -12,6 +12,7 @@ import { sfx } from '../src/engine/sound.js';
 import { WEATHER } from '../src/engine/weather.js';
 import { geoToWorld } from '../src/data/berlinMapGeo.js';
 import { migrate, SAVE_VERSION } from '../src/engine/saveStore.js';
+import { StoryUi } from '../src/ui/storyUi.js';
 import { makeEngine, playChapter } from './helpers.js';
 import { streetNet, nearest, ways } from '../tools/intro_spots.mjs';
 
@@ -374,6 +375,45 @@ describe('Geschichten: Spielstand', () => {
     expect(e.mods().rivalCalm).toBeCloseTo(0.35);
     e.story.apply({ unperk: 'aziz_friede', perk: 'aziz_bruch' });
     expect(e.mods().rivalCalm).toBeCloseTo(-0.25);
+  });
+});
+
+describe('Geschichten: lange Fahrten', () => {
+  const trip = ({ dist = 9000, wanted = 0, type = 'drive', known = null } = {}) => {
+    const ui = Object.create(StoryUi.prototype), a = { job: { story: 'overbeck', name: 'x' }, step: { type }, stepIdx: 1, inRide: true, target: { x: 0, z: 0, id: 'herzberg' }, dist };
+    const p = { inVehicle: 'car', heading: 0, pos: { x: dist, z: 0 }, face() {}, teleport(x, z) { this.pos = { x, z }; } };
+    const state = { wanted }, said = [], skipped = [];
+    Object.assign(ui, { world: { missions: { active: a }, player: p, pendingSnap: false }, engine: { state, skipMinutes: (m) => skipped.push(m) }, book: { ride: null }, dialog: {}, _known: known || undefined, talk: (l) => said.push(l) });
+    const drive = (m) => { for (let i = 0; i < m; i += 20) { p.pos.x -= 20; a.dist = p.pos.x; ui._offerSkip(); } };
+    return { ui, a, p, said, skipped, state, drive };
+  };
+
+  it('nach den ersten Metern kommt genau ein Angebot', () => {
+    const q = trip();
+    q.drive(200); expect(q.said.length).toBe(0);
+    q.drive(400); expect(q.said.length).toBe(1);
+    q.drive(2000); expect(q.said.length).toBe(1);
+  });
+
+  it('kurze Fahrten und Verfolgungen bekommen keines, ein zweiter Anlauf sofort', () => {
+    const short = trip({ dist: 2500 }); short.drive(1500); expect(short.said.length).toBe(0);
+    const hot = trip({ wanted: 1 }); hot.drive(3000); expect(hot.said.length).toBe(0);
+    const dent = trip({ wanted: 0.5 }); dent.drive(600); expect(dent.said.length).toBe(1);
+    const lost = trip({ wanted: 2 }); lost.drive(1000); lost.state.wanted = 0.4; lost.drive(40); expect(lost.said.length).toBe(1);
+    const again = trip({ known: new Set(['overbeck:x:1']) }); again.drive(80); expect(again.said.length).toBe(1);
+  });
+
+  it('auch der Weg zum nächsten Gespräch zählt, Rennen und Verfolgungen bleiben ganz', () => {
+    const talk = trip({ dist: 3800, type: 'talk' }); talk.drive(600); expect(talk.said.length).toBe(1);
+    ['race', 'tail', 'chase', 'escort'].forEach((type) => { const q = trip({ type }); q.drive(2000); expect(q.said.length, type).toBe(0); });
+  });
+
+  it('Vorspulen setzt den Wagen 900 m vors Ziel und lässt die Uhr vorrücken', () => {
+    const q = trip(); q.drive(1200);
+    q.ui.book.ride = 'skip'; q.ui.dialog.done();
+    expect(Math.hypot(q.p.pos.x, q.p.pos.z)).toBeCloseTo(900);
+    expect(q.ui.world.pendingSnap).toBe(true);
+    expect(q.skipped[0]).toBeGreaterThan(10);
   });
 });
 

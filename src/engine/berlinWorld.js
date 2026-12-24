@@ -1106,6 +1106,12 @@ export class BerlinWorld {
     if (this.pendingSnap && this.tiles.isSettledAt(this.player.pos.x, this.player.pos.z)) {
       const p = this.tiles.nearestRoadPoint(this.player.pos.x, this.player.pos.z, 5);
       if (p) this.player.teleport(p.x, p.z);
+      // Im Wagen angekommen: in Fahrtrichtung zum Ziel auf der Straße stehen
+      if (p && this.snapToward && this.player.inVehicle) {
+        const ahead = p.dx * (this.snapToward.x - p.x) + p.dz * (this.snapToward.z - p.z) >= 0 ? 1 : -1;
+        this.player.face(Math.atan2(p.dx * ahead, p.dz * ahead));
+      }
+      this.snapToward = null;
       this.pendingSnap = false;
       this._orientToStreet();
       if (this.cb.onPlayerMove) this.cb.onPlayerMove(this.getPlayerLocationInfo());

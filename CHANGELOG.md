@@ -6,6 +6,17 @@ Die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/): die erste
 und Funktionen, die dritte für Fehlerbehebungen. Die Nummern 1.1.0 und 1.2.0 wurden am 24.12.2026 nachträglich vergeben; im Spiel
 stand bei beiden noch 1.0.0.
 
+## 2.1.0 – 24.12.2026
+
+### Neu
+
+- **Lange Fahrten vorspulen:** Auf Wegen über drei Kilometer in den Geschichten, auch zum nächsten Gespräch, bietet das Spiel nach den ersten Metern an, bis kurz vors Ziel vorzuspulen. Wagen, Fracht und Schäden bleiben, wie sie sind; die Uhr rückt vor. Wer verfolgt wird, muss erst abhängen.
+
+### Behoben
+
+- Bereitgestellte Wagen halten auf langen Fahrten mehr aus, wie bisher schon bei Lieferungen.
+- Mehmets erste Schicht stellt das Taxi auf allen Teilstrecken bereit, auch nach Haft oder Krankenhaus, und es hält mehr aus.
+
 ## 2.0.0 – 24.12.2026
 
 Aus dem Aufbauspiel mit Straßenaufträgen wird ein Spiel mit Geschichten, eigenen Figuren und einem Ende. Alte Spielstände werden übernommen.

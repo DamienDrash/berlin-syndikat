@@ -19,6 +19,7 @@ import { t, eur } from '../i18n/index.js';
 CONTACTS.forEach((c) => { const who = CONTACT_CAST[c.id]; if (who) FACES.set(c.name.split(' (')[0], faceOf(CAST[who === 'lena' ? 'lena_stimme' : who])); });
 
 const TAXI = 40;
+const SKIP_FROM = 3000, SKIP_AFTER = 300, SKIP_TO = 900;   // Meter: lange Fahrt, Angebot nach, Rest nach dem Vorspulen
 const TAXI_FROM = 1300;       // ab dieser Entfernung (Meter) bietet sich ein Taxi an
 const OWN_WAY = ['deliver', 'race', 'drive'];   // hier fährt man selbst, solange ein Wagen bereitsteht
 const WEATHER_TXT = { klar: t('klarem Himmel'), bewoelkt: t('bedecktem Himmel'), regen: t('Regen'), gewitter: t('Gewitter'), nebel: t('Nebel'), schnee: t('Schnee') };
@@ -149,7 +150,7 @@ export class StoryUi {
     const w = this.world, street = w.mode === 'street' && !w.hideout.active;
     this.speech.update(this.open ? 0 : dt, street && !this.ui.journalOpen, this.ui._hint ? 62 : 0);
     this.folk.update(w.paused ? 0 : dt, elapsed, street);
-    if (street && !this.open && !w.paused) this._offerTaxi();
+    if (street && !this.open && !w.paused) { this._offerTaxi(); this._offerSkip(); }
   }
 
   // Ferne Ziele: einmal je Ziel ein Taxi anbieten. Nicht, wenn man den Wagen daneben fahren soll
@@ -174,6 +175,51 @@ export class StoryUi {
       if (go) go();
       if (this.book.ride) { this.book.ride = null; this._ride(place, km); }
     };
+  }
+
+  // Lange Fahrten: Nach den ersten Metern kann man bis kurz vors Ziel vorspulen. Wer nach Haft oder
+  // Krankenhaus noch einmal losfährt, bekommt das Angebot sofort.
+  _offerSkip() {
+    const w = this.world, a = w.missions.active, p = w.player;
+    if (!a || !a.job.story || !a.target || !p.inVehicle || w.pendingSnap) return;
+    // Auch der Weg zum nächsten Gespräch zählt; nur wo die Strecke selbst die Aufgabe ist, bleibt sie ganz
+    if (['race', 'tail', 'chase', 'evade'].includes(a.step.type) || (a.step.type === 'escort' && a.phase !== 'hin')) return;
+    if (!a.target.id && !['drive', 'deliver'].includes(a.step.type)) return;
+    if (a.step.type === 'deliver' && !a.inRide) return;
+    const key = `${a.job.story}:${a.job.name}:${a.stepIdx}`, q = p.pos;
+    if (this._trip?.a !== a || this._trip.key !== key) this._trip = { a, key, far: 0, way: 0, x: q.x, z: q.z, asked: false };
+    const trip = this._trip, step = Math.hypot(q.x - trip.x, q.z - trip.z);
+    if (step < 60) trip.way += step;
+    Object.assign(trip, { x: q.x, z: q.z, far: Math.max(trip.far, a.dist || 0) });
+    this._known ||= new Set();
+    if (trip.asked || trip.far < SKIP_FROM || a.dist < SKIP_TO * 1.6 || trip.way < (this._known.has(key) ? 30 : SKIP_AFTER)) return;
+    if (this.engine.state.wanted >= 1) return;       // ab einem vollen Stern erst abhängen; Blechschaden zählt nicht
+    trip.asked = true;
+    this._known.add(key);
+    const km = (a.dist / 1000).toFixed(1);
+    this.talk([
+      ERZ(`Noch ${km.replace('.', ',')} Kilometer.`, `${km} kilometres to go.`),
+      ask(opt('Vorspulen bis kurz vors Ziel', 'Skip ahead to just before the destination', [], { fx: { ride: 'skip' } }), opt('Selbst fahren', 'Drive it myself'))
+    ]);
+    const go = this.dialog.done;
+    this.dialog.done = () => {
+      if (go) go();
+      if (this.book.ride) { this.book.ride = null; this._skip(a); }
+    };
+  }
+
+  // Wagen, Fracht und Schäden bleiben, wie sie sind; nur Weg und Uhr rücken vor
+  _skip(a) {
+    const w = this.world, p = w.player, to = a.target;
+    if (w.missions.active !== a || !to || !p.inVehicle) return;
+    const dx = p.pos.x - to.x, dz = p.pos.z - to.z, d = Math.hypot(dx, dz);
+    if (d <= SKIP_TO) return;
+    if (w.go) w.go.stop();
+    p.face(p.heading);
+    p.teleport(to.x + dx / d * SKIP_TO, to.z + dz / d * SKIP_TO);
+    w.snapToward = { x: to.x, z: to.z };
+    w.pendingSnap = true;
+    this.engine.skipMinutes(4 + (d - SKIP_TO) / 1000 * 2);
   }
 
   // Ort des Abschnitts davor, falls man weit davon entfernt ist und von dort aus kürzer fährt

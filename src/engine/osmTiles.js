@@ -286,7 +286,7 @@ export class OsmTileManager {
         const p = r.pts;
         for (let i = 0; i < p.length; i += 2) {
           const d = Math.hypot(p[i] - x, p[i + 1] - z);
-          if (d < bestD) { bestD = d; best = { x: p[i], z: p[i + 1], w: r.w }; }
+          if (d < bestD) { const j = i + 3 < p.length ? i + 2 : i - 2; bestD = d; best = { x: p[i], z: p[i + 1], w: r.w, dx: (p[j] ?? p[i]) - p[i], dz: (p[j + 1] ?? p[i + 1]) - p[i + 1] }; }
         }
       });
     });
