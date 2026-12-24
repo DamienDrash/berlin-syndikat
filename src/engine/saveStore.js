@@ -4,7 +4,7 @@
 import { t } from '../i18n/index.js';
 import { clockMinutes, dayOf, minuteOfDay, offsetFor } from './gameClock.js';
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 export const SLOTS = ['auto', '1', '2', '3'];
 const PREFIX = 'berlin_syndikat_slot_';
 const META_KEY = 'berlin_syndikat_slots';
@@ -82,6 +82,12 @@ const MIGRATIONS = {
   9: (s, fresh) => {
     s.secrets.eggs = structuredClone(fresh.secrets.eggs);
     s.version = 10;
+    return s;
+  },
+  // v10 → v11: das Gedächtnis der Straße (Ereignisse, Taten, Markt)
+  10: (s, fresh) => {
+    s.street = structuredClone(fresh.street);
+    s.version = 11;
     return s;
   }
 };

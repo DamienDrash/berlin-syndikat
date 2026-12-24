@@ -285,5 +285,7 @@ export default {
   "{h} h {m} min": "{h} h {m} min",
   "Aktion": "Action",
   "Zurück auf die Straße": "Back to the street",
-  "Nicht jetzt: Erst Auftrag beenden und Verfolger abhängen.": "Not now: finish your job and lose the cops first."
+  "Nicht jetzt: Erst Auftrag beenden und Verfolger abhängen.": "Not now: finish your job and lose the cops first.",
+  "Mehr kannst du nicht unterbringen.": "You can't carry any more.",
+  "Davon hast du nichts mehr.": "You've none of that left."
 };

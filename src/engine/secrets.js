@@ -89,6 +89,7 @@ export class SecretBook {
     if (!c || this.s.cams[id]) return null;
     this.s.cams[id] = true;
     const clear = this.isClear(c.district);
+    this.engine.street.note('kamera', c.district);
     this.engine.state.respect += REWARD + (clear ? CLEAR_REWARD : 0);
     return { cam: c, clear, broken: this.brokenIn(c.district), of: this.camerasOf(c.district).length, respect: REWARD + (clear ? CLEAR_REWARD : 0) };
   }

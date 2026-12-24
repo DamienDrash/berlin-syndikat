@@ -59,6 +59,7 @@ Texts are written in German in the catalogue; add the English translation of eve
 Secrets ("eggs") have an entry in `src/data/secrets/eggs.js` (name, rumour, epilogue, condition in `WHEN`), their dialogue in
 `eggTexts.js` and a small class in `src/engine/eggs/index.js` with `where()`, `start()`, `tick(dt)`, `hint()`, `use()` and `stop()`.
 Anything you hear must also be visible, and motion must respect `settings.values.reduceMotion`. The rumour hints, it never explains.
+The maintainer keeps the full list of solutions privately, outside this repository.
 Please keep solutions out of issues, pull request titles, commit messages, the README and screenshots.
 
 ## Writing a story

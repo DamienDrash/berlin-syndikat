@@ -1,6 +1,6 @@
 import {
   TIERS, DISTRICTS, RIVALS, KIEZE, RIVAL_START_KIEZE, CREW_ROLES, CREW_NAMES, CREW_NICKS,
-  CREW_OPS, RACKETS, RACKET_SLOTS, FRONTS, OFFICIALS, EVENTS, VICTORY
+  CREW_OPS, RACKETS, RACKET_SLOTS, FRONTS, OFFICIALS, VICTORY
 } from '../data/gameCatalog.js';
 import {
   ATTRS, ATTR_START, ATTR_MAX, BACKGROUNDS, WEAPONS, ARMOR, VEHICLE_STATS, CONTACTS, STREET_NPCS, MISSIONS,
@@ -11,6 +11,7 @@ import { SaveStore, SAVE_VERSION } from './saveStore.js';
 import { Weather } from './weather.js';
 import { StoryBook, freshStory } from './story.js';
 import { SecretBook, freshSecrets } from './secrets.js';
+import { StreetBook, freshStreet } from './street.js';
 import { STEP_SECONDS, STEPS_PER_ROUND, stepsOf, clockMinutes, dayOf, minuteOfDay, timeText, spanText, offsetFor } from './gameClock.js';
 import { tx } from '../data/story/dsl.js';
 import { t, eur } from '../i18n/index.js';
@@ -33,7 +34,7 @@ export class GameEngine {
     this.cb = callbacks;
     this.speed = 1;
     this.hourAccumulator = 0;
-    this.eventTimer = 45;
+    this.eventTimer = 100;
     this.activeEvent = null;
     this.jobCooldowns = {};
     this.activeJob = null;
@@ -42,6 +43,7 @@ export class GameEngine {
     this.state = this._fresh({});
     this.story = new StoryBook(this);
     this.secrets = new SecretBook(this);
+    this.street = new StreetBook(this);
   }
 
   // -------------------------------------------------------------------------
@@ -143,6 +145,7 @@ export class GameEngine {
       playMinutes: 0,
       story: freshStory(),
       secrets: freshSecrets(),
+      street: freshStreet(),
       garage: [],
       victory: false,
       logs: [t('{boss}, {bg}, steht allein an der {kiez}. Wenig Geld, keine Leute – nur ein Ziel: Berlin.', { boss: bossName, bg: bg.name, kiez: home.name })]
@@ -740,6 +743,7 @@ export class GameEngine {
     s.respect += respect;
     s.stats[job.cat] = (s.stats[job.cat] || 0) + 1;
     s.stats.missions += 1;
+    if (['raub', 'gewalt', 'deal', 'klau', 'fahren'].includes(job.cat)) this.street.note(job.cat, kd?.districtId);
     const dist = kd ? s.districts.find((d) => d.id === kd.districtId) : null;
     const heatBase = { raub: 3, gewalt: 2.2, klau: 1.5, deal: 1.2, fahren: 0.6, training: 0, crew: 1.5 }[job.cat] ?? 1;
     this.addHeat(heatBase * (dist ? dist.policeIntensity : 1));
@@ -813,6 +817,7 @@ export class GameEngine {
   // Kapitel einer Geschichte geschafft
   _storyDone(escorts) {
     const res = this.story.finish();
+    this.street.note('geschichte');
     if (!res) return null;
     escorts.forEach((e) => { const m = this.member(e.uid); if (m) this._gainXp(m, 15); });
     const name = tx(res.arc.title), ch = tx(res.chapter.title);
@@ -862,6 +867,7 @@ export class GameEngine {
   addWanted(stars) {
     if (stars > 0 && this.isWatched()) stars *= 1.5;
     if (stars > 0) stars *= this.secrets.wantedMult();
+    if (this.state.wanted < 3 && this.state.wanted + stars >= 3) this.street.note('jagd');
     this.state.wanted = clamp(this.state.wanted + stars, 0, 5);
     if (stars > 0) this.addHeat(stars * 1.2);
   }
@@ -893,6 +899,8 @@ export class GameEngine {
     s.dirtyCash -= seized;
     s.wanted = 0;
     s.stats.arrests += 1;
+    this.street.note('haft');
+    this.street.seize();
     this.addHeat(8);
     const hours = Math.round(24 * (1 + m.jailMult));
     s.jailUntil = this.now + hours;
@@ -927,6 +935,7 @@ export class GameEngine {
     s.dirtyCash -= lost;
     s.respect = Math.max(0, s.respect - 8);
     s.wanted = 0;
+    this.street.note('ko');
     if (this.activeJob) this.failMission(this.activeJob.uid, t('Du wurdest niedergeschlagen'));
     const msg = t('Im Krankenhaus aufgewacht. {sum} sind weg.', { sum: fmt(lost) });
     this.log(msg);
@@ -1423,6 +1432,7 @@ export class GameEngine {
     k.guards = [];
     k.defense = 0;
     this.state.stats.kiezeTaken += 1;
+    this.street.note('kiez', KIEZ_DEF.get(k.id).districtId);
     this.state.respect += 30 * KIEZ_DEF.get(k.id).wealth;
     if (fromRival) {
       fromRival.relation = Math.max(-100, fromRival.relation - 30);
@@ -1940,6 +1950,7 @@ export class GameEngine {
       this._takeOut(guard, 'haft', 72 * (1 + this.mods().jailMult));
     }
     this.addHeat(-10);
+    this.street.note('razzia', kd.districtId);
     this.log(t('RAZZIA in {kiez}: {racket} hochgenommen, {sum} beschlagnahmt{extra}.', { kiez: kd.name, racket: rname, sum: fmt(seized), extra: guard ? t(', {name} verhaftet', { name: guard.name }) : '' }));
     if (this.cb.onToast) this.cb.onToast(t('Razzia in {kiez}!', { kiez: kd.name }), 'error');
     if (this.cb.onPolicePatrol) this.cb.onPolicePatrol(kd.districtId);
@@ -1989,7 +2000,7 @@ export class GameEngine {
     }
     this.eventTimer -= dt * this.speed;
     if (this.eventTimer <= 0) {
-      this.eventTimer = 50 + Math.random() * 40;
+      this.eventTimer = 180 + Math.random() * 160;
       this._maybeEvent();
     }
   }
@@ -1998,6 +2009,7 @@ export class GameEngine {
     const s = this.state;
     s.hour += 1;
     if (s.hour >= 24) { s.hour = 0; s.day += 1; }
+    this.street.tick();
     const now = this.now;
     const daily = this.getDailySummary();
     const f = 1 / 24;
@@ -2186,9 +2198,9 @@ export class GameEngine {
   // Ereignisse
   // -------------------------------------------------------------------------
   _maybeEvent() {
-    const pool = EVENTS.filter((ev) => !ev.when || ev.when(this));
-    if (!pool.length) return;
-    const ev = pick(pool);
+    const ev = this.street.nextEvent();
+    if (!ev) return;
+    this.street.opened(ev.id);
     const data = ev.setup ? ev.setup(this) : {};
     this._openEvent({ ...ev, desc: ev.descFn ? ev.descFn(this, data) : ev.desc, data });
   }
@@ -2208,6 +2220,7 @@ export class GameEngine {
     const choice = ev.choices[idx];
     if (!choice || !this.eventChoiceUsable(choice)) return null;
     const text = choice.effect(this, ev.data || {});
+    this.street.picked(ev.id, idx);
     this.activeEvent = null;
     this.log(text);
     this._recalcControl(this.state);
