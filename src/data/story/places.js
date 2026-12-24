@@ -82,6 +82,9 @@ export const PLACES = {
   archiv: p(52.5790, 13.3190, 'Archiv am Eichborndamm', 'Archive on Eichborndamm'),
   tegel: p(52.5880, 13.2880, 'Alt-Tegel'),
   savignyplatz: p(52.5053, 13.3220, 'Savignyplatz'),
+  nollendorf: p(52.4993, 13.3535, 'Nollendorfplatz'),
+  nollendorf_sued: p(52.4968, 13.3548, 'Winterfeldtplatz'),
+  spandau_nord: p(52.5412, 13.2065, 'Spandau, nördlich der Altstadt', 'Spandau, north of the old town'),
   // Schauplätze der Coups
   coup_kutschi: p(52.5640, 13.3288, 'Kurt-Schumacher-Platz'),
   coup_halensee: p(52.4966, 13.2905, 'Halensee, an der Stadtautobahn', 'Halensee, by the city motorway'),

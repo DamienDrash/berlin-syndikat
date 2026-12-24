@@ -3,6 +3,7 @@
 import { describe, it } from 'vitest';
 import { FRONTS, OFFICIALS, TIERS } from '../src/data/gameCatalog.js';
 import { ARCS, PLACES } from '../src/data/story/index.js';
+import * as CREW from '../src/data/crew/index.js';
 import * as COUPS from '../src/data/coups/index.js';
 import { makeEngine, autoEvents, playChapter } from './helpers.js';
 
@@ -35,6 +36,15 @@ function playDay(engine) {
       if (run && playChapter(engine, run, (n) => Math.floor(Math.random() * n))) engine.completeMission('story', null, []);
     }
   }
+  // Crew: ab und zu ein Gespräch; mit STORIES=1 auch persönliche Aufträge
+  if (!engine.crewLife.data) engine.crewLife.load(CREW);
+  engine.crewLife.ensure();
+  if (Math.random() < 0.15) {
+    const b = engine.crewLife, m = b.people.slice().sort((x, y) => Boolean(y.per.worry) - Boolean(x.per.worry) || x.loyal - y.loyal)[0];
+    if (m) { b.talked(m); if (m.per.worry) b.settle(m, 'zuhoeren'); }
+    const q = process.env.STORIES && !engine.activeJob && !engine.isJailed() && b.people.find((x) => b.questOpen(x));
+    if (q && Math.random() < 0.3) { const run = b.begin(q.uid); if (run && playChapter(engine, { job: run.job, from: 0 }, (n) => Math.floor(Math.random() * n))) engine.completeMission('crew', null, []); }
+  }
   // Coups (COUPS=1): alle paar Tage den besten offenen, samt Ausspähen
   if (process.env.COUPS && !engine.isJailed() && !engine.activeJob && Math.random() < 0.07) {
     if (!engine.coups.data) engine.coups.load(COUPS);
@@ -53,6 +63,11 @@ function playDay(engine) {
       .map((k) => ({ k, pv: engine.attackPreview(k.id) })).sort((a, b) => b.pv.chance - a.pv.chance)[0];
     if (process.env.DIAG && s.day % 50 === 0) console.log('DIAG Tag', s.day, 'best', t && t.k.id, t && t.pv.chance.toFixed(2), 'team', t && t.pv.team.length, 'inf', s.kieze.filter((k) => !k.owner || k.owner === 'player').map((k) => k.id + ':' + Math.round(k.inf) + (k.owner ? 'P' : '')).join(' '));
     if (t && t.pv.chance > 0.45 && t.pv.team.length >= engine.minAttackTeam()) { const r = engine.attackKiez(t.k.id); if (process.env.DIAG) console.log('attack', r.ok, r.msg.slice(0, 60)); }
+  }
+  // Fehlt zum Sieg nur noch, was Verbündete halten: Bündnis lösen, wie es das Spiel vorschlägt
+  if (s.tier >= 5 && engine.ownedKieze().length < 33 && s.kieze.every((k) => k.owner === 'player' || engine.rival(k.owner)?.relation >= 25)) {
+    const r = s.rivals.find((x) => x.alive && x.allied);
+    if (r) engine.rivalAction(r.id, 'breakAlliance');
   }
   // Leute: nur einstellen, wenn eine Woche Lohn gedeckt ist
   const daily = engine.getDailySummary();

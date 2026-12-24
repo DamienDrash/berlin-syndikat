@@ -1,5 +1,6 @@
 import { says, ERZ, opt, ask } from '../story/dsl.js';
 import { HEAD, WEAR, CARRY } from '../../engine/iso/figureStyle.js';
+import { CAST } from '../story/cast.js';
 
 // Fünf große Coups, je Stufe einer. Ablauf: ausspähen (marks), planen (ways, Crew, Wagen, Uhrzeit), durchführen (steps), Nachspiel.
 // Schauplätze, Firmen und Leute sind erfunden. Regeln und Rechenwege stehen in engine/coup/book.js.
@@ -9,7 +10,7 @@ const person = (de, en, skin, hair, top, style, face = {}, accent = top) => ({
   face: { skin, hair, shirt: top, beard: false, shades: false, scar: false, ...face }
 });
 export const COUP_CAST = {
-  nele: person('Nele', 'Nele', '#e0b08a', '#984231', '#3f5829', [HEAD.DUTT, WEAR.KAPUZE, CARRY.RUCKSACK]),
+  nele: CAST.nele,
   wachmann: person('Wachmann', 'Guard', '#d79a6c', '#2f1e16', '#2e3049', [HEAD.KAPPE, WEAR.STREIFEN, CARRY.NICHTS], {}, '#d9922c'),
   pfoertner: person('Pförtner', 'Doorman', '#f0c39a', '#887b6d', '#243f6b', [HEAD.GLATZE, WEAR.JACKE, CARRY.NICHTS], { alt: true, brille: true }),
   zollfrau: person('Zollbeamtin', 'Customs officer', '#c68e5f', '#1f1410', '#3f5829', [HEAD.DUTT, WEAR.JACKE, CARRY.TASCHE]),
@@ -157,7 +158,7 @@ export const COUPS = [
       laut: () => [go('westhafen', 'Fahr zum Westhafen', 'Get to Westhafen'), raid(['hafenbuero'], 'Stürm das Hafenbüro und hol die Papiere', 'Storm the harbour office and get the papers'), { type: 'defend', at: 'westhafen_halle', secs: 60, waves: 3, hp: 220, enemies: { count: 3, hp: 90, weapon: 'pistole', look: 'wachmann' }, text: ['Halte den Kran, bis der Container am Haken hängt', 'Hold the crane until the container is on the hook'] }],
       getarnt: () => [go('westhafen', 'Fahr zum Westhafen', 'Get to Westhafen'), talk([Z('Abholung um diese Zeit? Papiere.', 'A pick-up at this hour? Papers.'), ask(opt('Auf das Büro verweisen', 'Point to the office', [Z('Dann holen Sie sie. Ich warte. Ich warte gern.', 'Then fetch them. I\'ll wait. I like waiting.')]), opt('Kaffee anbieten (20 €)', 'Offer coffee (€20)', [Z('Mit Milch. Ich habe Sie trotzdem gesehen.', 'With milk. I\'ve still seen you.')], { cost: 20, fx: { coup: { calm: true } } }))], 'Rede mit der Zollbeamtin', 'Talk to the customs officer', { who: 'zollfrau', at: 'westhafen' }), raid(['hafenbuero'], 'Hol die Papiere, als wären es deine', 'Get the papers as if they were yours'), hold(9, 'Lass den Container verladen', 'Have the container loaded', { at: 'westhafen_halle' })]
     },
-    haul: { type: 'deliver', at: 'staaken', ride: { type: 'truck', color: '#3b7074' }, fragile: 0.5, consume: true, cargo: ['Ladung', 'Cargo'], text: ['Bring den Lkw nach Staaken', 'Take the truck to Staaken'] },
+    haul: { type: 'deliver', at: 'staaken', ride: { type: 'van', color: '#3b7074' }, fragile: 0.5, consume: true, cargo: ['Ladung', 'Cargo'], text: ['Bring den Lkw nach Staaken', 'Take the truck to Staaken'] },
     after: { gut: [L('Vier Tonnen, ein Stempel, keine Fragen. Ich könnte mich daran gewöhnen.', 'Four tonnes, one stamp, no questions. I could get used to this.')], alarm: [L('Der halbe Hafen sucht einen türkisen Lkw. Ich habe jetzt einen roten.', 'Half the harbour is looking for a teal truck. I now own a red one.')], schlecht: [L('Papier ist geduldig. Ich bin es auch.', 'Paper is patient. So am I.')] },
     press: { gut: [['Container weg, Papiere in Ordnung', 'Container gone, papers in order'], ['Im Westhafen fehlen vier Tonnen Ware. Der Zoll betont, dass der Vorgang vollständig abgelegt ist.', 'Four tonnes of goods are missing from Westhafen. Customs stresses that the paperwork is complete.']], alarm: [['Nachtgefecht am Kran', 'Night battle at the crane'], ['Im Westhafen fielen Schüsse. Eine Möwe wurde als Zeugin geführt.', 'Shots were fired at Westhafen. A gull was listed as a witness.']] }
   },

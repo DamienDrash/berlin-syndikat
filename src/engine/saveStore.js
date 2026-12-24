@@ -4,7 +4,7 @@
 import { t } from '../i18n/index.js';
 import { clockMinutes, dayOf, minuteOfDay, offsetFor } from './gameClock.js';
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 export const SLOTS = ['auto', '1', '2', '3'];
 const PREFIX = 'berlin_syndikat_slot_';
 const META_KEY = 'berlin_syndikat_slots';
@@ -94,6 +94,13 @@ const MIGRATIONS = {
   11: (s, fresh) => {
     s.coups = structuredClone(fresh.coups);
     s.version = 12;
+    return s;
+  },
+  // v12 → v13: Crew mit Persönlichkeit, KK Reimann, Endspiel
+  12: (s, fresh) => {
+    s.crewLife = structuredClone(fresh.crewLife);
+    s.hunter = structuredClone(fresh.hunter);
+    s.version = 13;
     return s;
   }
 };

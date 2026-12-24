@@ -165,6 +165,7 @@ export class StreetLife {
     if (this.secrets) this.secrets.update(dt);
     if (this.places && this.world.mode === 'street') this.places.update(dt);
     if (this.eggs) this.eggs.update(dt, t);
+    if (this.signs) this.signs.update(dt);
     if (this.scenes) this.scenes.update(dt, t);
     if (this.fairs) this.fairs.update(dt, t);
     if (this.scout) this.scout.update(dt, t);

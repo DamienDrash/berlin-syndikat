@@ -9,6 +9,8 @@ import {
 } from '../data/streetCatalog.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
 import { CoupBook, freshCoups } from './coup/book.js';
+import { CrewBook, freshCrewLife } from './crew/book.js';
+import { Hunter, freshHunter } from './finale/hunter.js';
 import { SaveStore, SAVE_VERSION } from './saveStore.js';
 import { Weather } from './weather.js';
 import { StoryBook, freshStory } from './story.js';
@@ -47,6 +49,8 @@ export class GameEngine {
     this.secrets = new SecretBook(this);
     this.street = new StreetBook(this);
     this.coups = new CoupBook(this);
+    this.crewLife = new CrewBook(this);
+    this.hunter = new Hunter(this);
   }
 
   // -------------------------------------------------------------------------
@@ -150,6 +154,8 @@ export class GameEngine {
       secrets: freshSecrets(),
       street: freshStreet(),
       coups: freshCoups(),
+      crewLife: freshCrewLife(),
+      hunter: freshHunter(),
       garage: [],
       victory: false,
       logs: [t('{boss}, {bg}, steht allein an der {kiez}. Wenig Geld, keine Leute – nur ein Ziel: Berlin.', { boss: bossName, bg: bg.name, kiez: home.name })]
@@ -292,6 +298,9 @@ export class GameEngine {
         if (!g || g.status !== 'wache') return;
         d += g.kampf * (1 + g.lvl * 0.1) * (g.role === 'leutnant' ? 2 : 1.2);
       });
+      // Verbündete stehen in ihrem Bezirk mit an der Ecke
+      const home = KIEZ_DEF.get(k.id).districtId;
+      this.state.rivals.forEach((r) => { if (r.alive && r.allied && r.pact === 'bund' && r.district === home) d += 14; });
       return Math.round(d);
     }
     return Math.round(k.defense || 0);
@@ -401,6 +410,7 @@ export class GameEngine {
     if (missing.length) return { ok: false, msg: t('Fehlt: {list}', { list: missing.map((m) => m.label).join(', ') }) };
     this.state.tier = next.id;
     this.state.respect += next.id * 20;
+    this.crewLife.feel('aufstieg');
     this.refreshRecruits(true);
     const msg = t('AUFSTIEG! {org} ist jetzt eine {tier}.', { org: this.state.orgName, tier: next.name });
     this.log(msg);
@@ -743,7 +753,8 @@ export class GameEngine {
 
   completeMission(uid, kiezId, escorts = []) {
     if (uid === 'story') return this._storyDone(escorts);
-    if (uid === 'coup') return this.coups.finish();
+    if (uid === 'crew') return this.crewLife.finish();
+    if (uid === 'coup') { const c = this.coups.active; const res = this.coups.finish(); this.crewLife.feel('coup'); if (c) { this.crewLife.feel(c.p.way === 'laut' || c.alarm ? 'laut' : 'leise'); this.hunter.note('raub', null); } return res; }
     const run = this.activeJob;
     this.activeJob = null;
     if (!run) return null;
@@ -768,6 +779,8 @@ export class GameEngine {
     s.stats[job.cat] = (s.stats[job.cat] || 0) + 1;
     s.stats.missions += 1;
     if (['raub', 'gewalt', 'deal', 'klau', 'fahren'].includes(job.cat)) this.street.note(job.cat, kd?.districtId);
+    this.crewLife.feel('sieg');
+    this.hunter.note(job.cat, kd?.districtId);
     const dist = kd ? s.districts.find((d) => d.id === kd.districtId) : null;
     const heatBase = { raub: 3, gewalt: 2.2, klau: 1.5, deal: 1.2, fahren: 0.6, training: 0, crew: 1.5 }[job.cat] ?? 1;
     this.addHeat(heatBase * (dist ? dist.policeIntensity : 1));
@@ -853,7 +866,21 @@ export class GameEngine {
     return msg;
   }
 
+  // Eines der vier Enden. Danach geht das Spiel frei weiter
+  endGame(id) {
+    const s = this.state;
+    if (id === 'herrschaft') { s.respect += 150; s.rivals.forEach((r) => { if (r.alive && !r.allied) r.strength = Math.max(10, Math.round(r.strength * 0.7)); }); }
+    if (id === 'friede') { s.respect += 80; s.heat = Math.max(0, s.heat - 30); s.rivals.forEach((r) => { if (r.alive) { r.war = false; r.relation = Math.max(r.relation, 50); } }); }
+    if (id === 'ausstieg') { s.cleanCash = Math.max(0, s.cleanCash - 60000); s.heat = 0; s.wanted = 0; this.crewLife.people.forEach((m) => this.crewLife.add(m, 10)); }
+    if (id === 'fall') { s.dirtyCash = Math.round(s.dirtyCash * 0.3); s.heat = 0; s.wanted = 0; }
+    s.hunter = freshHunter();
+    s.story.flags.ende_tag = this.clockDay;
+    this.ending = id;           // ui/endingUi.js zeigt den Rückblick nach dem Kapitel
+  }
+
   failMission(uid, reason) {
+    if (uid === 'crew') return this.crewLife.fail(reason);
+    if (reason !== 'abgebrochen') this.crewLife.feel('niederlage');
     if (uid === 'coup') return this.coups.fail(reason);
     if (uid === 'story') {
       const run = this.activeJob;
@@ -926,6 +953,7 @@ export class GameEngine {
     s.wanted = 0;
     s.stats.arrests += 1;
     this.street.note('haft');
+    this.crewLife.feel('haft');
     this.street.seize();
     this.addHeat(8);
     const hours = Math.round(24 * (1 + m.jailMult));
@@ -1076,7 +1104,15 @@ export class GameEngine {
     const cost = this.absorbCost(r);
     if (s.dirtyCash < cost) return { ok: false, msg: t('Abfindungen für die Anführer: {sum}', { sum: fmt(cost) }) };
     s.dirtyCash -= cost;
-    const n = clamp(Math.round(r.strength / 12), 2, 8);
+    const msg = this._takeOver(r);
+    this._emit();
+    return { ok: true, msg };
+  }
+
+  // Leute und Kieze einer Gruppe übernehmen
+  _takeOver(r, share = 1) {
+    const s = this.state;
+    const n = clamp(Math.round(r.strength / 12 * share), 2, 8);
     const roles = ['schlaeger', 'dealer', 'laeufer', 'fahrer', 'vollstrecker'].filter((id) => CREW_ROLES.find((x) => x.id === id).minTier <= s.tier);
     for (let i = 0; i < n; i++) this._addMember(pick(roles), { type: 'uebernommen', loyal: rint(40, 60) });
     let taken = 0;
@@ -1093,8 +1129,30 @@ export class GameEngine {
     this._recalcControl(s);
     const msg = t('ÜBERNAHME: {gang} gehört jetzt zu {org}. {n} Leute laufen über{extra}.', { gang: r.name, org: s.orgName, n, extra: taken ? t(', {n} Kieze wechseln die Seite', { n: taken }) : '' });
     this.log(msg);
+    return msg;
+  }
+
+  // Ausgang einer Rivalengeschichte: 'bund', 'eingebunden', 'besiegt' oder 'gescheitert' (Zweikampf verloren)
+  rivalPact(rid, what) {
+    const s = this.state, r = this.rival(rid);
+    if (!r || !r.alive) return;
+    r.pact = what;
+    if (what === 'bund') {
+      r.allied = true; r.war = false; r.relation = Math.max(r.relation, 75);
+      this.log(t('Bündnis mit {gang}: Ihre Leute stehen jetzt auch an deinen Ecken.', { gang: r.name }));
+    } else if (what === 'eingebunden') {
+      this._takeOver(r, 0.5);
+    } else if (what === 'besiegt') {
+      const k = s.kieze.find((x) => x.owner === rid);
+      r.strength = Math.max(10, Math.round(r.strength * 0.6)); r.allied = false; r.war = false; r.relation = -40;
+      if (k) { k.owner = null; k.defense = 0; k.inf = Math.max(k.inf, 45); }
+      this.log(k ? t('{gang} ist geschlagen und räumt {kiez}.', { gang: r.name, kiez: KIEZ_DEF.get(k.id).name }) : t('{gang} ist geschlagen.', { gang: r.name }));
+    } else {
+      r.war = true; r.allied = false; r.strength = Math.min(130, r.strength + 4);
+      this.log(t('{gang} hat gesehen, dass man dich schlagen kann. Es ist Krieg.', { gang: r.name }));
+    }
+    this._recalcControl(s);
     this._emit();
-    return { ok: true, msg };
   }
 
   // -------------------------------------------------------------------------
@@ -1245,7 +1303,10 @@ export class GameEngine {
     this._releaseGuard(m);
     this.state.ops.forEach((op) => { op.members = op.members.filter((x) => x !== uid); });
     this.state.crew = this.state.crew.filter((x) => x.uid !== uid);
+    this.crewLife.lost(uid);
   }
+
+  fmt(v) { return fmt(v); }
 
   fireMember(uid) {
     const m = this.member(uid);
@@ -1717,6 +1778,9 @@ export class GameEngine {
     if (mode === 'breakAlliance') {
       r.allied = false;
       r.relation -= 40;
+      if (r.pact) r.pact = 'gebrochen';
+      // Wortbruch spricht sich herum
+      s.rivals.forEach((x) => { if (x.alive && x.id !== r.id) x.relation -= x.allied ? 15 : 6; });
       const msg = t('Bündnis mit {gang} aufgekündigt.', { gang: r.name });
       this.log(msg);
       this._emit();
@@ -1768,7 +1832,10 @@ export class GameEngine {
       if (daily && !r.war && !r.allied && r.relation > -10) r.relation -= 1;
       if (daily && r.allied) {
         s.respect += 1;
-        if (r.relation < 20) { r.allied = false; this.log(t('Das Bündnis mit {gang} ist zerbrochen.', { gang: r.name })); }
+        // Verrat kündigt sich an: Erst wird der Ton kühl, dann bricht das Bündnis
+        if (r.relation < 45 && r.relation >= 20 && !r.cool) { r.cool = true; this.log(t('{leader} grüßt nicht mehr. Bei {gang} wird über dich geredet.', { leader: r.leader, gang: r.name })); if (this.cb.onToast) this.cb.onToast(t('{leader} grüßt nicht mehr.', { leader: r.leader }), 'info'); }
+        if (r.relation >= 45) r.cool = false;
+        if (r.relation < 20) { r.allied = false; r.cool = false; r.pact = 'verraten'; r.relation = -30; this.log(t('Das Bündnis mit {gang} ist zerbrochen.', { gang: r.name })); }
       }
 
       // Angriff auf ein Revier des Spielers
@@ -2098,14 +2165,16 @@ export class GameEngine {
       if (s.dirtyCash + s.cleanCash >= costs) {
         this._pay(costs, false);
         s.unpaidDays = 0;
-        s.crew.forEach((m) => { if (m.uid !== 'boss' && m.type !== 'soeldner' && m.type !== 'erpresst') m.loyal = Math.min(100, m.loyal + 1); });
+        this.crewLife.paid();
       } else {
         this._unpaid();
       }
     }
     const loyal = this.mods().crewLoyal;
     if (loyal) s.crew.forEach((m) => { if (m.uid !== 'boss') m.loyal = Math.min(100, m.loyal + loyal); });
-    this._loyaltyChecks();
+    if (s.respect > 200) s.crew.forEach((m) => { if (m.uid !== 'boss' && m.type === 'uebernommen') m.loyal = Math.min(100, m.loyal + 0.5); });
+    this.crewLife.round();
+    this.hunter.round();
     // Beamte
     Object.entries(s.officials).forEach(([id, o]) => {
       const def = OFFICIALS.find((x) => x.id === id);
@@ -2147,6 +2216,7 @@ export class GameEngine {
       this.log(t('{name} arbeitet nicht umsonst und ist weg.', { name: m.name }));
     });
     s.crew.forEach((m) => { if (m.uid !== 'boss') m.loyal = Math.max(0, m.loyal - 15); });
+    this.crewLife.feel('pleite');
     s.respect = Math.max(0, s.respect - 5 * s.unpaidDays);
     s.crew.filter((m) => m.uid !== 'boss' && m.loyal <= 0 && m.status !== 'einsatz').forEach((m) => {
       this.removeMember(m.uid);
@@ -2175,33 +2245,6 @@ export class GameEngine {
         if (k.rackets.length) this._executeRaid(k);
       }
     }
-  }
-
-  // Illoyale Leute klauen, petzen oder laufen über
-  _loyaltyChecks() {
-    const s = this.state;
-    s.crew.slice().forEach((m) => {
-      if (m.uid === 'boss' || m.status === 'haft') return;
-      const shaky = m.loyal < 25 || (m.type === 'erpresst' && m.loyal < 40);
-      if (!shaky || Math.random() > (m.type === 'erpresst' ? 0.05 : 0.06)) return;
-      const x = Math.random();
-      if (x < 0.4) {
-        const stolen = Math.round(s.dirtyCash * 0.06);
-        s.dirtyCash -= stolen;
-        this.log(t('{name} hat {sum} aus der Kasse abgezweigt.', { name: m.name, sum: fmt(stolen) }));
-      } else if (x < 0.75) {
-        this.addHeat(8);
-        this.log(t('{name} hat bei der Polizei geplaudert. Akte +8.', { name: m.name }));
-      } else {
-        const r = s.rivals.filter((y) => y.alive).sort(() => Math.random() - 0.5)[0];
-        this.removeMember(m.uid);
-        if (r) r.strength += 2;
-        this.log(t('{name} ist zu {gang} übergelaufen.', { name: m.name, gang: r ? r.name : t('der Konkurrenz') }));
-        if (this.cb.onToast) this.cb.onToast(t('{name} ist übergelaufen!', { name: m.name }), 'error');
-      }
-    });
-    // Gute Stimmung: Leute mit Aufgabe und Respekt der Organisation werden treuer
-    if (s.respect > 200) s.crew.forEach((m) => { if (m.uid !== 'boss' && m.type === 'uebernommen') m.loyal = Math.min(100, m.loyal + 0.5); });
   }
 
   _pay(amount, preferClean) {

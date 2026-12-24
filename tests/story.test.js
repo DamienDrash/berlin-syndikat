@@ -194,6 +194,7 @@ describe('Geschichten: Durchlauf', () => {
       for (let seed = 0; seed < 60; seed++) {
         const e = attach(newGame());
         // Vorgeschichten, auf die sich diese hier bezieht
+        if (arc.week) { e.state.story.flags.aziz_erbe = 'frieden'; e._addMember('schlaeger', { loyal: 100 }); }
         playArc(e, arc, rng(seed));
         const st = e.state.story;
         expect(st.arcs[arc.id].done).toBe(true);

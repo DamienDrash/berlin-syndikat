@@ -84,6 +84,28 @@ export const CAST = {
   kollegin: f('KK Reimann', '#eab98b', '#141210', '#1e3a5f', '#1f2937', [K.DUTT, O.JACKE, G.NICHTS], { hairStyle: 'lang', female: true }),
   gaertner: f('Laubenpieper Horst', '#e8b996', '#d8d4ca', '#56603a', '#57534e', [K.MUETZE, O.SHIRT, G.NICHTS], { hairStyle: 'kurz', beard: true, alt: true }),
 
+  // Große Coups und Finale
+  nele: f('Nele', '#e0b08a', '#984231', '#3f5829', '#26292e', [K.DUTT, O.KAPUZE, G.RUCKSACK], { hairStyle: 'lang', female: true }),
+  wieland: f('Herr Wieland', '#eab98b', '#d8d4ca', '#5c6b7a', '#4b4238', [K.GLATZE, O.JACKE, G.NICHTS], { hairStyle: 'glatze', brille: true, alt: true }),
+
+  // Die acht Rivalen und ihre Leute
+  r_tariq: f('Tariq Al-Mansoor', '#c08a5a', '#4a4a4a', '#5a2f22', '#2b2320', [K.KURZ, O.MANTEL, G.NICHTS], { hairStyle: 'kurz', beard: true, alt: true, bg: '#f3c98f', accent: '#ff6b35' }),
+  r_kemal: f('Kemal „Kotti“ Yilmaz', '#c68e5f', '#1c1410', '#b3262e', '#1f2937', [K.KAPPE, O.STREIFEN, G.NICHTS], { hairStyle: 'kappe', beard: true, bg: '#f0b9b0', accent: '#fbf1d6' }),
+  r_rocco: f('Rocco Brenner', '#e0b08a', '#8a8a8a', '#1c1c24', '#26292e', [K.LANG, O.JACKE, G.NICHTS], { hairStyle: 'lang', beard: true, scar: true, bg: '#b9d3ee', accent: '#4895ef' }),
+  r_achim: f('Achim Kröger', '#f1d1b5', '#d8d4ca', '#6b1f45', '#3f3f46', [K.KURZ, O.MANTEL, G.NICHTS], { hairStyle: 'kurz', brille: true, alt: true, bg: '#f3c6da', accent: '#f72585' }),
+  r_viktor: f('Viktor Morozov', '#eab98b', '#6b6b6b', '#1f6f7a', '#2c4650', [K.GLATZE, O.JACKE, G.TASCHE], { hairStyle: 'glatze', brille: true, bg: '#b5e3ee', accent: '#00bbf9' }),
+  r_marek: f('Marek Kowalski', '#d79c6a', '#d6b370', '#2f5673', '#26292e', [K.MUETZE, O.JACKE, G.NICHTS], { hairStyle: 'kurz', beard: true, bg: '#c4e6f2', accent: '#4cc9f0' }),
+  r_helena: f('Helena Lindner', '#f1d1b5', '#d6b370', '#0f766e', '#e6d6b2', [K.LANG, O.MANTEL, G.TASCHE], { hairStyle: 'lang', female: true, bg: '#bdeedd', accent: '#06d6a0' }),
+  r_kahlert: f('Dr. Viktor Kahlert', '#e8c19c', '#a8a8a8', '#26292e', '#16181c', [K.KURZ, O.MANTEL, G.NICHTS], { hairStyle: 'kurz', alt: true, bg: '#f4e2a0', accent: '#f4c430' }),
+  r_fahrerin: fig('Die Fahrerin', 'The chauffeur', '#b77a4c', '#141210', '#1f2937', '#111827', [K.KAPPE, O.JACKE, G.NICHTS], { hairStyle: 'kappe', female: true, accent: '#f4c430' }),
+  r_torwart: fig('Der Torwart', 'The goalkeeper', '#c68e5f', '#2b1d14', '#7f9244', '#26292e', [K.KURZ, O.STREIFEN, G.NICHTS], { hairStyle: 'locken' }),
+  r_schiri: fig('Der Schiedsrichter', 'The referee', '#e8b996', '#6b4f2a', '#1c1c24', '#1c1c24', [K.KURZ, O.SHIRT, G.NICHTS], { hairStyle: 'kurz', accent: '#facc15' }),
+  r_knatterer: fig('Der Knatterer', 'The noisy driver', '#eab98b', '#4a2f1c', '#d9922c', '#26292e', [K.KURZ, O.JACKE, G.NICHTS], { hairStyle: 'kurz' }),
+  r_bootsdieb: fig('Der Bootsdieb', 'The boat thief', '#eac09a', '#9b3b23', '#56603a', '#3f3f46', [K.KURZ, O.KAPUZE, G.RUCKSACK], { hairStyle: 'locken' }),
+  tee_moabit: fig('Der Mann vom Kiosk', 'The man from the kiosk', '#b77a4c', '#d8d4ca', '#5e958c', '#3f3f46', [K.GLATZE, O.JACKE, G.NICHTS], { hairStyle: 'glatze', beard: true, alt: true }),
+  crew: fig('Jemand aus der Crew', 'Someone from the crew', '#d79c6a', '#2b1d14', '#3b3a3a', '#1f2937', [K.KURZ, O.JACKE, G.NICHTS], { hairStyle: 'kurz' }),   // Aussehen setzt ui/crewUi.js
+  r_dieb: fig('Der Dieb', 'The thief', '#d79c6a', '#141210', '#26292e', '#1f2937', [K.MUETZE, O.KAPUZE, G.RUCKSACK], { hairStyle: 'kurz' }),
+
   // Vorleben
   alte_kundin: f('Frau Sobek', '#f1d1b5', '#d8d4ca', '#0f766e', '#57534e', [K.DUTT, O.MANTEL, G.TASCHE], { hairStyle: 'lang', female: true, alt: true }),
   jugendfreund: f('Rico', '#d79c6a', '#2b1d14', '#525252', '#1f2937', [K.KURZ, O.KAPUZE, G.NICHTS], { hairStyle: 'kurz' }),
@@ -98,4 +120,9 @@ export const CAST = {
 export const CONTACT_CAST = {
   kiosk_hassan: 'hassan', mehmet_taxi: 'mehmet', dragan_hehler: 'dragan', kalle_tuer: 'kalle', lena_grosshandel: 'lena',
   ivo_waffen: 'ivo', anwalt_sommer: 'sommerfeld', onkel_aziz: 'aziz', lka_maulwurf: 'overbeck'
+};
+
+// Wer die Rivalengruppen anführt
+export const RIVAL_CAST = {
+  al_mansoor: 'r_tariq', so36_erben: 'r_kemal', spree_wolves: 'r_rocco', kudamm_altmilieu: 'r_achim', ost_logistik: 'r_viktor', havel_bruderschaft: 'r_marek', nordost_holding: 'r_helena', city_west: 'r_kahlert'
 };

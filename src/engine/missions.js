@@ -454,7 +454,8 @@ export class MissionRunner {
     const p = this.player.pos;
     a.escortsPending.slice(0, 4).filter((_, i) => !this.escorts.some((e) => e.i === i)).forEach((e, i) => {
       const ang = (i / MAX_ESCORTS) * Math.PI * 2;
-      this.escortCrowd.setLook(i, {
+      const own = e.uid && this.cb.crewLook && this.cb.crewLook(e.uid);
+      this.escortCrowd.setLook(i, own || {
         skin: ['#c68e5f', '#e0b08a', '#8d5524', '#f1c27d'][i % 4],
         hair: '#151110',
         top: ['#16181c', '#26292e', '#3b0d0d', '#0f172a'][i % 4],

@@ -13,7 +13,7 @@ import { geoToWorld } from '../data/berlinMapGeo.js';
 export const freshStory = () => ({ arcs: {}, flags: {}, choices: [], perks: [], news: [], tracked: null });
 
 const inHours = ([a, b], h) => (a <= b ? h >= a && h < b : h >= a || h < b);
-const NEEDS = ['hours', 'weather'];
+const NEEDS = ['hours', 'weather', 'since'];
 const WAIT_DAYS = 40;              // so weit wird nach passendem Wetter gesucht
 
 export class StoryBook {
@@ -61,13 +61,22 @@ export class StoryBook {
     if (c.kieze && e.ownedKieze().length < c.kieze) return false;
     if (c.bg && st.player.background !== c.bg) return false;
     if (c.official && !st.officials[c.official]) return false;
+    if (c.alive && !st.rivals.some((r) => r.id === c.alive && (r.alive || r.pact === 'eingebunden'))) return false;
+    if (c.allies && st.rivals.filter((r) => r.pact === 'bund' || r.pact === 'eingebunden' || r.allied).length < c.allies) return false;
+    if (c.clean && st.cleanCash < c.clean) return false;
     if (c.perk && !st.story.perks.includes(c.perk)) return false;
     if (c.arc && !this.progress(c.arc).done) return false;
     if (c.wanted && st.wanted <= 0) return false;
+    if (c.nachfolge && !st.crew.some((m) => m.uid !== 'boss' && m.type !== 'soeldner' && m.loyal >= c.nachfolge)) return false;
+    if (c.fall && st.hunter.fall < c.fall) return false;
+    if (c.since && e.clockDay < this._sinceDay(c.since)) return false;
     if (c.hours && !inHours(c.hours, e.clockHour)) return false;
     if (c.weather && !c.weather.includes(e.weather.kind)) return false;
     return true;
   }
+
+  // since: [merker, tage]: so viele Kalendertage nach dem Tag, den fx.mark gesetzt hat
+  _sinceDay([key, days]) { const v = this.s.flags[key]; return v === undefined ? Infinity : v + days; }
 
   // --- Wirkungen --------------------------------------------------------------
   canPay(cost) { return this.engine.state.dirtyCash + this.engine.state.cleanCash >= cost; }
@@ -86,6 +95,7 @@ export class StoryBook {
     if (f.discount !== undefined) st.player.weaponDiscount = Math.max(0, Math.min(0.4, st.player.weaponDiscount + f.discount));
     if (f.trust) Object.entries(f.trust).forEach(([id, v]) => { if (st.contacts[id]) st.contacts[id].trust = Math.max(0, st.contacts[id].trust + v); });
     if (f.rel) st.rivals.forEach((r) => { const v = f.rel[r.id] ?? f.rel.all; if (v && r.alive) r.relation = Math.max(-100, Math.min(100, r.relation + v)); });
+    if (f.rival) e.rivalPact(...f.rival);
     if (f.strength) st.rivals.forEach((r) => { const v = f.strength[r.id] ?? f.strength.all; if (v && r.alive) r.strength = Math.max(10, r.strength + v); });
     if (f.inf) {
       const [district, n] = f.inf;
@@ -93,6 +103,11 @@ export class StoryBook {
     }
     if (f.crewLoyal) st.crew.forEach((m) => { if (m.uid !== 'boss') m.loyal = Math.max(0, Math.min(100, m.loyal + f.crewLoyal)); });
     if (f.set) Object.assign(story.flags, f.set);
+    if (f.mark) story.flags[f.mark] = e.clockDay;
+    if (f.fall) e.hunter.ease(f.fall);
+    if (f.crewMember) e.crewLife.apply(f.crewMember);
+    if (f.heir) { const m = e.crewLife.people.filter((x) => x.type !== 'soeldner').sort((a, b) => b.loyal - a.loyal)[0]; story.flags.nachfolge_name = m ? m.name : null; }
+    if (f.ending) e.endGame(f.ending);
     if (f.add) Object.entries(f.add).forEach(([k, v]) => { story.flags[k] = (story.flags[k] || 0) + v; });
     if (f.perk && !story.perks.includes(f.perk)) story.perks.push(f.perk);
     if (f.garage && !st.garage.some((g) => g.id === f.garage.id)) st.garage.push({ ...f.garage });
@@ -163,7 +178,9 @@ export class StoryBook {
   // Minuten bis Uhrzeit und Wetter zusammen passen (für das Warten im Hinterzimmer)
   minutesUntil(need) {
     const e = this.engine, seed = e.state.weatherSeed || 1, now = Math.ceil(e.clock), w = {};
-    for (let d = 0; d < WAIT_DAYS * 1440; d += 10) {
+    const day0 = need.since ? Math.max(0, this._sinceDay(need.since) - e.clockDay) * 1440 - (need.since && this._sinceDay(need.since) > e.clockDay ? minuteOfDay(now) : 0) : 0;
+    if (!Number.isFinite(day0)) return null;
+    for (let d = Math.max(0, day0); d < WAIT_DAYS * 1440; d += 10) {
       const m = now + d;
       if (need.hours && !inHours(need.hours, minuteOfDay(m) / 60)) continue;
       // auch in einer Viertelstunde soll es noch passen
