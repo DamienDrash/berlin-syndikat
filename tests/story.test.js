@@ -13,6 +13,7 @@ import { WEATHER } from '../src/engine/weather.js';
 import { geoToWorld } from '../src/data/berlinMapGeo.js';
 import { migrate, SAVE_VERSION } from '../src/engine/saveStore.js';
 import { makeEngine, playChapter } from './helpers.js';
+import { streetNet, nearest, ways } from '../tools/intro_spots.mjs';
 
 const newGame = (opts) => makeEngine(opts).engine;
 const TYPES = [...Object.keys(STEP_KINDS), 'goto', 'drive', 'hold', 'fight', 'evade'];
@@ -152,15 +153,16 @@ describe('Geschichten: Orte', () => {
     expect(far).toEqual([]);
   });
 
-  it('Hassans erste Runde liegt in jedem Startkiez nah und an echten Straßen', () => {
+  it('Hassans erste Runde ist in jedem Startkiez über echte Straßen kurz', () => {
     const bad = [];
     KIEZE.forEach((k) => {
       const { engine } = makeEngine({ homeKiezId: k.id });
       engine.story.attach({ ARCS, PLACES });
-      const h = engine.kiezPos(k.id);
-      ['intro_hassan', 'intro_kowalke', 'intro_yusuf', 'intro_brandt'].forEach((id) => {
-        const q = engine.story.place(id), road = Math.round(roadDist(q)), way = Math.round(Math.hypot(q.x - h.x, q.z - h.z));
-        if (road > 80 || way > 1200) bad.push(`${k.id} ${id}: Straße ${road} m, Weg ${way} m`);
+      const h = engine.kiezPos(k.id), net = streetNet(h.x, h.z), node = (q) => nearest(net, q.x, q.z);
+      const [hassan, kowalke, yusuf, brandt] = ['hassan', 'kowalke', 'yusuf', 'brandt'].map((id) => node(engine.story.place(`intro_${id}`)));
+      [['Start', node(h), hassan, 0, 400], ['Kowalke', hassan, kowalke, 100, 400], ['Yusuf', kowalke, yusuf, 400, 1500], ['Brandt', yusuf, brandt, 150, 1500], ['zurück', brandt, hassan, 60, 900]].forEach(([n, a, b, min, max]) => {
+        const way = Math.round(ways(net, a).get(b) ?? Infinity);
+        if (way < min || way > max) bad.push(`${k.id} ${n}: ${way} m`);
       });
     });
     expect(bad.join('\n')).toBe('');

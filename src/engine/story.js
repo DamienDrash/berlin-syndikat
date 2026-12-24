@@ -41,7 +41,7 @@ export class StoryBook {
     if (!p) return null;
     if (!p.home || !this.away()) return p;
     const id0 = this.engine.state.homeKiezId, h = this.engine.kiezPos(id0), kiez = KIEZE.find((k) => k.id === id0).name;
-    const [dx, dz] = p.near[id0] || p.home;
+    const [dx, dz] = p.home[id0];
     return { ...p, x: h.x + dx, z: h.z + dz, name: p.name.map((n) => `${n}, ${kiez}`) };
   }
   // Angefangen weit weg von Hassans Kiosk?

@@ -1,17 +1,18 @@
+import { INTRO_SPOTS } from './introSpots.js';
+
 // Feste Schauplätze. Breite und Länge zeigen auf eine Straße in der Nähe; im Spiel rückt der Punkt auf den
 // nächsten Straßenpunkt (meetingPoint). tests/story.test.js prüft das für jeden Ort an den echten Kacheln.
 const p = (lat, lon, de, en = de) => ({ lat, lon, name: [de, en] });
 
 // Hassans erste Runde führt in die Steuerung ein und spielt deshalb da, wo man anfängt: rund um die Sonnenallee
-// an den genannten Punkten, in allen anderen Startkiezen im Abstand home (Meter Ost, Süd) von der Kiezmitte.
-// near nennt eigene Abstände für Kieze, in denen dort Park, Bahn oder Wasser liegt.
-const nah = (lat, lon, home, de, en = de, near = {}) => ({ ...p(lat, lon, de, en), home, near });
+// an den genannten Punkten, in allen anderen Startkiezen an den Punkten aus introSpots.js.
+const nah = (lat, lon, who, de, en = de) => ({ ...p(lat, lon, de, en), home: Object.fromEntries(Object.entries(INTRO_SPOTS).map(([k, q]) => [k, q[who]])) });
 
 export const PLACES = {
-  intro_hassan: nah(52.4822, 13.4392, [50, -40], 'Hassan', 'Hassan', { treptower_park: [-87, -226] }),
-  intro_kowalke: nah(52.4838, 13.4389, [40, -230], 'Bei Frau Kowalke', 'Frau Kowalke\'s place', { weissensee: [171, -222] }),
-  intro_yusuf: nah(52.4893, 13.4302, [-420, -480], 'Bei Yusuf', 'Yusuf\'s place', { wannsee: [-261, 282], koepenick: [344, 328] }),
-  intro_brandt: nah(52.4808, 13.4372, [-170, 130], 'Bei Herrn Brandt', 'Herr Brandt\'s place', { treptower_park: [-262, 228] }),
+  intro_hassan: nah(52.4822, 13.4392, 'hassan', 'Hassan'),
+  intro_kowalke: nah(52.4838, 13.4389, 'kowalke', 'Bei Frau Kowalke', 'Frau Kowalke\'s place'),
+  intro_yusuf: nah(52.4893, 13.4302, 'yusuf', 'Bei Yusuf', 'Yusuf\'s place'),
+  intro_brandt: nah(52.4808, 13.4372, 'brandt', 'Bei Herrn Brandt', 'Herr Brandt\'s place'),
   // Neukölln und Kreuzberg
   hassan_kiosk: p(52.4822, 13.4392, 'Hassans Kiosk, Sonnenallee', 'Hassan\'s kiosk, Sonnenallee'),
   hassan_hof: p(52.4829, 13.4378, 'Hof hinter dem Kiosk', 'Yard behind the kiosk'),
