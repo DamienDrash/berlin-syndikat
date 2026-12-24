@@ -122,6 +122,12 @@ Gewitter oder zur richtigen Stunde gehen, und einen Schwarzmarkt mit eigenen Pre
 Erst sieht man sich den Ort selbst an, dann hängt alles an der Pinnwand im Hinterzimmer: Weg (leise, laut, getarnt), Leute, Fluchtwagen, Uhrzeit und Wetter.
 Drinnen gibt es Wachen mit Blickfeld, Kameras und jedes Mal etwas, das nicht im Plan stand. Danach kommen Abrechnung, Presse und Fahndung.
 
+**Crew und Rivalen:** Deine Leute haben Eigenschaften, ein Ziel und jemanden, an dem ihnen etwas liegt. Am Spieltisch im Hinterzimmer kann man mit ihnen reden; zwölf persönliche
+Aufträge ergeben sich daraus. Lohn allein hält niemanden: Wer gehen will, zeigt es vorher. Die acht Rivalengruppen haben Anführer, die man in ihrem Revier trifft und besiegen, zum Verbündeten machen oder einbinden kann.
+
+**Finale:** Ab Stufe 2 ermittelt KK Reimann vom LKA. Sie ist nicht käuflich und sucht nach Mustern. Nach Stufe 5 läuft eine letzte Woche, die auf eines von vier Enden zusteuert:
+Herrschaft, Friede, Ausstieg oder Fall. Der Rückblick nennt jede Entscheidung, danach geht das Spiel weiter. In der Akte stehen fünfzig Erfolge, fünfzehn davon verdeckt; sie bleiben auf dem Gerät.
+
 **Zeit:** Ein Spieltag dauert bei 1× rund 20 Minuten, das Licht wandert fließend mit. Abgerechnet wird je **Runde** (48 Spielminuten, rund 40 Sekunden).
 
 **Wetter:** klar, bewölkt, Regen, Gewitter, Nebel und Schnee wechseln fließend mit der Spieluhr. Nasse und verschneite Straßen
@@ -171,6 +177,10 @@ verkürzen die Sicht der Polizei. „Weniger Bewegung“ schaltet Blitze ab und 
 | Pinnwand im Hinterzimmer | Hafenbüro mit Wachen |
 |---|---|
 | <img src="docs/screenshots/coups/pinnwand.jpg" alt="Pinnwand mit Ausgespähtem und Plan für das Auktionshaus"> | <img src="docs/screenshots/coups/hafenbuero.jpg" alt="Büro im Westhafen mit zwei Wachen, eine mit sichtbarem Blickfeld"> |
+
+| Wer gerade am Spieltisch sitzt | Rückblick nach dem Finale |
+|---|---|
+| <img src="docs/screenshots/finale/spieltisch.jpg" alt="Liste der Crew mit Porträts, Treue und Eigenschaften über dem Gespräch"> | <img src="docs/screenshots/finale/rueckblick.jpg" alt="Rückblick mit Zahlen und den einzelnen Entscheidungen"> |
 
 ## Spielen
 
@@ -261,6 +271,7 @@ src/data/               Kataloge: Stufen, Kieze, Rivalen, Aufträge, Waffen, Auf
 src/data/story/         Geschichten: Figuren, Orte, Gespräche, Vorteile (wird nachgeladen)
 src/data/secrets/       Geheimes Berlin: Kameras, Mixtapes, Aufkleber, Geheimnisse (enthält Lösungen)
 src/data/coups/          Große Coups: Orte, Wege, Wendungen, Nachspiel (wird nachgeladen)
+src/data/crew/           Crew: Eigenschaften, Bindungen, Ziele, persönliche Aufträge (wird nachgeladen)
 src/data/street/         Lebendige Straße: Ereignisse, Begegnungen, Bewohner, Sätze, Meldungen, Kalender
 src/engine/
   gameState.js          Spiellogik (Wirtschaft, Crew, Rivalen, Polizei, Justiz, Aufträge) – ohne DOM
@@ -285,6 +296,8 @@ src/engine/
   secretPlaces.js       eigene Bauwerke wie Riesenrad, alter Bahnsteig, Lauben
   eggs/                 Ablauf, Modelle und Töne der Geheimnisse (wird nachgeladen)
   coup/                 Große Coups: Regelwerk, Einbruch, Ausspähen (wird nachgeladen)
+  crew/                 Crew: Gespräche, Unruhe, Verrat (Inhalte werden nachgeladen)
+  finale/               Ermittlerin mit Mustererkennung, Erfolge
   street/               Lebendige Straße: Gedächtnis, Ruf, Markt, Szenen, Feste (wird nachgeladen)
   talk.js               Ablauf eines Gesprächs
   models.js             prozedurale Fahrzeug- und Figurenmodelle (instanziert)

@@ -122,6 +122,12 @@ thunderstorms or at the right hour, and a black market with its own prices in ev
 First you scout the place yourself, then everything goes up on the pinboard in the back room: approach (quiet, loud, in disguise), people, getaway car, time and weather.
 Inside there are guards with a field of view, cameras, and every time something that wasn't in the plan. Afterwards come the split, the press and the police.
 
+**Crew and rivals:** your people have traits, a goal and someone they care about. Talk to them at the card table in the back room; twelve personal jobs
+come out of it. Pay alone won't keep anyone: people who want to leave show it first. The eight rival groups have leaders you can meet on their turf and beat, ally with or bring in.
+
+**The ending:** from tier 2 on, Detective Reimann of the state police is on your case. She can't be bought and she looks for patterns. After tier 5 one last week leads to one of four endings:
+Power, Peace, Way Out or Fall. The look back lists every decision you made, and the game continues afterwards. The case file holds fifty achievements, fifteen of them hidden; they stay on your device.
+
 **Time:** an in-game day takes about 20 minutes at 1×, and the light changes gradually with it. Accounts are settled every **round** (48 in-game minutes, about 40 seconds).
 
 **Weather:** clear, cloudy, rain, storm, fog and snow change gradually with the game clock. Wet and snowy roads mean longer
@@ -173,6 +179,10 @@ Screenshots show the German interface; the game switches to English automaticall
 | Pinboard in the back room | Harbour office with guards |
 |---|---|
 | <img src="docs/screenshots/coups/pinnwand.jpg" alt="Pinboard with scouted details and the plan for the auction house"> | <img src="docs/screenshots/coups/hafenbuero.jpg" alt="Office at Westhafen with two guards, one with a visible field of view"> |
+
+| Who's at the card table | Looking back after the ending |
+|---|---|
+| <img src="docs/screenshots/finale/spieltisch.jpg" alt="List of the crew with portraits, loyalty and traits above the conversation"> | <img src="docs/screenshots/finale/rueckblick.jpg" alt="Look back with figures and every single decision"> |
 
 ## Playing
 
@@ -263,6 +273,7 @@ src/data/               Catalogues: tiers, turfs, rivals, jobs, weapons, tasks, 
 src/data/story/         Stories: people, places, dialogue, perks (loaded after start)
 src/data/secrets/       Secret Berlin: cameras, mixtapes, stickers, secrets (contains spoilers)
 src/data/coups/          Big jobs: places, approaches, twists, aftermath (loaded after start)
+src/data/crew/           Crew: traits, bonds, goals, personal jobs (loaded after start)
 src/data/street/         Living street: events, encounters, residents, chatter, news, calendar
 src/engine/
   gameState.js          Game logic (economy, crew, rivals, police, justice, jobs) – no DOM
@@ -287,6 +298,8 @@ src/engine/
   secretPlaces.js       Custom structures such as the Ferris wheel, old platform, garden huts
   eggs/                 Behaviour, models and sounds of the secrets (loaded after start)
   coup/                 Big jobs: rules, break-ins, scouting (loaded after start)
+  crew/                 Crew: conversations, unrest, betrayal (texts loaded after start)
+  finale/               the detective's pattern matching, achievements
   street/               Living street: memory, reputation, market, scenes, festivals (loaded after start)
   talk.js               Runs a conversation
   models.js             Procedural vehicle and character models (instanced)

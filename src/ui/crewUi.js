@@ -6,14 +6,14 @@ import { traits, portraitImg } from './portrait.js';
 import { CARRY } from '../engine/iso/figureStyle.js';
 import { endingSheet } from './endingUi.js';
 import { sfx } from '../engine/sound.js';
-import { eur, t } from '../i18n/index.js';
+import { t } from '../i18n/index.js';
 
 // ---------------------------------------------------------------------------
 // Die Crew im Hinterzimmer: Gespräche am Spieltisch, Unruhe ansprechen, persönliche Aufträge.
 // Dazu der Rückblick nach einem Ende und die Meldung neuer Erfolge.
 // ---------------------------------------------------------------------------
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const SHOWN = 7;
+const SHOWN = 6;
 
 // Aussehen einer Person aus der Crew: Porträt, Begleitung und Raumfigur zeigen dieselben Merkmale
 export function lookOf(m) {
@@ -79,7 +79,7 @@ export class CrewUi {
     if (!all.length) { this._talk([ERZ('Karten, Chips, vier leere Stühle. Gegen sich selbst gewinnt man selten.', 'Cards, chips, four empty chairs. You rarely win against yourself.')], [opt(t('Aufstehen'), t('Aufstehen'))]); return; }
     const html = `<div class="board-sheet"><h2>${t('Wer gerade da ist')}</h2><div class="board-list">${list.map((m) => {
       const k = b.known(m), role = CREW_ROLES.find((r) => r.id === m.role);
-      return `<section>${portraitImg(m.name, {}, 32)}<h3>${esc(m.name)}</h3><p>${t('Treue {n} %', { n: Math.round(m.loyal) })} · ${role ? role.name : ''}${m.per.worry && m.per.worry.signs > 1 ? `<br><b>${t('wirkt unruhig')}</b>` : ''}${b.questOpen(m) ? `<br><b>${t('möchte dich um etwas bitten')}</b>` : ''}<br>${k.length ? esc(k.slice(0, 3).join(', ')) : t('Ihr habt noch nie richtig geredet.')}</p></section>`;
+      return `<section>${portraitImg(m.name, {}, 32)}<h3>${esc(m.name)}</h3><p>${t('Treue {n} %', { n: Math.round(m.loyal) })} · ${role ? role.name : ''}${m.per.worry && m.per.worry.signs > 1 ? `<br><b>${t('wirkt unruhig')}</b>` : ''}${b.questOpen(m) ? `<br><b>${t('hat eine Bitte')}</b>` : ''}<br>${k.length ? esc(k.slice(0, 3).join(', ')) : t('Ihr habt noch nie richtig geredet.')}</p></section>`;
     }).join('')}</div></div>`;
     const opts = list.map((m) => this._o(m.name, () => this.chat(m.uid)));
     if (pages > 1) opts.push(this._o(t('Andere Leute'), () => this.table((page + 1) % pages)));
@@ -127,7 +127,7 @@ export class CrewUi {
     };
     const C = (de, en) => ({ who: 'crew', t: [de, en] });
     this._talk([D.WORRY[w.kind], ICH('Und jetzt?', 'So what now?')], [
-      this._o(t('Nimm das hier. ({sum})', { sum: eur(cost) }), end('geld', C('… Du hättest auch wegsehen können. Danke.', '… You could have looked away. Thanks.'), C('…', '…')), { cost }),
+      this._o(t('Nimm das hier.'), end('geld', C('… Du hättest auch wegsehen können. Danke.', '… You could have looked away. Thanks.'), C('…', '…')), { cost }),
       this._o(t('Setz dich. Erzähl von vorn.'), end('zuhoeren', C('So lange hat mir hier noch keiner zugehört. Ich sag das Treffen ab.', 'Nobody here has ever listened to me that long. I\'ll call off the meeting.'), C('Schön, dass wir geredet haben. Es ändert nur nichts.', 'Good that we talked. It just doesn\'t change anything.'))),
       this._o(t('Denk gut nach, bevor du etwas Dummes tust.'), end('drohen', C('… Verstanden. Ich hab\'s verstanden.', '… Understood. I get it.'), C('Das war das Falsche. Das weißt du auch.', 'That was the wrong thing to say. You know it too.'))),
       this._o(t('Pack deine Sachen.'), () => { const res = this.engine.fireMember(m.uid); this.ui.toast(res.msg, res.ok ? 'info' : 'error'); this.ui.renderAll(); })

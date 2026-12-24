@@ -75,6 +75,12 @@ Big jobs live in `src/data/coups/index.js`: things to scout (`marks`), one step 
 Their rooms are in `src/engine/iso/rooms/coups.js`; `b.heist` holds the guards' rounds, cameras, tasks and the exit. The rules are in `src/engine/coup/heist.js` and run without graphics.
 `tests/coups.test.js` sends two test players through every break-in: one fights, the other waits until nobody is looking. Keep the crimes vague; this is not a manual.
 
+## Crew, rivals and the ending
+
+Crew traits, bonds and the twelve personal jobs are in `src/data/crew/index.js`; the person in question speaks as `crew`. The rules (loyalty, warning signs, betrayal) are in `src/engine/crew/book.js`:
+nobody leaves without at least three signs the player could have noticed. Rival arcs are in `src/data/story/rivalen.js`, the detective and the last week in `finale.js`, the closing lines per ending in `EPILOG`.
+A new achievement goes into `src/data/achievements.js` with a `test(state, engine)`; keep the texts free of solutions if it is `hidden`. `tests/crew.test.js` plays every personal job and all four endings.
+
 ## Writing a story
 
 Stories live in `src/data/story/`, one file per character. `hassan.js` is the pattern to copy; `cast.js` holds people,

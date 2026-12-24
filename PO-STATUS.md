@@ -31,6 +31,7 @@
 11. **Geheimes Berlin abnehmen und veröffentlichen?** Branch `feature/geheimes-berlin`, baut auf `feature/geschichten` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
 12. **Lebendige Straße abnehmen und veröffentlichen?** Branch `feature/lebendige-strasse`, baut auf `feature/geheimes-berlin` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
 13. **Große Coups abnehmen und veröffentlichen?** Branch `feature/coups`, baut auf `feature/lebendige-strasse` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
+14. **Crew, Rivalen und Finale abnehmen und veröffentlichen?** Branch `feature/crew-endspiel`, baut auf `feature/coups` auf, nur lokal. *Default:* warten auf Damiens Zustimmung.
 
 ## ESKALIERT-Flags
 
@@ -75,6 +76,7 @@
 - Bildzeit gegen `feature/geschichten` (Stufe Mittel, 512×384, GPU-Abschluss erzwungen, abwechselnd in zwei Tabs, 64 s): Sonnenallee 4,95 gegen 4,8 ms, Plänterwald nachts 4,85 gegen 4,7 ms. Spielpaket gzip 228 statt 206 kB, die Geheimnisse (21 kB) werden nachgeladen.
 - Noch nicht geprüft: Klang mit den Ohren, echte Handys, Safari, Firefox, echtes Gamepad.
 - Große Coups (Branch `feature/coups`, lokal): Regelwerk, Einbrüche mit Wachen, Kameras und Verdacht, sieben Räume, Ausspähen, Pinnwand, Abrechnung und Presse, Spielstand-Version 12. Wettbüro mit simulierten Tasten vom Ausspähen bis zur Abrechnung gespielt; Geldtransporter und Container mit einem Testspieler, der die Wege überspringt; Pfandhaus und Auktionshaus nur ohne Grafik im Test. Balance: 20 von 20 Läufen siegen, nie pleite, Median 5,0 h (ohne Coups 5,5 h); die schnellsten Läufe liegen bei 3,9 h, weil die Simulation Coups ohne Spielzeit rechnet.
+- Crew, Rivalen und Finale (Branch `feature/crew-endspiel`, lokal): 12 persönliche Aufträge, 24 Rivalenkapitel, 4 Kapitel mit KK Reimann, 7 Finaltage, vier Enden, 50 Erfolge, Reviermerkmale, Spielstand-Version 13. Alle Kapitel hat ein Testspieler in der echten Welt durchlaufen, der die Wege überspringt; Rivalen auf zwei von drei Wegen. Balance: 20 von 20 Läufen siegen, nie pleite, Median 5,0 h (3,3–5,9). Dabei behoben: Ein Rennen auf dem Fahrrad ließ sich nicht starten.
 
 ## WORKER-ENDE
 
