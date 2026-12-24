@@ -2,7 +2,7 @@
 import { says, ICH, ERZ, opt, ask, hub, when, flag, atLeast, NACHT } from './dsl.js';
 
 const M = says('mehmet'), G = says('fahrgast_gisela'), N = says('fahrgast_noah'), Z = says('fahrgast_wenzel'), I = says('ilse'), W = says('garagenwart'), B = says('bruder');
-const TAXI = { type: 'taxi', color: '#ece3c6' };
+const TAXI = { type: 'taxi', color: '#ece3c6', tough: 4 };
 export const WAGEN_47 = { type: 'taxi', color: '#d9b45a' };
 
 export default {
@@ -29,7 +29,7 @@ export default {
             opt('Wie lange waren Sie verheiratet?', 'How long were you married?', [G('Einundvierzig Jahre. Davon elf gute. Die waren aber wirklich gut.', 'Forty-one years. Eleven of them good. Mind you, those were very good.')])
           )
         ] },
-        { type: 'drive', at: 'savignyplatz', text: ['Fahr Gisela zum Savignyplatz', 'Drive Gisela to Savignyplatz'] },
+        { type: 'drive', ride: TAXI, at: 'savignyplatz', text: ['Fahr Gisela zum Savignyplatz', 'Drive Gisela to Savignyplatz'] },
         { type: 'talk', who: 'fahrgast_noah', save: true, text: ['Noah steigt ein', 'Noah gets in'], lines: [
           G('Behalten Sie den Rest. Ich hab jetzt ein eigenes Konto.', 'Keep the change. I\'ve got my own account now.'),
           N('Frei? Turmstraße, schnell! Ich hab in zwanzig Minuten Generalprobe und spiele einen Taxifahrer.', 'Free? Turmstraße, quick! I\'ve got a dress rehearsal in twenty minutes, and I\'m playing a taxi driver.'),
@@ -38,14 +38,14 @@ export default {
             opt('Anschnallen.', 'Seat belt.', [N('Das ist gut. Das nehm ich.', 'That\'s good. I\'m using that.')])
           )
         ] },
-        { type: 'drive', at: 'moabit', text: ['Fahr Noah zur Turmstraße', 'Drive Noah to Turmstraße'] },
+        { type: 'drive', ride: TAXI, at: 'moabit', text: ['Fahr Noah zur Turmstraße', 'Drive Noah to Turmstraße'] },
         { type: 'talk', who: 'fahrgast_wenzel', save: true, text: ['Wenzel steigt ein', 'Wenzel gets in'], lines: [
           Z('Nach Hause. Alexanderplatz reicht, den Rest lauf ich mir den Ärger ab.', 'Home. Alexanderplatz will do, I\'ll walk off my temper from there.'),
           Z('Mehmets Leute, ja? Sagen Sie dem mal, er soll seinen alten Wagen abholen. Der steht bei uns im Weg.', 'One of Mehmet\'s, eh? Tell him to come and fetch his old car. It\'s in our way.'),
           ICH('Welchen Wagen?', 'Which car?'),
           Z('Siebenundvierzig. Halle an der Herzbergstraße, ganz hinten, unter der Plane. Der Aufkleber mit dem Delfin ist noch dran.', 'Forty-seven. Warehouse on Herzbergstraße, right at the back, under a tarp. Still has the dolphin sticker.')
         ] },
-        { type: 'drive', at: 'alex', text: ['Fahr Wenzel zum Alexanderplatz', 'Drive Wenzel to Alexanderplatz'] },
+        { type: 'drive', ride: TAXI, at: 'alex', text: ['Fahr Wenzel zum Alexanderplatz', 'Drive Wenzel to Alexanderplatz'] },
         { type: 'talk', phone: true, text: ['Sag es Mehmet über Funk', 'Tell Mehmet over the radio'], lines: [
           ICH('Zentrale, hier ist eine Frage zu Wagen 47. Hatte der einen Delfin?', 'Base, I have a question about Car 47. Did it have a dolphin?'),
           ERZ('Rauschen. Dann das Klicken, mit dem jemand den Knopf drückt und doch nichts sagt.', 'Static. Then the click of someone pressing the button and saying nothing after all.'),

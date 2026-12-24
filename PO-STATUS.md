@@ -3,7 +3,7 @@
 **Phase:** 3 (Release-Vorbereitung)
 **Fortschritt:** 97 % (belegt, siehe ROADMAP.md)
 **Roadmap-Status:** Entwurf (2026-12-10) — Übernahme durch Damien steht aus
-**Version:** 2.0.0, siehe [CHANGELOG.md](CHANGELOG.md) (Build siehe `git rev-parse --short HEAD`)
+**Version:** 2.1.0, siehe [CHANGELOG.md](CHANGELOG.md) (Build siehe `git rev-parse --short HEAD`)
 **Vertrieb:** in Entwicklung
 **Plattformen:** Web (Chrome, Edge, Firefox, Safari mit WebGL 2)
 
@@ -33,7 +33,7 @@
 13. ~~**Große Coups abnehmen und veröffentlichen?**~~ **Erledigt** — Damien hat die Veröffentlichung am 2026-12-24 freigegeben, erschienen mit Version 2.0.0.
 14. ~~**Crew, Rivalen und Finale abnehmen und veröffentlichen?**~~ **Erledigt** — Damien hat die Veröffentlichung am 2026-12-24 freigegeben, erschienen mit Version 2.0.0.
 15. **Gemeinsam spielen über das Internet?** Der Prototyp verbindet nur Fenster eines Browsers. Für mehr braucht es einen kleinen Vermittlungsserver, Zugangsschlüssel und eine ergänzte Datenschutzerklärung (`docs/mehrspieler.md`). *Default:* beim lokalen Prototyp bleiben.
-16. **Lange Fahrten in den Geschichten abkürzen lassen?** 13 von 22 Fahrten sind länger als 4 km Luftlinie, die längste 22 km. *Default:* so lassen; Vorschlag: nach dem ersten Kilometer anbieten, die Mitte zu überspringen.
+16. ~~**Lange Fahrten in den Geschichten abkürzen lassen?**~~ **Erledigt** — Damien hat am 2026-12-24 beauftragt, alle gefundenen Fehler zu beheben; Vorspulen ab 3 km in Version 2.1.0.
 
 ## ESKALIERT-Flags
 
@@ -84,7 +84,7 @@
 - Noch nicht geprüft: Klang mit den Ohren, echte Handys, Safari, Firefox, echtes Gamepad; kein Mensch hat eine Geschichte ganz gespielt.
 - Von Damien beim Spielen gemeldet, beides behoben (Branch `feature/mehrspieler`, lokal): (1) Ab Mauerpark führte der erste Auftrag 7,2 km weit zur Sonnenallee. Hassans erste Runde liegt jetzt im gewählten Startkiez, Treffpunkte nach Weglänge im Straßennetz berechnet (`tools/intro_spots.mjs`), geprüft für alle 36 Kieze; ab dem zweiten Kapitel spielt Hassans Geschichte weiter in Neukölln, mit Taxi-Angebot. (2) Leere Fläche statt Häusern: Der Testserver war beendet worden, und das Spiel strich jede fehlgeschlagene Kachel für immer. Jetzt fragt es erneut nach und sagt Bescheid, wenn die Stadt nicht lädt (`tests/osmTiles.test.js`).
 - Je Geschichte ein Kapitel ohne Abkürzungen: eine Spielhilfe mit echten Klicks und Tasten, gestellt ist nur die Startlage. Geschafft: Hassan, Kalle, Ivo, Lena, Aziz, Dragan, Sommerfeld, KK Reimann, letzte Woche, sieben Rivalen, sieben Vorleben. Dabei behoben: unter anderem Streifen bei Bagatellen, verlorene Auftragswagen nach Haft, in Mauern hängende Gegner, Fußgänger vor dem Wagen bei der Mausfahrt. Nicht geschafft, trotz 25 bis 45 Minuten Laufzeit: Mehmet 1 (bis zur Fahrt mit Wenzel, Abschnitt 8 von 9), Overbeck 4 (Fahrt mit im Einsatz, drei Festnahmen) und Viktor 1 (Paket einmal zugestellt, Schlussgespräch nie erreicht). Die Spielhilfe rempelt viel und fährt den Wagen zu Schrott; ob die Fahrten für Menschen zu schwer sind, ist offen.
-- Befund: 13 von 22 Fahrten in den Geschichten sind länger als 4 km Luftlinie, die längste (Ivo 3) 22 km; nach einer Festnahme beginnt die Fahrt von vorn. Vorschlag: die Mitte langer Fahrten überspringen lassen. Wartet auf Damiens Entscheidung.
+- Befund: 13 von 22 Fahrten in den Geschichten sind länger als 4 km Luftlinie, die längste (Ivo 3) 22 km; nach einer Festnahme beginnt die Fahrt von vorn. Behoben in 2.1.0: Fahrten über 3 km lassen sich nach den ersten Metern bis 900 m vors Ziel vorspulen, auch nach einer Festnahme. Danach ohne Abkürzungen geschafft: Viktor 1, Overbeck 4, Ivo 3 (22 km) je im ersten Anlauf, Mehmet 1 in einem von zwei Durchgängen (der andere lief 900 m vor dem Ziel in die Zeitgrenze der Prüfung).
 - Version 2.0.0 mit [CHANGELOG.md](CHANGELOG.md); 1.1.0 und 1.2.0 rückwirkend vergeben. Von Damien am 2026-12-24 zur Veröffentlichung freigegeben.
 
 ## WORKER-ENDE

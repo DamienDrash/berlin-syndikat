@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Crowd, makeVehicleGroup } from './models.js';
-import { STEP_KINDS, Stage, standNear } from './storySteps.js';
+import { STEP_KINDS, Stage, standNear, toughFor } from './storySteps.js';
 import { CAST } from '../data/story/cast.js';
 import { geoToWorld } from '../data/berlinMapGeo.js';
 import { MISSION_CATS, WEAPONS, VEHICLE_STATS, VEHICLE_CLASSES } from '../data/streetCatalog.js';
@@ -221,8 +221,10 @@ export class MissionRunner {
       this.marker.visible = false;
       kind.enter(this, a, step);
     } else if (step.type === 'goto' || step.type === 'drive') {
-      if (step.ride) this.giveRide(step.ride);
       a.target = this._pickTarget(step);
+      // Wie bei Lieferungen: Auf weiten Wegen hält der bereitgestellte Wagen mehr aus
+      if (step.ride && !step.ride.tough) a.tough = toughFor(Math.hypot(a.target.x - this.player.pos.x, a.target.z - this.player.pos.z));
+      if (step.ride) this.giveRide(step.ride);
       this.marker.visible = true;
       this.marker.position.set(a.target.x, 0, a.target.z);
     } else if (step.type === 'hold') {

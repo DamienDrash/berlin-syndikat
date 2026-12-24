@@ -284,6 +284,13 @@ export class StreetPlayer {
     this.group.position.copy(this.pos);
   }
 
+  // Stehend in eine Richtung drehen
+  face(heading) {
+    this.fwdSpeed = 0; this.vel.x = 0; this.vel.z = 0; this.steer = 0;
+    this.heading = heading;
+    this.group.rotation.y = heading;
+  }
+
   // Nach einem Zusammenstoß zurückprallen
   bounce(f = 0.3) {
     this.fwdSpeed = -this.fwdSpeed * f;
