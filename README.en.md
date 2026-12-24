@@ -220,7 +220,7 @@ All keys can be rebound under **Menu → Settings → Controls**.
 | `R` · `1`–`9` | reload · choose weapon | |
 | `X` | cancel job | |
 | `Q` / `E` | rotate camera | |
-| right click (double) | walk (run) to the spot, indoors too | drive to the spot; on your own car: get out |
+| right click (double) | walk (run) to the spot, indoors too | drive to the spot, brakes for cars and people (double: fast, brakes for nobody); on your own car: get out |
 | Mouse wheel | zoom | |
 | `Tab` · `J` · `Esc` | street ↔ city · case file · menu and pause | |
 

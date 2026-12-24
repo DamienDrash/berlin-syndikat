@@ -20,7 +20,7 @@ CONTACTS.forEach((c) => { const who = CONTACT_CAST[c.id]; if (who) FACES.set(c.n
 
 const TAXI = 40;
 const TAXI_FROM = 1300;       // ab dieser Entfernung (Meter) bietet sich ein Taxi an
-const OWN_WAY = ['escort', 'deliver', 'race'];
+const OWN_WAY = ['deliver', 'race', 'drive'];   // hier fährt man selbst, solange ein Wagen bereitsteht
 const WEATHER_TXT = { klar: t('klarem Himmel'), bewoelkt: t('bedecktem Himmel'), regen: t('Regen'), gewitter: t('Gewitter'), nebel: t('Nebel'), schnee: t('Schnee') };
 const hh = (h) => `${String(h).padStart(2, '0')}:00`;
 
@@ -152,22 +152,37 @@ export class StoryUi {
     if (street && !this.open && !w.paused) this._offerTaxi();
   }
 
-  // Ferne Ziele: einmal je Ziel ein Taxi anbieten
+  // Ferne Ziele: einmal je Ziel ein Taxi anbieten. Nicht, wenn man den Wagen daneben fahren soll
   _offerTaxi() {
     const w = this.world, a = w.missions.active;
     if (!a || !a.job.story || !a.target || !a.target.id || a.talking || this._asked === a.target.id) return;
-    if (w.player.inVehicle || a.dist < TAXI_FROM || OWN_WAY.includes(a.step.type) || this.engine.state.wanted > 0) return;
+    if (w.player.inVehicle || a.dist < TAXI_FROM || this.engine.state.wanted > 0) return;
+    if (a.step.type === 'escort' && a.phase !== 'hin') return;
+    const p = w.player.pos, car = w.player.parked;
+    // Eine Fahrt mit gestelltem Wagen beginnt nach Krankenhaus oder Haft wieder da, wo sie losging
+    const back = OWN_WAY.includes(a.step.type) && a.step.ride ? this._startOf(a) : null;
+    if (OWN_WAY.includes(a.step.type) && a.step.ride && !back) return;
+    if (!back && OWN_WAY.includes(a.step.type) && car && Math.hypot(car.x - p.x, car.z - p.z) < 200) return;
     this._asked = a.target.id;
-    const place = this.book.place(a.target.id), km = a.dist / 1000;
+    const to = back || a.target.id, place = this.book.place(to), km = Math.hypot(place.x - p.x, place.z - p.z) / 1000;
     this.talk([
       ERZ(`${place.name[0]}. Das sind ${km.toFixed(1).replace('.', ',')} Kilometer.`, `${place.name[1]}. That's ${km.toFixed(1)} kilometres.`),
-      ask(opt('Taxi rufen', 'Call a taxi', [], { cost: this.engine.mods().freeTaxi ? 0 : TAXI, fx: { ride: a.target.id } }), opt('Ich komm schon hin', 'I\'ll get there myself'))
+      ask(opt('Taxi rufen', 'Call a taxi', [], { cost: back || this.engine.mods().freeTaxi ? 0 : TAXI, fx: { ride: to } }), opt('Ich komm schon hin', 'I\'ll get there myself'))
     ]);
     const go = this.dialog.done;
     this.dialog.done = () => {
       if (go) go();
       if (this.book.ride) { this.book.ride = null; this._ride(place, km); }
     };
+  }
+
+  // Ort des Abschnitts davor, falls man weit davon entfernt ist und von dort aus kürzer fährt
+  _startOf(a) {
+    const prev = a.job.steps.slice(0, a.stepIdx).reverse().map((s) => s.at || s.from).find((id) => typeof id === 'string' && this.book.place(id));
+    if (!prev) return null;
+    const q = this.book.place(prev), p = this.world.player.pos;
+    const far = Math.hypot(q.x - p.x, q.z - p.z), way = Math.hypot(q.x - a.target.x, q.z - a.target.z);
+    return far > TAXI_FROM && way < a.dist ? prev : null;
   }
 
   _ride(place, km) {

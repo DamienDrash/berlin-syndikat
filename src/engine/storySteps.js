@@ -261,7 +261,14 @@ const search = {
 // Jemanden sicher ans Ziel bringen
 const escort = {
   enter(r, a, st) {
-    r.addVip(st.who);
+    // Wartet die Person woanders, holt man sie erst dort ab
+    const q = st.from && r.spotOf(st.from);
+    if (q && near2(q, r.player.pos) > 30) { r._setTarget(st.from); a.phase = 'hin'; } else this._go(r, a, st);
+  },
+  _go(r, a, st) {
+    a.phase = 'los';
+    r.addVip(st.who, a.actor);
+    if (a.actor) { r.removeActor(a.actor); a.actor = null; }
     r._spawnEscorts();
     r._setTarget(st.at);
     a.waves = (st.waves || []).slice();
@@ -269,6 +276,12 @@ const escort = {
     a.apart = 0;
   },
   update(r, a, st, dt) {
+    if (a.phase === 'hin') {
+      placeActor(r, a, st);
+      if (a.actor && a.dist < 14) r.faceActor(a.actor, r.player.pos);
+      if (a.actor && a.dist < (r.player.inVehicle ? 8 : 5)) { sfx.click(); this._go(r, a, st); }
+      return;
+    }
     const vip = r.escorts.find((e) => e.vip);
     if (!vip || vip.hp <= 0) { r._fail(t('{name} wurde verletzt', { name: r.cb.castName(st.who) })); return; }
     if (a.total === null && a.target.snapped) a.total = Math.max(1, a.dist);
@@ -283,9 +296,10 @@ const escort = {
     if (a.target.snapped && a.dist < (r.player.inVehicle ? 8 : 5) && !fighting) r._nextStep();
   },
   hud(r, a, st) {
+    if (a.phase === 'hin') return { text: t('Abholen: {name}', { name: r.cb.castName(st.who) }), dist: a.dist };
     const vip = r.escorts.find((e) => e.vip);
     const left = r.enemies.filter((e) => e.hp > 0).length;
-    return { text: left ? t('Beschütze {name}! Noch {n} Gegner', { name: r.cb.castName(st.who), n: left }) : st.text, dist: a.dist, progress: vip ? Math.max(0, vip.hp / vip.maxHp) : 0, label: r.cb.castName(st.who) };
+    return { text: left ? t('Beschützen: {name}, noch {n} Gegner', { name: r.cb.castName(st.who), n: left }) : st.text, dist: a.dist, progress: vip ? Math.max(0, vip.hp / vip.maxHp) : 0, label: r.cb.castName(st.who) };
   }
 };
 
@@ -327,10 +341,13 @@ const defend = {
 };
 
 // Empfindliche Fracht ans Ziel fahren
+export const toughFor = (dist) => Math.min(4, Math.max(1, dist / 2000));
 const deliver = {
   enter(r, a, st) {
-    if (st.ride) r.giveRide(st.ride);
     r._aim(st, 'drive');
+    // Auf weiten Wegen hält der Wagen samt Fracht mehr aus: gewertet wird die Fahrweise, nicht die Länge
+    a.tough = toughFor(Math.hypot(a.target.x - r.player.pos.x, a.target.z - r.player.pos.z));
+    if (st.ride) r.giveRide(st.ride);
     a.cargo = 100;
     a.hp = null;
   },

@@ -27,6 +27,16 @@ const HANDLING = {
 };
 
 // Spielfigur: zu Fuß oder in jedem Fahrzeug, das sie geklaut hat
+export function freeSpot(free, x, z, reach = 8) {
+  for (let r = 0.5; r <= reach; r += 0.5) {
+    for (let k = 0; k < 16; k++) {
+      const q = { x: x + Math.sin(k * Math.PI / 8) * r, z: z + Math.cos(k * Math.PI / 8) * r };
+      if (free(q.x, q.z)) return q;
+    }
+  }
+  return null;
+}
+
 export class StreetPlayer {
   constructor(scene, startX, startZ) {
     this.scene = scene;
@@ -397,6 +407,11 @@ export class StreetPlayer {
     this.vel.z += (fz * f - this.vel.z) * g;
     this.drift = Math.abs(this.vel.x * fz - this.vel.z * fx); // Querrutschen in m/s
 
+    // Steht der Wagen doch einmal in einer Wand, rückt er auf den nächsten freien Fleck
+    if (canStandAt && !canStandAt(this.pos.x, this.pos.z)) {
+      const q = freeSpot(canStandAt, this.pos.x, this.pos.z);
+      if (q) { this.pos.x = q.x; this.pos.z = q.z; }
+    }
     let nx = this.pos.x + this.vel.x * dt;
     let nz = this.pos.z + this.vel.z * dt;
     if (bounds) {

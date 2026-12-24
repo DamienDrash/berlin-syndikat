@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { route } from '../src/engine/mouseGo.js';
+import { route, gapAhead } from '../src/engine/mouseGo.js';
 
 const walk = (free, from, path) => { let p = from; path.forEach((q) => { const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) * 4); for (let i = 0; i <= n; i++) expect(free(p.x + (q.x - p.x) * i / n, p.z + (q.z - p.z) * i / n)).toBe(true); p = q; }); return p; };
 
@@ -18,5 +18,14 @@ describe('Rechtsklick: Weg zum Punkt', () => {
   it('eingeschlossen oder schon da: kein Weg', () => {
     expect(route((x, z) => Math.hypot(x, z) < 0.5, { x: 0, z: 0 }, { x: 9, z: 9 })).toEqual([]);
     expect(route(() => true, { x: 0, z: 0 }, { x: 0.2, z: 0 })).toEqual([]);
+  });
+});
+
+describe('Rechtsklick im Wagen: vorausschauend', () => {
+  const me = { x: 0, z: 0 };
+  it('sieht nur, was vor dem Wagen im Fahrschlauch ist', () => {
+    expect(gapAhead([{ x: 0, z: 12 }, { x: 0.5, z: 8 }], me, 0)).toBe(8);
+    expect(gapAhead([{ x: 4, z: 8 }, { x: 0, z: -8 }], me, 0)).toBe(26);
+    expect(gapAhead([{ x: 9, z: 0 }], me, Math.PI / 2)).toBeCloseTo(9);
   });
 });

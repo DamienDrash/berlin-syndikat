@@ -25,13 +25,13 @@ export const STREET_EVENTS = [
       c(['„Das bin ich nicht.“', '"That\'s not me."'], ['Doch, sagt der ganze Laden, ohne etwas zu sagen. Er geht zur Wache. Akte +5.', 'Yes it is, says the entire shop without saying a word. He goes to the police. File +5.'], { heat: 5, respect: -3 })
     ] },
   { id: 'waschmaschine', max: 2, tag: ['NACHBARN', 'NEIGHBOURS'], title: ['Vierter Stock, kein Aufzug', 'Fourth floor, no lift'],
-    text: ['Frau Reimann steht neben einer Waschmaschine und schaut dich an, als hättest du sie bestellt.', 'Frau Reimann is standing next to a washing machine, looking at you as if you had ordered it.'],
+    text: ['Frau Tietze steht neben einer Waschmaschine und schaut dich an, als hättest du sie bestellt.', 'Frau Tietze is standing next to a washing machine, looking at you as if you had ordered it.'],
     choices: [
       c(['Anfassen und tragen', 'Grab an end'], ['Vier Stockwerke, eine Pause, kein Wort. Oben gibt es Leitungswasser und ein Lob fürs Leben.', 'Four floors, one break, not a word. At the top: tap water and praise for life.'], { respect: 6, xp: { ausdauer: 25 } }),
       c(['Zwei Jungs schicken (50 €)', 'Send two lads (€50)'], ['Sie kratzen das Treppenhaus an und erzählen allen, dass du bezahlt hast.', 'They scratch the stairwell and tell everybody that you paid.'], { respect: 3 }, { cost: 50 }),
       c(['Leider einen Termin haben', 'Have an appointment, sadly'], ['Sie sagt nichts. Sie sagt es sehr deutlich.', 'She says nothing. She says it very clearly.'], { respect: -2 })
     ] },
-  { id: 'waschmaschine_dank', after: ['waschmaschine', [0, 1], 4], tag: ['NACHBARN', 'NEIGHBOURS'], title: ['Frau Reimann am Fenster', 'Frau Reimann at the window'],
+  { id: 'waschmaschine_dank', after: ['waschmaschine', [0, 1], 4], tag: ['NACHBARN', 'NEIGHBOURS'], title: ['Frau Tietze am Fenster', 'Frau Tietze at the window'],
     text: ['„Der graue Kombi unten“, ruft sie, „der steht da seit gestern. Zwei Männer, vier Kaffee, null Einkäufe.“', '"That grey estate car," she calls down, "it\'s been there since yesterday. Two men, four coffees, no shopping."'],
     choices: [
       c(['Eine Weile woanders wohnen', 'Stay elsewhere for a while'], ['Nach zwei Tagen fährt der Kombi weg, beleidigt. Akte –10.', 'After two days the car leaves, offended. File –10.'], { heat: -10 }),

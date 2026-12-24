@@ -39,6 +39,15 @@ export function route(free, from, to, cell = CELL) {
   return cells.filter((c, i) => i && (i === cells.length - 1 || c[0] - cells[i - 1][0] !== cells[i + 1][0] - c[0] || c[1] - cells[i - 1][1] !== cells[i + 1][1] - c[1])).map(([i, j]) => ({ x: from.x + i * cell, z: from.z + j * cell }));
 }
 
+// Freie Strecke vor dem Wagen: Abstand zum nächsten Hindernis im Fahrschlauch
+export function gapAhead(list, pos, heading, width = 1.9, reach = 26) {
+  const s = Math.sin(heading), c = Math.cos(heading);
+  return list.reduce((m, q) => {
+    const dx = q.x - pos.x, dz = q.z - pos.z, f = dx * s + dz * c;
+    return f > 1 && f < m && Math.abs(dx * c - dz * s) < width ? f : m;
+  }, reach);
+}
+
 export class MouseGo {
   constructor(world) {
     Object.assign(this, { world, path: null, last: 0 });
@@ -55,9 +64,13 @@ export class MouseGo {
     const car = Boolean(!room && pl.inVehicle);
     if (car && Math.hypot(p.x - at.x, p.z - at.z) < 2.6) { this.stop(); w.doActions('vehicle'); return; }
     this.fast = now - this.last < 380; this.last = now;
+    const going = Boolean(this.path);
     const free = room ? (x, z) => h._free(x, z) : (x, z) => w._canStandAt(x, z);
     this.path = route(free, at, p, room ? 0.25 : CELL);
-    this.room = room ? h.room : null; this.car = car; this.stuck = 0; this.back = 0; this.was = { x: at.x, z: at.z };
+    this.room = room ? h.room : null; this.held ||= 0;
+    // Steckt der Wagen fest, läuft das Rangieren weiter, auch wenn man ungeduldig nachklickt
+    if (!(car && this.car && going && Math.hypot(at.x - this.was.x, at.z - this.was.z) < 0.6)) { this.stuck = 0; this.back = 0; this.was = { x: at.x, z: at.z }; }
+    this.car = car;
     if (!this.path.length) { this.stop(); return; }
     const end = this.path[this.path.length - 1], m = room ? this.roomMark : this.mark;
     const scene = room ? h.room.scene : w.scene;
@@ -68,6 +81,11 @@ export class MouseGo {
   get running() { return Boolean(this.path && this.fast && !this.car); }
 
   // Schreibt in dieselben Werte wie ein Stick; eigene Eingaben gehen vor
+  _gap() {
+    const { traffic: t, player: pl } = this.world, near = (m) => m && m.visible && Math.abs(m.position.x - pl.pos.x) < 30 && Math.abs(m.position.z - pl.pos.z) < 30, at = (o) => o.mesh.position;
+    return gapAhead([...t.vehicles.filter((v) => v.line && near(v.mesh)), ...t.pedestrians.filter((v) => v.line && !v.dead && near(v.mesh))].map(at), pl.pos, pl.heading);
+  }
+
   steer(dt, a, keys) {
     if (!this.path) return;
     const w = this.world, h = w.hideout, pl = w.player, room = h.active;
@@ -81,9 +99,12 @@ export class MouseGo {
     if (this.car) {
       const want = Math.atan2(dx, dz), diff = Math.atan2(Math.sin(want - pl.heading), Math.cos(want - pl.heading));
       if (this.back > 0) this.back -= dt; else if (this.stuck > 1.5) { this.back = 1.2; this.stuck = 1.5 - 1e-3; }
-      const rev = this.back > 0, left = d + (lastOne ? 0 : 12), max = Math.min(this.fast ? 22 : 11, Math.sqrt(left * 7)) * (Math.abs(diff) > 0.8 ? 0.4 : 1);
+      const rev = this.back > 0, left = d + (lastOne ? 0 : 12), top = Math.min(this.fast ? 22 : 11, Math.sqrt(left * 7)) * (Math.abs(diff) > 0.8 ? 0.4 : 1);
+      // Einfacher Klick fährt vorausschauend und hält vor Wagen und Leuten; Doppelklick nimmt keine Rücksicht
+      const gap = this.fast || rev ? Infinity : this._gap(), max = Math.min(top, Math.sqrt(Math.max(0, gap - 4.5) * 7));
+      if (gap < 7 && (this.held += dt) < 4) this.stuck = 0; else if (gap >= 7) this.held = 0;
       a.x = Math.max(-1, Math.min(1, -diff * 2.2)) * (rev ? -1 : 1);
-      if (rev) a.brake = 0.7; else if (pl.fwdSpeed < max) a.gas = Math.abs(diff) > 0.8 ? 0.5 : 1; else if (pl.fwdSpeed > max + 1.5) a.brake = 0.6;
+      if (rev) a.brake = 0.7; else if (pl.fwdSpeed < max) a.gas = Math.abs(diff) > 0.8 ? 0.5 : 1; else if (pl.fwdSpeed > max + (gap < 26 ? 0.3 : 1.5)) a.brake = gap < 26 ? 1 : 0.6;
       return;
     }
     const yaw = room ? h.yaw : w.camYaw, s = Math.sin(yaw), c = Math.cos(yaw), wx = dx / d, wz = dz / d;

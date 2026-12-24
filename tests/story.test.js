@@ -5,7 +5,10 @@ import { CAST, CONTACT_CAST } from '../src/data/story/cast.js';
 import { PERKS } from '../src/data/story/perks.js';
 import { CONTACTS, BACKGROUNDS, WEAPONS, VEHICLE_STATS } from '../src/data/streetCatalog.js';
 import { RIVALS, DISTRICTS } from '../src/data/gameCatalog.js';
-import { STEP_KINDS } from '../src/engine/storySteps.js';
+import { freeSpot } from '../src/engine/streetPlayer.js';
+import { MissionRunner } from '../src/engine/missions.js';
+import { toughFor, STEP_KINDS } from '../src/engine/storySteps.js';
+import { sfx } from '../src/engine/sound.js';
 import { WEATHER } from '../src/engine/weather.js';
 import { geoToWorld } from '../src/data/berlinMapGeo.js';
 import { migrate, SAVE_VERSION } from '../src/engine/saveStore.js';
@@ -245,6 +248,40 @@ describe('Geschichten: Durchlauf', () => {
   });
 });
 
+sfx.enabled = false;
+describe('Begleiten', () => {
+  const spots = { a: { x: 0, z: 0 }, b: { x: 200, z: 0 } };
+  const runner = (x) => ({
+    player: { pos: { x, z: 0 }, inVehicle: null }, escorts: [], enemies: [], cb: { castName: (w) => w }, world: {}, removed: 0,
+    spotOf: (id) => spots[id], _spawnEscorts() {}, _updateEscortsFollow() {}, removeActor() { this.removed += 1; },
+    faceActor() {}, addVip(who, at) { this.escorts.push({ vip: true, who, hp: 1, maxHp: 1, at }); },
+    _setTarget(id) { this.active.target = { ...spots[id], id, snapped: false }; }, _nextStep() { this.next = true; }
+  });
+  const st = { type: 'escort', from: 'b', at: 'a', who: 'x', text: 'los' };
+
+  it('Wartet die Person woanders, holt man sie erst dort ab', () => {
+    const r = runner(0), a = (r.active = {});
+    STEP_KINDS.escort.enter(r, a, st);
+    expect(a.target.id).toBe('b');
+    expect(r.escorts).toHaveLength(0);
+    a.actor = { x: 200, z: 0 }; a.target.snapped = true; a.dist = 200;
+    STEP_KINDS.escort.update(r, a, st, 0.1);
+    expect(r.next).toBeUndefined();
+    a.dist = 3;
+    STEP_KINDS.escort.update(r, a, st, 0.1);
+    expect(a.target.id).toBe('a');
+    expect(r.escorts[0].at.x).toBe(200);
+    expect(r.removed).toBe(1);
+  });
+
+  it('Steht man schon bei der Person, geht es gleich los', () => {
+    const r = runner(195), a = (r.active = {});
+    STEP_KINDS.escort.enter(r, a, st);
+    expect(a.target.id).toBe('a');
+    expect(r.escorts).toHaveLength(1);
+  });
+});
+
 describe('Geschichten: Spielstand', () => {
   it('ein Stand der Version 7 behält alles und bekommt passende Geschichten', () => {
     const e = attach(newGame()), old = JSON.parse(JSON.stringify(e.state));
@@ -326,5 +363,84 @@ describe('Geschichten: Spielstand', () => {
     expect(e.mods().rivalCalm).toBeCloseTo(0.35);
     e.story.apply({ unperk: 'aziz_friede', perk: 'aziz_bruch' });
     expect(e.mods().rivalCalm).toBeCloseTo(-0.25);
+  });
+});
+
+describe('Bereitgestellter Wagen', () => {
+  const ride = { type: 'van', color: '#111' };
+  const runner = (parked, step = { type: 'deliver', ride }) => ({
+    player: { pos: { x: 0, z: 0 }, inVehicle: null, parked }, world: { pendingSnap: false }, active: { step }, given: 0,
+    _waitingRide: MissionRunner.prototype._waitingRide, giveRide() { this.given += 1; }
+  });
+  const keep = (r) => { MissionRunner.prototype._keepRide.call(r); return r.given; };
+
+  it('steht nach Krankenhaus, Haft oder Taxifahrt wieder in der Nähe', () => {
+    expect(keep(runner({ type: 'van', x: 4500, z: 0 }))).toBe(1);
+    expect(keep(runner({ type: 'bike', x: 5, z: 0 }))).toBe(1);
+  });
+
+  it('bleibt stehen, wo man ihn erreichen kann', () => {
+    expect(keep(runner({ type: 'van', x: 120, z: 0 }))).toBe(0);
+    const late = runner({ type: 'van', x: 120, z: 0 }); late.active.rideLate = true;
+    expect(keep(late)).toBe(1);
+  });
+
+  it('kommt nicht dazwischen, solange man fährt oder die Figur noch versetzt wird', () => {
+    const r = runner({ type: 'van', x: 4500, z: 0 }); r.player.inVehicle = 'bike';
+    expect(keep(r)).toBe(0);
+    const s = runner({ type: 'van', x: 4500, z: 0 }); s.world.pendingSnap = true;
+    expect(keep(s)).toBe(0);
+  });
+});
+
+describe('Gegner und lange Fahrten', () => {
+  const field = (free = () => true) => {
+    const r = Object.create(MissionRunner.prototype);
+    Object.assign(r, {
+      world: { _canStandAt: free, player: { pos: { x: 0, z: 0 }, heading: 0, inVehicle: null } }, cb: {}, enemies: [], escorts: [], active: {}, hurt: 0,
+      enemyCrowd: { setLook() {}, scaleVar: [], write() {}, commit() {} }, enemyRings: Array.from({ length: 40 }, () => ({})), _hurtPlayer(d) { this.hurt += d; }
+    });
+    return r;
+  };
+
+  it('Unbewaffnete Gegner kommen näher und schlagen zu, Zielscheiben nicht', () => {
+    const r = field();
+    r._spawnEnemies({ enemies: { count: 2, hp: 50, weapon: 'none' } });
+    for (let i = 0; i < 400; i++) r._updateFight(0.05);
+    expect(r.hurt).toBeGreaterThan(0);
+    const z = field();
+    z._spawnEnemies({ enemies: { count: 2, hp: 50, weapon: 'none', dummy: true } });
+    for (let i = 0; i < 400; i++) z._updateFight(0.05);
+    expect(z.hurt).toBe(0);
+  });
+
+  it('Eine Wand zwischen Gegner und Figur hält ihn nicht für immer auf', () => {
+    const r = field((x, z) => !(Math.abs(z - 6) < 0.6 && Math.abs(x) < 5));
+    r._spawnEnemies({ enemies: { count: 1, hp: 50, weapon: 'none' } });
+    Object.assign(r.enemies[0], { x: 1, z: 12 });
+    for (let i = 0; i < 600; i++) r._updateFight(0.05);
+    expect(Math.hypot(r.enemies[0].x, r.enemies[0].z)).toBeLessThan(2);
+  });
+
+  it('Wer im geschlossenen Hof steht, kommt trotzdem irgendwann an', () => {
+    const hof = (x, z) => { const q = Math.hypot(x - 20, z); return q > 3 && q < 4; };
+    const r = field((x, z) => !hof(x, z));
+    r._spawnEnemies({ enemies: { count: 1, hp: 50, weapon: 'none' } });
+    Object.assign(r.enemies[0], { x: 20, z: 0 });
+    for (let i = 0; i < 700; i++) r._updateFight(0.05);
+    expect(Math.hypot(r.enemies[0].x, r.enemies[0].z)).toBeLessThan(2);
+  });
+
+  it('Aus einer Hauswand rückt der Wagen auf den nächsten freien Fleck', () => {
+    const q = freeSpot((x) => x < 0, 1.2, 5);
+    expect(q.x).toBeLessThan(0);
+    expect(Math.hypot(q.x - 1.2, q.z - 5)).toBeLessThan(2);
+    expect(freeSpot(() => false, 0, 0)).toBeNull();
+  });
+
+  it('Ein langer Weg darf mehr Rempler kosten als ein kurzer', () => {
+    expect(toughFor(600)).toBe(1);
+    expect(toughFor(6000)).toBe(3);
+    expect(toughFor(20000)).toBe(4);
   });
 });

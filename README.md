@@ -218,7 +218,7 @@ Alle Tasten sind unter **Menü → Einstellungen → Steuerung** frei belegbar.
 | `R` · `1`–`9` | nachladen · Waffe wählen | |
 | `X` | Auftrag abbrechen | |
 | `Q` / `E` | Kamera drehen | |
-| Rechtsklick (doppelt) | zum Ziel gehen (rennen), auch in Räumen | zum Ziel fahren; auf den eigenen Wagen: aussteigen |
+| Rechtsklick (doppelt) | zum Ziel gehen (rennen), auch in Räumen | zum Ziel fahren, bremst vor Wagen und Leuten (doppelt: schnell, ohne Rücksicht); auf den eigenen Wagen: aussteigen |
 | Mausrad | zoomen | |
 | `Tab` · `J` · `Esc` | Straße ↔ Stadt · Akte · Menü und Pause | |
 

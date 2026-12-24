@@ -23,6 +23,7 @@ const HOSPITAL = geoToWorld(52.5262, 13.3770);   // Charité
 const PRECINCT = geoToWorld(52.4766, 13.3853);   // Polizeigewahrsam Tempelhofer Damm
 const SEEN_RADIUS = 55;
 const ARREST_RADIUS = 5;
+export const PATROL_FROM = 0.3;    // darunter liegt nur Blechschaden: dafür fährt keine Streife los
 const W = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 
 const ENEMY_LOOKS = {
@@ -194,6 +195,7 @@ export class MissionRunner {
     this._clearStage();
     a.step = step;
     a.holdT = 0;
+    a.tough = 1;
     a.actor = a.walker = a.spots = a.phase = null;
     a.talking = a.blocked = false;
     if (step.wantedOnStart && this.cb.addWanted) this.cb.addWanted(step.wantedOnStart);
@@ -279,6 +281,12 @@ export class MissionRunner {
     return ac;
   }
 
+  removeActor(ac) {
+    this.actors = this.actors.filter((c) => c !== ac);
+    this.castCrowd.write(ac.slot, this._proxy, false);
+    this.castCrowd.commit(this.time);
+  }
+
   moveActor(ac, x, z, heading, speed) { Object.assign(ac, { x, z, heading, speed }); }
 
   faceActor(ac, p) { ac.heading = Math.atan2(p.x - ac.x, p.z - ac.z); ac.speed = 0; }
@@ -313,11 +321,11 @@ export class MissionRunner {
   }
 
   // Person, die man begleitet: läuft wie Leibwachen mit, kämpft aber nicht
-  addVip(who) {
+  addVip(who, at = null) {
     if (this.escorts.some((e) => e.vip)) return;
-    const p = this.player.pos, i = MAX_ESCORTS - 1;
+    const p = at || { x: this.player.pos.x + 1.5, z: this.player.pos.z + 1.5 }, i = MAX_ESCORTS - 1;
     this.escortCrowd.setLook(i, CAST[who].look);
-    this.escorts.push({ uid: null, vip: true, who, i, x: p.x + 1.5, z: p.z + 1.5, hp: 130, maxHp: 130, dmg: 0, cd: 0, heading: 0 });
+    this.escorts.push({ uid: null, vip: true, who, i, x: p.x, z: p.z, hp: 130, maxHp: 130, dmg: 0, cd: 0, heading: 0 });
   }
 
   // Nachbarn, Freunde: kämpfen mit, ohne zur Crew zu gehören
@@ -345,8 +353,21 @@ export class MissionRunner {
     mesh.position.set(s.x, 0, s.z);
     mesh.rotation.y = pl.heading;
     this.world.scene.add(mesh);
-    pl.parked = { mesh, type: ride.type, color: ride.color, x: s.x, z: s.z, hp: 9999, maxHp: 9999, burn: 0, tough: ride.tough };
+    pl.parked = { mesh, type: ride.type, color: ride.color, x: s.x, z: s.z, hp: 9999, maxHp: 9999, burn: 0, tough: (ride.tough || 1) * (this.active?.tough || 1) };
     pl.stolen = false;
+    if (this.active) this.active.rideLate = this.world.pendingSnap;   // die Figur rückt gleich noch an ihren Platz
+  }
+
+  // Der bereitgestellte Wagen darf nie unerreichbar sein: nach Krankenhaus oder Haft, nach einer Taxifahrt
+  // oder wenn man zwischendurch ein anderes Fahrzeug genommen hat, steht er wieder in der Nähe
+  _keepRide() {
+    const a = this.active, st = a.step, pl = this.player;
+    if (!st.ride || pl.inVehicle || this.crack || this.world.pendingSnap) return;
+    const car = this._waitingRide(st);
+    const far = car ? Math.hypot(car.x - pl.pos.x, car.z - pl.pos.z) : 0, late = a.rideLate;
+    a.rideLate = false;
+    if (car ? far < (late ? 60 : 300) : st.type !== 'deliver' || !pl.parked) return;
+    this.giveRide(st.ride);
   }
 
   _waitingRide(step) {
@@ -418,7 +439,8 @@ export class MissionRunner {
         const r = dummy ? 9 + j * 1.5 : (opt.r || 8) + Math.random() * 9;
         x = p.x + Math.sin(ang) * r;
         z = p.z + Math.cos(ang) * r;
-        if (this.world._canStandAt(x, z)) break;
+        // nicht in einem abgeschlossenen Hof: nach ein paar Versuchen genügt freier Boden
+        if (this.world._canStandAt(x, z) && (dummy || t > 8 || this._clearWay(x, z, p))) break;
       }
       const kind = dummy ? 'dummy' : (spec.look || 'thug');
       const look = { ...ENEMY_LOOKS[kind] };
@@ -430,12 +452,31 @@ export class MissionRunner {
       this.enemyCrowd.scaleVar[i] = isBoss ? 1.12 : 0.95 + Math.random() * 0.1;
       const hp = isBoss ? spec.boss : spec.hp;
       const wid = isBoss ? (spec.bossWeapon || spec.weapon) : spec.weapon;
-      const weapon = dummy || wid === 'none' ? null : (W[wid] || W.faust);
+      const weapon = dummy ? null : (W[wid] || W.faust);   // 'none' heißt unbewaffnet: dann eben mit Fäusten
       this.enemies.push({
         i, x, z, hp, maxHp: hp, weapon, dummy, boss: isBoss,
         dmg: weapon ? (weapon.type === 'gun' ? weapon.dmg * 0.42 : weapon.dmg * 0.45 + 4) * (isBoss ? 1.4 : 1) * (1 + (tier - 1) * 0.08) : 0,
         cd: 1 + Math.random() * 1.2, heading: 0, down: 0, phase: Math.random() * 6, strafe: Math.random() < 0.5 ? 1 : -1
       });
+    }
+  }
+
+  _clearWay(x, z, to) {
+    const n = Math.ceil(Math.hypot(to.x - x, to.z - z));
+    for (let i = 1; i < n; i++) if (!this.world._canStandAt(x + (to.x - x) * i / n, z + (to.z - z) * i / n)) return false;
+    return true;
+  }
+
+  // Wer lange nicht näher kommt, sitzt hinter einer Mauer fest und taucht an einer offenen Stelle wieder auf
+  _freeEnemy(e, tgt, bd, dt) {
+    // nah dran, näher gekommen oder die Figur läuft weg: alles in Ordnung
+    if (bd < 4 || e.near === undefined || Math.abs(bd - e.near) > (bd < e.near ? 1 : 4)) { e.near = bd; e.lost = 0; return; }
+    e.lost += dt;
+    if (e.lost < 9) return;
+    e.lost = 0;
+    for (let t = 0; t < 16; t++) {
+      const q = Math.random() * Math.PI * 2, r = 11 + Math.random() * 6, x = tgt.x + Math.sin(q) * r, z = tgt.z + Math.cos(q) * r;
+      if (this.world._canStandAt(x, z) && this._clearWay(x, z, tgt)) { e.x = x; e.z = z; e.near = r; return; }
     }
   }
 
@@ -807,7 +848,8 @@ export class MissionRunner {
           // zurückprallen
           const bx = p.x - v.mesh.position.x, bz = p.z - v.mesh.position.z;
           const bl = Math.hypot(bx, bz) || 1;
-          pl.teleport(p.x + (bx / bl) * 1.2, p.z + (bz / bl) * 1.2);
+          const tx = p.x + (bx / bl) * 1.2, tz = p.z + (bz / bl) * 1.2;
+          if (this.world._canStandAt(tx, tz)) pl.teleport(tx, tz);   // nicht in die Hauswand
           pl.bounce(0.35);
           if (pl.damageVehicle(dmg * (v.type === 'bus' || v.type === 'tram' ? 1.4 : 0.8))) { this._destroyPlayerVehicle(); return; }
           if (!car) this._hurtPlayer(dmg * 0.6);
@@ -975,6 +1017,8 @@ export class MissionRunner {
     const stats = this.cb.getPlayerStats ? this.cb.getPlayerStats() : { maxHp: 100, ausdauer: 3 };
     this.maxHp = stats.maxHp;
 
+    if (this.active && street) this._keepRide();
+
     if (this.reloadT > 0) {
       this.reloadT -= dt;
       if (this.reloadT <= 0) {
@@ -1128,14 +1172,20 @@ export class MissionRunner {
         }
         return;
       }
+      this._freeEnemy(e, tgt, bd, dt);
       const waiting = !attackers.has(e);
       const keep = waiting ? 3.4 : 1.3;
       e.moving = bd > keep;
       if (e.moving) {
         const sp = (waiting ? 2.2 : 3.4) * dt;
-        const nx = e.x + (dx / bd) * sp;
-        const nz = e.z + (dz / bd) * sp;
-        if (this.world._canStandAt(nx, nz)) { e.x = nx; e.z = nz; }
+        // Steht etwas im Weg, geht es seitlich daran entlang, notfalls andersherum
+        const free = [0, 0.8, 1.5, 2, 2.5].some((turn) => {
+          const q = Math.atan2(dx, dz) + turn * e.strafe, nx = e.x + Math.sin(q) * sp, nz = e.z + Math.cos(q) * sp;
+          if (!this.world._canStandAt(nx, nz)) return false;
+          e.x = nx; e.z = nz;
+          return true;
+        });
+        if (!free) e.strafe *= -1;
       }
       if (!waiting && bd < (e.weapon.range > 1.9 ? 1.9 : 1.6) && e.cd <= 0) {
         e.cd = 1.5 + Math.random() * 0.6;
@@ -1283,7 +1333,7 @@ export class MissionRunner {
       // Streifen nachführen, je Stern eine; ab SEK-Stufe gepanzerte Einheiten
       this.spawnT -= dt;
       const want = Math.min(6, stars + (lvl >= 4 ? 1 : 0));
-      if (traffic.policeCars.length < want && this.spawnT <= 0) {
+      if (wanted >= PATROL_FROM && traffic.policeCars.length < want && this.spawnT <= 0) {
         this.spawnT = Math.max(1.8, 3.5 - (lvl - 1) * 0.35);
         traffic.spawnPoliceNear(p.x, p.z, { sek: stars >= pl.sekStars, max: lvl >= 4 ? 6 : 5 });
       }
