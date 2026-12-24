@@ -1076,3 +1076,12 @@ body.touch #hotbar-wrap { bottom: calc(10px + env(safe-area-inset-bottom)); left
 .risk-bar i { display: block; height: 100%; background: #c2352a; }
 .board-sheet ul { background: #fbf1d6; margin: 8px 0 0; padding: 6px 8px 6px 24px; }
 @media (max-width: 720px) { .board-notes { grid-template-columns: repeat(2, 1fr); } }
+.ending { border-color: var(--tint, #54301e); max-height: min(58vh, 560px); overflow: auto; }
+.ending h2 { color: #1f1410; border-bottom: 4px solid var(--tint, #54301e); padding-bottom: 4px; }
+.ending h3 { margin: 10px 0 6px; font-size: 1em; }
+.ending-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; align-items: start; }
+.ending-list section { background: #fbf1d6; padding: 8px; }
+.ending-list h4 { margin: 0; font-size: 1em; }
+.ending-list ul { background: none; margin: 4px 0 0; padding: 0 0 0 16px; font-size: 0.9em; }
+/* Kiez einer verbündeten Gruppe: doppelter Rand, dazu ein + im Text */
+.bund { outline: 3px double #7f9244; outline-offset: 2px; }

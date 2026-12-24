@@ -257,8 +257,6 @@ export default {
   "{name} hat die Organisation verlassen.": "{name} has left the organisation.",
   "{name} redet mit den Ermittlern, weil kein Geld kommt. Akte +12.": "{name} is talking to investigators because the money stopped. Heat +12.",
   "{name} läuft mit Wissen über {kiez} zu {gang} über.": "{name} defects to {gang}, taking what they know about {kiez}.",
-  "{name} hat {sum} aus der Kasse abgezweigt.": "{name} skimmed {sum} from the till.",
-  "{name} hat bei der Polizei geplaudert. Akte +8.": "{name} ran their mouth to the cops. Heat +8.",
   "{name} ist zu {gang} übergelaufen.": "{name} defected to {gang}.",
   "der Konkurrenz": "the competition",
   "{name} ist übergelaufen!": "{name} defected!",

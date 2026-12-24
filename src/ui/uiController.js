@@ -22,7 +22,8 @@ import { sfx } from '../engine/sound.js';
 import { iconSvg, hydrateIcons } from './icons.js';
 import { Windshield } from './windshield.js';
 import { whenText } from '../data/weatherJobs.js';
-import { portraitFor, portraitImg } from './portrait.js';
+import { portraitFor, portraitImg, faceOf } from './portrait.js';
+import { CAST, RIVAL_CAST } from '../data/story/cast.js';
 import { t, num, eur, LANG, LOCALE } from '../i18n/index.js';
 
 const fmtEur = eur;
@@ -1266,6 +1267,7 @@ export class UIController {
     else if (tab === 'fronts') html = this._frontsTab();
     else if (tab === 'officials') html = this._officialsTab();
     else if (tab === 'rivals') html = this._rivalsTab();
+    else if (tab === 'erfolge') html = this.achTab ? this.achTab() : '';
     else if (tab === 'log') html = this._logTab();
     else html = this._helpTab();
     this.elTabContent.innerHTML = html;
@@ -1289,10 +1291,11 @@ export class UIController {
     if (!next) {
       const s = e.state;
       const vk = e.ownedKieze().length;
+      const bund = s.kieze.filter((k) => k.owner && this.engine.rival(k.owner)?.allied).length;
       return this._card({
         title: t('ZIEL: DIE STADT REGIEREN'), tag: s.victory ? t('ERREICHT') : t('ENDSPIEL'), tagClass: s.victory ? 'green' : 'gold', cls: 'highlight',
         body: `<div class="checklist">
-          <span class="${vk >= VICTORY.kieze ? 'ok' : 'no'}">${vk >= VICTORY.kieze ? '✔' : '○'} ${t('{n} Kieze ({have})', { n: VICTORY.kieze, have: vk })}</span>
+          <span class="${vk >= VICTORY.kieze ? 'ok' : 'no'}">${vk >= VICTORY.kieze ? '✔' : '○'} ${t('{n} Kieze ({have})', { n: VICTORY.kieze, have: vk })}${vk < VICTORY.kieze && bund ? ` · ${t('{n} halten Verbündete. Bündnisse lassen sich lösen.', { n: bund })}` : ''}</span>
           <span class="${s.officials.senat ? 'ok' : 'no'}">${s.officials.senat ? '✔' : '○'} ${t('Staatssekretär für Inneres auf der Gehaltsliste')}</span></div>`
       });
     }
@@ -1506,6 +1509,7 @@ export class UIController {
       html += `<div class="card compact">
         <div class="member-row"><span class="card-title">${m.name}</span><span class="status ${status}">${label}${where}</span></div>
         <div class="member-stats">${role}${TYPE_TXT[m.type] ? ` (${TYPE_TXT[m.type]})` : ''} · ${t('Lvl {lvl} · Kampf {kampf} · Geschick {geschick} · Loyalität', { lvl: m.lvl, kampf: m.kampf, geschick: m.geschick })} <span style="color:${m.loyal < 30 ? 'var(--dirty)' : 'inherit'}">${Math.round(m.loyal)}%</span>${m.wage ? ` · ${t('{v}/Runde', { v: fmtEur(m.wage) })}` : ''}${inc ? ` · ${t('bringt ~{v}/Runde', { v: fmtEur(inc) })}` : ''}</div>
+        ${this.crewInfo && m.per ? `<div class="card-desc">${this.crewInfo(m).join(' · ') || t('Rede im Hinterzimmer mit deinen Leuten, um sie kennenzulernen.')}</div>` : ''}
         ${actions ? `<div class="card-actions">${actions}</div>` : ''}
       </div>`;
     });
@@ -1661,6 +1665,13 @@ export class UIController {
       title: t('GEHALTSLISTE'), tag: t('KOMPROMAT: {n}', { n: s.kompromat }), tagClass: 'gold',
       desc: t('Wer bezahlt wird, schaut weg. Ein Antrittsgeld öffnet die Tür, danach fließt jede Runde Geld. Kompromat (Crew-Auftrag) halbiert das Antrittsgeld und erhöht die Chance – erpresste Beamte sind aber weniger loyal. Bleiben Zahlungen aus, packen sie aus.')
     });
+    if (s.tier >= 2) {
+      const hu = e.hunter, h = hu.s;
+      html += this._card({
+        title: 'KK Reimann, LKA', tag: t('FALL {n} %', { n: Math.round(h.fall) }), tagClass: h.fall > 60 ? 'red' : '', portrait: 'cast:kollegin', portraitOpts: faceOf(CAST.kollegin),
+        desc: h.muster ? t('Nicht käuflich. Sie hat ein Muster erkannt: {x}. Solange du dabei bleibst, wächst ihr Fall schnell.', { x: hu.label() }) : t('Nicht käuflich. Sie sucht nach Mustern: dieselbe Art von Auftrag, derselbe Bezirk, dieselbe Tageszeit. Wechsle ab.')
+      });
+    }
     OFFICIALS.forEach((o) => {
       const on = s.officials[o.id];
       const locked = s.tier < o.minTier;
@@ -1706,7 +1717,7 @@ export class UIController {
       const others = s.rivals.filter((x) => x.alive && x.id !== r.id).map((x) => ({ x, v: e.rivalRel(r.id, x.id) })).filter((o) => o.v <= -50 || o.v >= 45);
       const absorb = e.canAbsorb(r);
       html += this._card({
-        title: r.name, titleColor: r.color, tag: rel, tagClass: relCls,
+        title: r.name, titleColor: r.color, tag: rel, tagClass: relCls, portrait: `cast:${RIVAL_CAST[r.id]}`, portraitOpts: faceOf(CAST[RIVAL_CAST[r.id]]),
         desc: `<b>${r.type}</b> · ${r.leader}<br>${r.bio}`,
         body: `<div class="card-stats"><span class="pill heat">${t('Stärke {n}', { n: Math.round(r.strength) })}</span><span class="pill">${t('Beziehung zu dir {n}', { n: Math.round(r.relation) })}</span></div>
           ${others.length ? `<div>${others.map((o) => `<span class="rel-chip ${o.v <= -50 ? 'war' : 'ally'}">${o.v <= -50 ? t('Krieg mit') : t('verbündet mit')} ${o.x.name}</span>`).join('')}</div>` : ''}
@@ -1893,6 +1904,7 @@ export class UIController {
         const [mx, my] = toMap(p.x, p.z);
         ctx.fillStyle = this._ownerColor(k);
         ctx.fillRect(mx - 2.5, my - 2.5, 5, 5);
+        if (this.engine.rival(k.owner)?.allied) { ctx.strokeStyle = PLAYER_COLOR; ctx.lineWidth = 1.5; ctx.strokeRect(mx - 4, my - 4, 8, 8); }
       });
     }
 
@@ -2031,9 +2043,10 @@ export class UIController {
       el.style.left = `${Math.round(sp.x)}px`;
       el.style.top = `${Math.round(sp.y)}px`;
       el.style.borderColor = this._ownerColor(k);
+      el.classList.toggle('bund', Boolean(this.engine.rival(k.owner)?.allied));
       el.classList.toggle('sel', k.id === state.selectedKiezId);
       const own = el.querySelector('.own');
-      const txt = k.owner === 'player' ? t('DEIN REVIER') : (k.owner ? this._ownerName(k) : t('EINFLUSS {n}%', { n: Math.round(k.inf) }));
+      const txt = k.owner === 'player' ? t('DEIN REVIER') : (k.owner ? `${this.engine.rival(k.owner)?.allied ? '+ ' : this.engine.rival(k.owner)?.war ? '! ' : ''}${this._ownerName(k)}` : t('EINFLUSS {n}%', { n: Math.round(k.inf) }));
       if (own.textContent !== txt) own.textContent = txt;
     });
   }

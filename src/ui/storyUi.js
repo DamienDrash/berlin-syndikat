@@ -26,6 +26,7 @@ const hh = (h) => `${String(h).padStart(2, '0')}:00`;
 
 export function needText(need) {
   const parts = [];
+  if (need?.since) parts.push(t('an einem späteren Tag'));
   if (need?.hours) parts.push(t('zwischen {a} und {b} Uhr', { a: hh(need.hours[0]), b: hh(need.hours[1]) }));
   if (need?.weather) parts.push(t('bei {w}', { w: need.weather.map((w) => WEATHER_TXT[w]).join(` ${t('oder')} `) }));
   return parts.join(', ');
@@ -59,13 +60,14 @@ export class StoryUi {
   async _load() {
     const [data, { RESIDENTS, RESIDENT_CAST }] = await Promise.all([import('../data/story/index.js'), import('../data/street/residents.js')]);
     this.book.attach(data);
+    const mine = (a, f) => (f.arc ? a.id === f.arc : Boolean(f.contact) && a.contact === f.contact);
     Object.assign(CAST, RESIDENT_CAST);
     this.folk.attach([...data.FOLK, ...RESIDENTS], {
       book: this.book,
       say: (at, pair) => this.speech.say(at, tx(pair)),
-      storyFor: (f) => (this.engine.isJailed() ? null : this.book.arcs.find((a) => a.contact === f.contact && f.contact && this.book.status(a) === 'offen')?.id || null),
+      storyFor: (f) => (this.engine.isJailed() ? null : this.book.arcs.find((a) => mine(a, f) && this.book.status(a) === 'offen')?.id || null),
       waitsAt: (f) => {
-        const a = f.contact && this.book.arcs.find((x) => x.contact === f.contact && this.book.status(x) === 'offen');
+        const a = this.book.arcs.find((x) => mine(x, f) && this.book.status(x) === 'offen');
         const st = a && this.book.currentStep(a);
         return st && st.who === f.who ? st.at : null;
       },
@@ -135,6 +137,7 @@ export class StoryUi {
     if (w.mode !== 'street') this.ui.setViewMode('street', true);
     if (w.hideout.active) w.hideout.leave();
     this.book.s.tracked = id;
+    if (this.book.arc(id).week && this.onWeek) this.onWeek();
     sfx.alert();
     this.ui.toast(`${tx(this.book.arc(id).title)}: ${res.job.name}`, 'info');
     w.missions.start(res.job, { from: res.from, escorts: e.escortsFor(res.job) });
@@ -179,7 +182,7 @@ export class StoryUi {
   // --- Warten im Hinterzimmer -----------------------------------------------------
   waitMenu() {
     const e = this.engine, { book } = this;
-    const waits = book.open().filter((a) => book.status(a) === 'wartet').map((a) => {
+    const waits = book.open().filter((a) => book.status(a) === 'wartet').sort((a, b) => Boolean(b.week) - Boolean(a.week)).map((a) => {
       const need = book.currentNeed(a), min = book.waitFor(a);
       return min === null ? null : { min, de: tx(a.title), need: needText(need) };
     }).filter(Boolean);
@@ -342,13 +345,14 @@ export class StoryUi {
     }
     if (by.fertig.length) {
       html += `<div class="section-title">${t('ABGESCHLOSSEN')}</div>`;
-      html += by.fertig.map((a) => card({ title: tx(a.title), tag: t('ABGESCHLOSSEN'), tagClass: 'green', cls: 'story-card', body: `<div class="story-top">${this._face(a, 48)}<div class="story-diary">${diary(a)}</div></div>` })).join('');
+      html += by.fertig.map((a) => card({ title: tx(a.title), tag: t('ABGESCHLOSSEN'), tagClass: 'green', cls: 'story-card', actions: a.week ? `<button class="px-btn" data-act="ending">${t('RÜCKBLICK')}</button>` : '', body: `<div class="story-top">${this._face(a, 48)}<div class="story-diary">${diary(a)}</div></div>` })).join('');
     }
     return html;
   }
 
   action(act, id) {
     if (act === 'story') this.start(id);
+    if (act === 'ending' && this.ui.onEnding) this.ui.onEnding();
     if (act === 'garage') this.fetchCar(id);
     if (act === 'track') { sfx.click(); this.book.s.tracked = this.book.s.tracked === id ? null : id; this.ui.renderRightPanel(true); }
   }

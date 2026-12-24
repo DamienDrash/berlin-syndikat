@@ -330,6 +330,7 @@ export function startGame() {
     sfx.setWeather(running ? engine.weather : null, !street || world.cockpitActive);
   }
 
+  let crew = null;                // Gespräche mit der Crew, Rückblick, Erfolge (kommt nach)
   let coups = null;               // Pinnwand und große Coups (kommt nach)
   let street = null;              // Radio, Zeitung, Markt (kommt nach)
   function gameFrame(dt) {
@@ -367,6 +368,7 @@ export function startGame() {
     story.update(dt, performance.now() / 1000);
     if (street && !shell.blocksGame) street.update(dt);
     if (coups && !shell.blocksGame) coups.update(dt);
+    if (crew && !shell.blocksGame) crew.update(dt);
     ui.updateCockpit(dt);
     ui.updateFloatingLabels();
     ui.updateFrameHud(dt);
@@ -403,7 +405,15 @@ export function startGame() {
     street = new StreetUi({ world, engine, ui, story });
     world.hideout.addRooms(KIEZ_ROOMS.map((r) => { const q = engine.story.place(r.place); return { ...r, x: q.x, z: q.z }; }));
     return Promise.all([import('./data/coups/index.js'), import('./ui/coupUi.js'), import('./engine/iso/rooms/coups.js')]);
-  }).then(([data, { CoupUi }, { COUP_ROOMS }]) => { coups = new CoupUi({ world, engine, ui, story, data, rooms: COUP_ROOMS }); })
+  }).then(([data, { CoupUi }, { COUP_ROOMS }]) => {
+    coups = new CoupUi({ world, engine, ui, story, data, rooms: COUP_ROOMS });
+    return Promise.all([import('./data/crew/index.js'), import('./data/story/index.js'), import('./ui/crewUi.js'), import('./engine/finale/achievements.js'), import('./engine/rivalSigns.js')]);
+  }).then(([data, { EPILOG }, { CrewUi }, { Achievements }, { RivalSigns }]) => {
+    world.streetLife.signs = new RivalSigns(world, engine);
+    const achievements = new Achievements(engine);
+    crew = new CrewUi({ world, engine, ui, story, data: { ...data, EPILOG }, achievements });
+    ui.achTab = () => CrewUi.tab(achievements, (o) => ui._card(o));
+  })
     .catch((err) => reporter.capture(err, { source: 'strasse' }));
   if (shotPreset) { shell.inGame = true; shell._syncPause(); } else shell.boot();
   requestAnimationFrame(animate);
