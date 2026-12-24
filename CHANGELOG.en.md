@@ -6,7 +6,7 @@ Numbers follow [Semantic Versioning](https://semver.org/): the first digit for m
 and features, the third for fixes. 1.1.0 and 1.2.0 were numbered in hindsight on 24 December 2026; the game itself still said 1.0.0
 in both.
 
-## 2.1.0 – 24 December 2026
+## 2.1.0 – 25 December 2026
 
 ### New
 
