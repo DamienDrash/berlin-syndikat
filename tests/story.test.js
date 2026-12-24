@@ -12,7 +12,7 @@ import { migrate, SAVE_VERSION } from '../src/engine/saveStore.js';
 import { makeEngine, playChapter } from './helpers.js';
 
 const newGame = (opts) => makeEngine(opts).engine;
-const TYPES = [...Object.keys(STEP_KINDS), 'goto', 'drive', 'hold', 'fight'];
+const TYPES = [...Object.keys(STEP_KINDS), 'goto', 'drive', 'hold', 'fight', 'evade'];
 const steps = ARCS.flatMap((a) => a.chapters.flatMap((c, i) => c.steps.map((s, j) => ({ s, where: `${a.id} ${i + 1}.${j + 1}` }))));
 
 // Jeden Knoten der Daten besuchen
@@ -273,6 +273,34 @@ describe('Geschichten: Spielstand', () => {
       if (e.boss !== undefined) expect(e.boss, where).toBeGreaterThan(0);
       if (s.duel) expect(e.boss && e.bossWho, where).toBeTruthy();
     });
+  });
+
+  it('Hassans erstes Kapitel steht im neuen Spiel sofort offen und zeigt alle Grundlagen', () => {
+    const e = attach(newGame());
+    const arc = ARCS.find((a) => a.id === 'hassan');
+    expect(e.story.status(arc)).toBe('offen');
+    expect(e.state.tutorial).toEqual({ seen: {}, done: false });
+    const kinds = arc.chapters[0].steps.map((s) => s.type);
+    ['talk', 'drive', 'evade'].forEach((k) => expect(kinds).toContain(k));
+  });
+
+  it('die erste Festnahme im Einführungskapitel ist nur eine Verwarnung', () => {
+    const e = attach(newGame());
+    e.state.wanted = 2;
+    expect(e.policeWarning()).toBeTruthy();
+    expect(e.state.wanted).toBe(0);
+    expect(e.policeWarning()).toBe(null);
+    const spaeter = attach(newGame());
+    spaeter.state.story.arcs.hassan = { ch: 1, step: 0, done: false, jobs: 0 };
+    expect(spaeter.policeWarning()).toBe(null);
+  });
+
+  it('ein alter Spielstand bekommt die Einführung nicht noch einmal', () => {
+    const e = attach(newGame());
+    const old = structuredClone(e.state);
+    old.version = 7; old.day = 1; old.tutorial = { step: 2, done: false, skipped: false };
+    delete old.story; delete old.garage;
+    expect(migrate(old, () => e._fresh({})).tutorial.done).toBe(true);
   });
 
   it('ein Wagen aus einer Geschichte gehört einem genau einmal', () => {

@@ -137,7 +137,7 @@ export class GameEngine {
       jailUntil: 0,
       weakUntil: 0,
       watchUntil: 0,
-      tutorial: { step: 0, done: false, skipped: false },
+      tutorial: { seen: {}, done: false },
       playMinutes: 0,
       story: freshStory(),
       garage: [],
@@ -872,6 +872,17 @@ export class GameEngine {
     const m = this.mods();
     const val = v > 0 ? v * (1 + m.heatGrowth) * this.policeLevel().heatMult * (this.isWatched() ? 1.4 : 1) : v;
     this.state.heat = clamp(this.state.heat + val, 0, 100);
+  }
+
+  // Solange Hassans erstes Kapitel in die Steuerung einführt, lässt die erste Streife einen laufen
+  policeWarning() {
+    const s = this.state, intro = s.tutorial;
+    if (!intro || intro.done || intro.warned || (s.story?.arcs.hassan?.ch || 0) > 0) return null;
+    intro.warned = true;
+    s.wanted = 0;
+    const msg = t('Verwarnung. Beim nächsten Mal nehmen sie dich mit.');
+    this.log(msg, 'info');
+    return msg;
   }
 
   bossArrested() {

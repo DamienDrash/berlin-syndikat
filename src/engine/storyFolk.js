@@ -63,7 +63,7 @@ export class StoryFolk {
     want.forEach((w) => {
       if (this.near.some((n) => n.f === w.f)) return;
       if (!this.world.tiles.isLoadedAt(w.q.x, w.q.z)) return;
-      const road = this.world.tiles.nearestRoadPoint(w.q.x, w.q.z, 6) || w.q;
+      const road = this.world.tiles.meetingPoint(w.q.x, w.q.z) || w.q;
       const at = besideRoad(this.world, road.x, road.z, road.w);
       const slot = Array.from({ length: MAX }, (_, i) => i).find((i) => !this.near.some((n) => n.slot === i));
       if (slot === undefined) return;

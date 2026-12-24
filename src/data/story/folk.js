@@ -150,7 +150,7 @@ export const FOLK = [
     lines: [l('Das Rad läuft, ich lauf, alles läuft.', 'The bike\'s running, I\'m running, it\'s all running.', flag('hassan_heft', 'verbrannt')), l('Ich überweis dir das am Freitag. Wie besprochen.', 'I\'ll transfer it on Friday. As agreed.', flag('hassan_heft', 'uebernommen'))]
   },
   {
-    who: 'frau_kowalke', if: { arc: 'hassan' }, spots: [s('weserstrasse', 9, 12), s('hassan_hof', 15, 17)],
+    who: 'frau_kowalke', if: { arc: 'hassan' }, spots: [s('elbestrasse', 9, 12), s('hassan_hof', 15, 17)],
     lines: [l('Fluss in Brandenburg, vier Buchstaben. Oder. Oder?', 'German river, four letters. Oder. Or is it?', flag('hassan_heft', 'verbrannt')), l('Die Rate liegt im Briefkasten. Wie jeden Monat.', 'The instalment is in the letterbox. Same as every month.', flag('hassan_heft', 'uebernommen'))]
   },
   {

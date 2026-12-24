@@ -153,7 +153,7 @@ export function hinterzimmer() {
   // Wände: Sicherungskasten, Uhr, Bretter, Notizen, Leitungen
   b.onWall('back', -0.45, 2.15, wall.fuse()).onWall('back', 0.75, 2.75, wall.board(1.5, 4)).onWall('back', 0.75, 3.5, wall.notes(4, 2)).onWall('back', 5.5, 3.25, wall.poster(3, 0.9, 0.9));
   b.onWall('back', -5.9, 2.0, wall.poster(5)).onWall('back', -4.0, 3.75, wall.conduit(4.6, 0.5, 2)).onWall('left', -4.3, 2.0, wall.poster(8)).onWall('left', 0.75, 2.2, wall.notes(8, 5));
-  b.onWall('left', 1.75, 1.75, wall.extinguisher()).onWall('left', 0.9, 3.55, wall.clock()).onWall('left', -3.3, 0, wall.valve()).onWall('back', 1.75, 0, wall.valve());
+  b.onWall('left', 1.9, 1.55, wall.mirror()).onWall('left', 5.05, 1.75, wall.extinguisher()).onWall('left', 0.9, 3.55, wall.clock()).onWall('left', -3.3, 0, wall.valve()).onWall('back', 1.75, 0, wall.valve());
   // Werkbank und Tische tragen Gebrauchtes
   b.drop(thing.spanner(0.6), -4.3, z0 + 1.35, 1.46, 0.6).drop(thing.spanner(0.45, '#c2352a'), -2.95, z0 + 1.2, 1.46, -0.4).drop(floor.litter(12, 1.0, 5), -2.6, z0 + 1.0, 1.46).drop(thing.mug('#5e958c'), -4.0, z0 + 0.75, 1.46);
   b.drop(thing.ashtray(), 1.9, 1.5, 1.4).drop(thing.mug(), 2.55, 0.7, 1.4).drop(floor.papers(3, 0.7, 4), -2.2, 4.1, 1.2).drop(thing.mug('#c2352a'), -3.5, 4.2, 1.19).drop(floor.litter(9, 1.6, 8, ['#c2352a', '#fbf1d6', '#3a659a', '#f2bd48']), 1.6, 0.9, 1.4);
@@ -165,5 +165,6 @@ export function hinterzimmer() {
   b.place(thing.carton(3), -0.9, 5.0, 1.0, 0.9, 0.15).place(thing.carton(4, 0.8, 0.5), 0.2, 5.05, 0.9, 0.8, -0.2).place(thing.sack(), 6.4, 1.2, 0.8, 0.8).place(thing.sack('#48412b'), 6.4, 2.1, 0.8, 0.8, 0.4);
   b.drop(thing.broom(), -6.6, -4.4, 0, 1.4).place(PARTS.crate(1.0, 0.5, 0.75, '#3a659a'), 3.2, 5.0, 1.1, 0.8, 0.05);
   b.drop(PARTS.bottles(['#6b4128', '#42592a'], 0.85, 5), 3.2, 4.95, 0.32).drop(thing.can('#c2352a'), -5.5, 1.9).drop(PARTS.bottles(['#42592a', '#a8661f', '#42592a'], 0.8, 3), -0.7, 2.6, 0, 0.7).drop(thing.spanner(0.8), 3.9, -2.4, 0, 0.9);
+  b.mirror = { x: x0 + 1, z: 1.9 };
   return b;
 }

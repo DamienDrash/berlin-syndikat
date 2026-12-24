@@ -40,7 +40,6 @@ export default {
   "Vom Einzelgänger zur Großfamilie": "From lone wolf to crime family",
   "WEITERSPIELEN": "CONTINUE",
   "Tag {day}": "Day {day}",
-  "NEUES SPIEL": "NEW GAME",
   "SPIELSTAND LADEN": "LOAD GAME",
   "EINSTELLUNGEN": "SETTINGS",
   "IMPRESSUM · DATENSCHUTZ · LIZENZEN": "LEGAL NOTICE · PRIVACY · LICENCES",

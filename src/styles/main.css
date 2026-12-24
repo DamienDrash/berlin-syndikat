@@ -622,6 +622,8 @@ body.mode-city #hotbar-wrap, body.mode-city #action-hud { display: none; }
   background: var(--paper); border-right: 3px solid var(--wood-0); border-bottom: 3px solid var(--wood-0);
   transform: rotate(45deg);
 }
+/* Im Gespräch liegt unten das Dialogfenster */
+.tutorial-card.top { bottom: auto; top: 14px; }
 .tutorial-card .portrait { grid-row: 1 / 3; width: 56px; height: 56px; }
 .tutorial-step { grid-column: 2; font-size: var(--t-s); color: var(--ink-2); font-weight: 600; }
 .tutorial-text { grid-column: 2; font-size: var(--t-m); line-height: 1.4; }
@@ -716,6 +718,7 @@ body.touch .choice { padding: calc(10px / var(--ui-zoom)) 12px; }
 .shell-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .shell-warn { color: var(--brick); border: 2px solid var(--brick); border-radius: 4px; padding: 6px 9px; background: #fbe1d9; }
 
+#start-modal.mirror [data-ctab="bg"], #start-modal.mirror [data-ctab="attrs"], #start-modal.mirror .new-only { display: none; }
 .title-body { align-items: center; text-align: center; padding-top: 18px; }
 .title-sub { color: var(--ink-2); letter-spacing: 1px; font-size: var(--t-m); }
 .title-menu { display: flex; flex-direction: column; gap: 9px; width: 100%; max-width: 380px; margin: 6px auto; }

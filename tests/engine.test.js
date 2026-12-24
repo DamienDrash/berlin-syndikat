@@ -116,8 +116,9 @@ describe('Wirtschaft über 30 Tage', () => {
 
 describe('Rivalen untereinander', () => {
   it('Kriege halten über Tage, statt sofort zu enden', () => {
+    // Viele Läufe, damit nicht der Zufall einzelner Kriege entscheidet
     let ended = 0, started = 0, durations = [];
-    for (let run = 0; run < 6; run++) {
+    for (let run = 0; run < 40; run++) {
       const { engine } = makeEngine();
       autoEvents(engine);
       const alive = engine.state.rivals.filter((r) => r.alive);
@@ -132,7 +133,7 @@ describe('Rivalen untereinander', () => {
       if (warDays < 20) ended += 1;
     }
     const avg = durations.reduce((a, b) => a + b, 0) / durations.length;
-    expect(started).toBe(6);
+    expect(started).toBe(40);
     expect(avg).toBeGreaterThan(8);   // vorher: Kriege endeten oft nach 1-2 Tagen
   });
 

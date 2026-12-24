@@ -130,6 +130,11 @@ export function startGame() {
       if (ui) { ui.toast(msg, 'error'); ui.renderAll(); }
     },
     onEscortDown: (uid) => engine.injureMember(uid, 18),
+    onWarning: () => {
+      const msg = engine.policeWarning();
+      if (msg && ui) { ui.toast(msg, 'error'); ui.renderAll(); }
+      return Boolean(msg);
+    },
     onArrest: () => {
       const msg = engine.bossArrested();
       if (ui) { ui.toast(msg, 'error'); ui.renderAll(); }
@@ -172,7 +177,8 @@ export function startGame() {
   ui = new UIController(engine, world);
   world.applyQuality();
   shell = new Shell({ engine, world, ui, reporter });
-  const tutorial = new Tutorial({ engine, world });
+  const tutorial = new Tutorial({ engine, world, story: () => ui.story });
+  tutorial.journalOpen = () => ui.journalOpen;
   const story = new StoryUi({ engine, world, ui, bossFace: () => ui.bossFace() });
   ui.shell = shell;
   ui.story = story;

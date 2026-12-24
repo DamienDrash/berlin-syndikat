@@ -8,7 +8,7 @@ export default {
   id: 'hassan', contact: 'kiosk_hassan', title: ['Anschreiben', 'On the Slate'],
   chapters: [
     {
-      title: ['Drei Tüten', 'Three Bags'], when: { tier: 1, jobs: 1 },
+      title: ['Drei Tüten', 'Three Bags'], when: { tier: 1 },
       note: ['Hassan hat drei Tüten gepackt. Bringen soll ich sie, reden wollen die Leute offenbar nicht mehr mit ihm.', 'Hassan packed three bags. I\'m to deliver them. Seems people aren\'t talking to him any more.'],
       after: [
         { t: ['Drei Türen, dreimal dieselbe Angst. Der Mann heißt Möwes und kauft Schulden.', 'Three doors, the same fear behind each. The man is called Möwes and he buys debts.'] },
@@ -25,7 +25,7 @@ export default {
             opt('Gib her.', 'Hand them over.', [H('Die Eier sind oben. Ich zähl die nach.', 'Eggs are on top. I\'ll count them.')], { exit: true })
           )
         ] },
-        { type: 'talk', at: 'weserstrasse', who: 'frau_kowalke', text: ['Bring Frau Kowalke ihre Tüte', 'Take Frau Kowalke her bag'], lines: [
+        { type: 'talk', at: 'elbestrasse', who: 'frau_kowalke', text: ['Bring Frau Kowalke ihre Tüte', 'Take Frau Kowalke her bag'], lines: [
           K('Sind Sie von dem? Ich hab gesagt, ich zahle am Ersten!', 'Did he send you? I said I\'d pay on the first!'),
           ICH('Ich bin vom Kiosk. Milch, Brot, Kreuzworträtsel.', 'I\'m from the kiosk. Milk, bread, crossword.'),
           K('Ach Gott, der Hassan. Ich trau mich da nicht mehr hin. Da wartet doch der Mann mit der Mappe.', 'Oh Lord, Hassan. I don\'t dare go there any more. That\'s where the man with the folder waits.'),
@@ -33,8 +33,10 @@ export default {
             opt('Setzen Sie sich. Ich bring Ihnen die Tüte rein.', 'Sit down. I\'ll carry it in for you.', [K('Sieben waagerecht, Berliner Fluss mit fünf Buchstaben. Spree. Hat er extra leicht genommen, der Gute.', 'Seven across, Berlin river, five letters. Spree. He picked an easy one on purpose, bless him.')], { fx: { add: { hassan_hilfe: 1 } } }),
             opt('Wie viel wollte er? Ich leg das aus.', 'How much did he want? I\'ll cover it.', [K('Sechzig Euro. Junger Mensch, das kriegen Sie wieder. Und wenn ich stricken muss.', 'Sixty euros. You\'ll get it back, young thing. Even if I have to knit for it.')], { cost: 60, fx: { add: { hassan_hilfe: 1 }, respect: 4 } }),
             opt('Nicht mein Problem. Hier ist die Tüte.', 'Not my problem. Here\'s your bag.', [K('Nein. Ist es nie von jemandem.', 'No. It never is anyone\'s.')])
-          )
+          ),
+          K('Zum Reuterplatz laufen Sie sich ja die Hacken ab. Nehmen Sie den Wagen von meinem Heinz. Der steht nur noch rum, und der Heinz fährt nicht mehr.', 'You\'ll walk your heels off getting to Reuterplatz. Take my Heinz\'s car. It only stands about, and Heinz doesn\'t drive any more.')
         ] },
+        { type: 'drive', ride: { type: 'hatch', color: '#b9a36a' }, at: 'reuterplatz', text: ['Fahr mit Heinz\' Wagen zum Reuterplatz', 'Drive Heinz\'s car to Reuterplatz'] },
         { type: 'talk', at: 'reuterplatz', who: 'yusuf', text: ['Bring Yusuf seine Tüte', 'Take Yusuf his bag'], lines: [
           Y('Leg hin und geh weiter. Tu, als ob du telefonierst.', 'Put it down and keep walking. Pretend you\'re on the phone.'),
           ICH('Wer guckt denn zu?', 'Who\'s watching?'),
@@ -42,8 +44,10 @@ export default {
           ask(
             opt('Ich stell mich vor dich. Lauf hinten rum.', 'I\'ll stand in front of you. Go round the back.', [Y('Ehrenmann. Oder wie man bei dir sagt. Danke.', 'You\'re a good one. I mean it. Thanks.')], { fx: { add: { hassan_hilfe: 1 } } }),
             opt('Vierhundert? Dann verkauf dein Rad.', 'Four hundred? Sell your bike, then.', [Y('Mit dem Rad fahr ich das Geld ein, du Genie.', 'The bike is how I earn the money, genius.')])
-          )
+          ),
+          Y('Sag mal, ist das der Wagen vom alten Kowalke? Der ist seit drei Jahren abgemeldet. Und da vorn steht eine Streife, die lesen kann.', 'Hang on, is that old Kowalke\'s car? It\'s been off the books for three years. And there\'s a patrol over there that can read.')
         ] },
+        { type: 'evade', wantedOnStart: 1, text: ['Häng die Streife ab', 'Lose the patrol'] },
         { type: 'talk', at: 'richardplatz', who: 'herr_brandt', text: ['Bring Herrn Brandt seine Tüte', 'Take Herr Brandt his bag'], lines: [
           B('Ich brauch nichts. Ich hab nichts bestellt. Ich bin gar nicht da.', 'I don\'t need anything. I didn\'t order anything. I\'m not even here.'),
           ICH('Für jemanden, der nicht da ist, haben Sie eine laute Stimme.', 'For someone who isn\'t here, you\'re very loud.'),

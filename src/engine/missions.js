@@ -329,6 +329,12 @@ export class MissionRunner {
     return step.ride && !p.inVehicle && p.parked && p.parked.type === step.ride.type ? p.parked : null;
   }
 
+  // Wohin es gerade geht: zum bereitgestellten Wagen oder zum Ziel
+  goal() {
+    const a = this.active;
+    return a ? this._waitingRide(a.step) || a.target : null;
+  }
+
   // Aktionstaste und Hinweis des laufenden Schritts
   stepHint() {
     const a = this.active, k = a && STEP_KINDS[a.step.type];
@@ -977,7 +983,7 @@ export class MissionRunner {
 
     // Weit entfernte Ziele nachträglich auf eine Straße setzen, sobald die Kachel geladen ist
     if (a.target && !a.target.snapped && this.world.tiles.isLoadedAt(a.target.x, a.target.z)) {
-      const r = this.world.tiles.nearestRoadPoint(a.target.x, a.target.z, 6);
+      const r = this.world.tiles.meetingPoint(a.target.x, a.target.z);
       if (r) { a.target.x = r.x; a.target.z = r.z; a.target.w = r.w; this.marker.position.set(r.x, 0, r.z); }
       a.target.snapped = true;
     }
@@ -1266,6 +1272,12 @@ export class MissionRunner {
 
   _arrest() {
     this.arrestT = 0;
+    // Welpenschutz: Während der Einführung bleibt es einmal bei einer Verwarnung
+    if (this.cb.onWarning && this.cb.onWarning()) {
+      this.world.traffic.policeCars.forEach((c) => { c.life = 0; });
+      sfx.alert();
+      return;
+    }
     if (this.active) this._endMission(true);
     this._cancelCrack();
     this.player.dropVehicle();
@@ -1323,7 +1335,8 @@ export class MissionRunner {
       if (st.duel) progress = this.enemies.length ? Math.max(0, this.enemies[0].hp / this.enemies[0].maxHp) : null;
       else text = t('{text} – noch {n}', { text: st.text, n: left });
     }
-    if (this._waitingRide(st)) text = t('Steig in den Wagen: {text}', { text: st.text });
+    const ride = this._waitingRide(st);
+    if (ride) text = t('Steig in den Wagen: {text}', { text: st.text });
     else if (st.type === 'drive' && !this.player.inVehicle) text = t('{text} (Fahrzeug knacken: {vehicle})', { text: st.text });
     if (st.type === 'hold' && st.inVehicle && !this.player.inVehicle) text = t('{text} (im Fahrzeug)', { text: st.text });
     return {
@@ -1332,9 +1345,10 @@ export class MissionRunner {
       step: a.stepIdx + 1,
       steps: a.job.steps.length,
       text: withKeys(text),
-      dist: (st.type === 'goto' || st.type === 'drive' || a.phase === 'hin') ? Math.round(a.dist || 0) : null,
+      dist: ride ? Math.round(Math.hypot(ride.x - this.player.pos.x, ride.z - this.player.pos.z)) : (st.type === 'goto' || st.type === 'drive' || a.phase === 'hin') ? Math.round(a.dist || 0) : null,
       progress,
       label: st.duel && a.phase !== 'hin' && this.cb.castName ? this.cb.castName(st.enemies.bossWho) : null,
+      story: Boolean(a.job.story),
       timeLeft: a.job.timeLimit ? Math.max(0, Math.ceil(a.timeLeft)) : null
     };
   }

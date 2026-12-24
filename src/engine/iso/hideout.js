@@ -103,11 +103,20 @@ export class Hideout {
   _atRoomDoor() { return Math.hypot(this.pos.x + W / 2, this.pos.z - DOOR_Z) < REACH; }
 
   // Im Hinterzimmer kann man Zeit absitzen
+  // Spiegel neben der Tür: Aussehen und Namen ändern
+  _atMirror() {
+    const m = this.room.plan.mirror;
+    if (!m || !this.onMirror) return false;
+    const d = Math.hypot(this.pos.x - m.x, this.pos.z - m.z);
+    return d < 2 && d < Math.hypot(this.pos.x + W / 2, this.pos.z - DOOR_Z);
+  }
+
   _canWait() { return this.room.id === 'hinterzimmer' && Boolean(this.onWait); }
 
   hint() {
     if (this.active) {
       const anchor = { x: this.pos.x, y: 4.1, z: this.pos.z };
+      if (this._atMirror()) return { action: 'interact', text: t('In den Spiegel schauen'), anchor };
       if (this._atRoomDoor()) return { action: 'interact', text: t('Zurück auf die Straße'), anchor };
       return this._canWait() ? { action: 'interact', text: t('Hinsetzen und warten'), anchor } : null;
     }
@@ -117,7 +126,7 @@ export class Hideout {
 
   // Aktionstaste: hinein oder hinaus. true = Eingabe verbraucht
   interact() {
-    if (this.active) { if (this._atRoomDoor()) this.leave(); else if (this._canWait()) this.onWait(); return true; }
+    if (this.active) { if (this._atMirror()) this.onMirror(); else if (this._atRoomDoor()) this.leave(); else if (this._canWait()) this.onWait(); return true; }
     const r = this._streetRoom();
     if (!r) return false;
     const w = this.world;
@@ -136,11 +145,16 @@ export class Hideout {
     if (r.plan.refresh) r.plan.refresh(this.flags ? this.flags() : {});
     this.pos.set(-W / 2 + 1.4, 0, DOOR_Z);
     this.heading = Math.PI / 2;
-    const look = this.world.player.look;
-    if (look) r.crowd.setLook(0, { ...look, hair: look.bald ? look.skin : look.hair });
+    this.dress();
     this.active = true;
     this.world.fireHeld = false;
     this.resize();
+  }
+
+  // Eigene Figur im Raum so anziehen wie auf der Straße
+  dress() {
+    const look = this.world.player.look, r = this.room;
+    if (look && r && r.crowd) r.crowd.setLook(0, { ...look, hair: look.bald ? look.skin : look.hair });
   }
 
   leave() { this.active = false; }

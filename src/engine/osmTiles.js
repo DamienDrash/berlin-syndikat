@@ -267,6 +267,14 @@ export class OsmTileManager {
     return best;
   }
 
+  // Treffpunkt nahe einer Stelle: eine echte Straße (Klasse bis 5). Hofzufahrten und Parkwege nur, wenn
+  // die Straße deutlich weiter weg ist, sonst liegt das Ziel unerreichbar wirkend hinter Häusern.
+  meetingPoint(x, z) {
+    const any = this.nearestRoadPoint(x, z, 6), street = this.nearestRoadPoint(x, z, 5);
+    if (!any || !street) return any;
+    return Math.hypot(street.x - x, street.z - z) < Math.hypot(any.x - x, any.z - z) + 65 ? street : any;
+  }
+
   // Stehen aus Blickrichtung yaw (Figur → Kamera) Bäume oder Häuser vor dem Punkt? 0 = frei sichtbar
   coverAt(x, z, yaw) {
     const dx = Math.sin(yaw), dz = Math.cos(yaw);

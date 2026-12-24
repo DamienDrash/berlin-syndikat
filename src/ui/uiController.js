@@ -412,20 +412,76 @@ export class UIController {
 
     document.getElementById('btn-start-new').addEventListener('click', () => {
       sfx.levelUp();
+      if (this.creator.edit) { this._applyMirror(); return; }
       const orgName = document.getElementById('input-org-name').value;
       const bossName = document.getElementById('input-boss-name').value;
       const startKiez = document.getElementById('input-start-district').value;
       this.engine.startNewGame({ orgName, bossName, homeKiezId: startKiez, look: this.creator.look, attrs: this.creator.attrs, background: this.creator.bg });
       this._afterLoad();
       if (this.tutorial) this.tutorial.reset();
-      this.toast(t('{name} ist allein auf der Straße. Schau in deine Aufträge oder sprich Leute mit gelbem ! an.', { name: this.engine.state.bossName }), 'success');
+      if (this.story) this.story.beginIntro();
     });
 
     document.getElementById('btn-creator-back').addEventListener('click', () => {
       sfx.click();
       this.elStartModal.classList.add('hidden');
-      if (this.shell) this.shell.open('title', false);
+      if (this.creator.edit) this._closeMirror();
+      else if (this.shell) this.shell.open('title', false);
     });
+  }
+
+  // „Sofort spielen“: fertige Figur, Start ein paar Schritte vor Hassans Kiosk
+  quickStart() {
+    this.engine.startNewGame({ homeKiezId: 'sonnenallee', background: 'tuersteher' });
+    this._afterLoad();
+    if (this.tutorial) this.tutorial.reset();
+    if (this.story) this.story.beginIntro({ near: true });
+  }
+
+  // Spiegel im Hinterzimmer: Aussehen und Namen des laufenden Spiels ändern
+  openMirror() {
+    const c = this.creator, s = this.engine.state;
+    c.saved = { look: c.look, tab: c.tab };
+    c.edit = true;
+    c.look = { ...s.player.look, style: styleFor(s.player.look).slice() };
+    c.tab = 'look';
+    document.getElementById('input-boss-name').value = s.bossName;
+    document.getElementById('input-org-name').value = s.orgName;
+    this._creatorMode();
+    this._renderCreator();
+    this.elStartModal.classList.remove('hidden');
+    if (this.shell) this.shell._syncPause();
+  }
+
+  _creatorMode() {
+    const edit = Boolean(this.creator.edit);
+    this.elStartModal.classList.toggle('mirror', edit);
+    document.getElementById('btn-start-new').textContent = edit ? t('ÜBERNEHMEN') : t('SPIEL STARTEN');
+  }
+
+  _applyMirror() {
+    const s = this.engine.state, c = this.creator;
+    const name = (id) => document.getElementById(id).value.trim();
+    s.player.look = { ...c.look, style: c.look.style.slice() };
+    s.bossName = name('input-boss-name') || s.bossName;
+    s.orgName = name('input-org-name') || s.orgName;
+    const boss = s.crew.find((m) => m.uid === 'boss');
+    if (boss) boss.name = s.bossName;
+    this.world.player.setLook(s.player.look);
+    this.world.hideout.dress();
+    this.elStartModal.classList.add('hidden');
+    this._closeMirror();
+    this.engine.save('auto');
+  }
+
+  _closeMirror() {
+    const c = this.creator;
+    Object.assign(c, c.saved);
+    c.edit = false;
+    this._creatorMode();
+    this._renderCreator();
+    if (this.shell) this.shell._syncPause();
+    this.renderAll();
   }
 
   openCreator() {
@@ -682,7 +738,7 @@ export class UIController {
     ctx.moveTo(W / 2, H * 0.62 - 9); ctx.lineTo(W / 2 + 7, H * 0.62 + 7); ctx.lineTo(W / 2, H * 0.62 + 3); ctx.lineTo(W / 2 - 7, H * 0.62 + 7);
     ctx.closePath(); ctx.fill(); ctx.stroke();
     const ms = this.world.missions;
-    const tg = ms.active && ms.active.target;
+    const tg = ms.goal();
     let txt = t('Frei fahren');
     if (tg) {
       const dx = tg.x - pl.pos.x, dz = tg.z - pl.pos.z;
@@ -1860,7 +1916,7 @@ export class UIController {
         ctx.fillStyle = '#b8432f';
         ctx.beginPath(); ctx.arc(mx, my, 2.5, 0, Math.PI * 2); ctx.fill();
       });
-      const tg = ms.active.target;
+      const tg = ms.goal();
       const st = ms.active.step;
       if (tg && (st.type === 'goto' || st.type === 'drive' || st.type === 'hold')) {
         let [mx, my] = toMap(tg.x, tg.z);

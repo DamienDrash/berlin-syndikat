@@ -45,6 +45,7 @@ export class StoryUi {
     world.streetLife.folk = this.folk;
     world.cb.onPadPaused = (pressed) => this.dialog.pad(pressed);
     world.hideout.onWait = () => this.waitMenu();
+    world.hideout.onMirror = () => ui.openMirror();
     world.hideout.flags = () => this.book.s.flags;
     this._runnerCallbacks();
   }
@@ -52,7 +53,9 @@ export class StoryUi {
   get open() { return this.dialog.open; }
 
   // Texte und Orte nachladen; das Spiel läuft auch ohne sie
-  async load() {
+  load() { return (this.ready = this._load()); }
+
+  async _load() {
     const data = await import('../data/story/index.js');
     this.book.attach(data);
     this.folk.attach(data.FOLK, {
@@ -103,6 +106,18 @@ export class StoryUi {
         this.ui.renderAll();
       }
     });
+  }
+
+  // Neues Spiel: Hassans erstes Kapitel beginnt von selbst und führt in die Steuerung ein
+  async beginIntro({ near = false } = {}) {
+    try { await this.ready; } catch { return; }
+    const p = this.book.place('hassan_kiosk'), w = this.world;
+    if (!p) return;
+    if (near) {
+      w.player.teleport(p.x + 15, p.z + 11);
+      w.pendingSnap = true;
+    }
+    this.start('hassan');
   }
 
   start(id) {

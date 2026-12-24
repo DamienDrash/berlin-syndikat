@@ -68,6 +68,7 @@ const MIGRATIONS = {
   7: (s, fresh) => {
     s.story = structuredClone(fresh.story);
     s.garage = [];
+    s.tutorial = { seen: {}, done: true };   // die Einführung steckt jetzt in Hassans erstem Kapitel
     s.version = 8;
     return s;
   }

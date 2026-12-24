@@ -1,5 +1,5 @@
 // Feste Schauplätze. Breite und Länge zeigen auf eine Straße in der Nähe; im Spiel rückt der Punkt auf den
-// nächsten Straßenpunkt (nearestRoadPoint). tests/story.test.js prüft das für jeden Ort an den echten Kacheln.
+// nächsten Straßenpunkt (meetingPoint). tests/story.test.js prüft das für jeden Ort an den echten Kacheln.
 const p = (lat, lon, de, en = de) => ({ lat, lon, name: [de, en] });
 
 export const PLACES = {
@@ -7,6 +7,7 @@ export const PLACES = {
   hassan_kiosk: p(52.4822, 13.4392, 'Hassans Kiosk, Sonnenallee', 'Hassan\'s kiosk, Sonnenallee'),
   hassan_hof: p(52.4829, 13.4378, 'Hof hinter dem Kiosk', 'Yard behind the kiosk'),
   weserstrasse: p(52.4853, 13.4352, 'Weserstraße'),
+  elbestrasse: p(52.4838, 13.4389, 'Elbestraße'),
   richardplatz: p(52.4738, 13.4440, 'Richardplatz'),
   donaustrasse: p(52.4808, 13.4372, 'Donaustraße'),
   hermannplatz: p(52.4868, 13.4246, 'Hermannplatz'),

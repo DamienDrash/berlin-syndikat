@@ -75,6 +75,7 @@ export class Shell {
   open(view, push = true) {
     if (push && this.view && this.view !== view) this.stack.push(this.view);
     this.view = view;
+    this.confirmQuick = false;
     this.elBackdrop.classList.remove('hidden');
     this.elBackdrop.classList.toggle('title-mode', view === 'title' || view === 'age');
     this._render();
@@ -190,7 +191,8 @@ export class Shell {
         ${err}
         <div class="title-menu">
           ${latest ? `<button class="px-btn primary lg" data-shell="continue">${t('WEITERSPIELEN')}<small>${esc(meta?.bossName || '')} · ${t('Tag {day}', { day: meta?.day || '?' })} · ${esc(TIERS[(meta?.tier || 1) - 1]?.name || '')}</small></button>` : ''}
-          <button class="px-btn ${latest ? '' : 'primary'} lg" data-shell="new">${t('NEUES SPIEL')}</button>
+          <button class="px-btn ${latest ? '' : 'primary'} lg" data-shell="quick">${this.confirmQuick ? t('WIRKLICH NEU ANFANGEN?') : t('SOFORT SPIELEN')}<small>${this.confirmQuick ? t('Überschreibt den automatischen Spielstand') : t('Fertige Figur, los geht es an der Sonnenallee')}</small></button>
+          <button class="px-btn lg" data-shell="new">${t('EIGENE FIGUR ERSTELLEN')}</button>
           <button class="px-btn lg" data-shell="slots" ${store.hasAny() ? '' : 'disabled'}>${t('SPIELSTAND LADEN')}</button>
           <button class="px-btn lg" data-shell="settings">${t('EINSTELLUNGEN')}</button>
           <button class="px-btn lg" data-shell="legal">${t('IMPRESSUM · DATENSCHUTZ · LIZENZEN')}</button>
@@ -415,6 +417,15 @@ export class Shell {
       case 'age-ok': localStorage.setItem(AGE_KEY, '1'); this.open('title', false); break;
       case 'age-no': window.location.href = 'about:blank'; break;
       case 'continue': this._loadSlot(store.latestSlot()); break;
+      case 'quick':
+        // Ein neues Spiel überschreibt den automatischen Spielstand
+        if (store.meta().auto && !this.confirmQuick) { this.confirmQuick = true; this._render(); return; }
+        this.confirmQuick = false;
+        countPlay();
+        this.view = null; this.stack = [];
+        this.elBackdrop.classList.add('hidden');
+        this.ui.quickStart();
+        break;
       case 'new':
         countPlay();
         this.view = null; this.stack = [];
