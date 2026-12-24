@@ -1,7 +1,7 @@
 import { Talk } from '../engine/talk.js';
 import { tx } from '../data/story/dsl.js';
 import { CAST } from '../data/story/cast.js';
-import { portraitFor } from './portrait.js';
+import { portraitFor, faceOf } from './portrait.js';
 import { glyph } from '../engine/inputGlyphs.js';
 import { sfx } from '../engine/sound.js';
 import { t, eur } from '../i18n/index.js';
@@ -40,13 +40,13 @@ export class Dialog {
     el.className = 'hidden';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    el.innerHTML = `<div class="dlg-box paper-box">
+    el.innerHTML = `<div class="dlg-sheet paper-box hidden"></div><div class="dlg-box paper-box">
       <img class="portrait dlg-face" width="96" height="96" alt="" />
       <div class="dlg-main"><div class="dlg-head"><b class="dlg-name"></b><span class="dlg-tag"></span></div>
         <p class="dlg-text" aria-live="polite"></p><div class="dlg-opts"></div></div>
       <div class="dlg-foot"><button class="px-btn xs dlg-skip"></button><button class="px-btn sm primary dlg-next"></button></div></div>`;
     (document.getElementById('game-root') || document.body).appendChild(el);
-    this.q = Object.fromEntries(['face', 'name', 'tag', 'text', 'opts', 'skip', 'next'].map((k) => [k, el.querySelector(`.dlg-${k}`)]));
+    this.q = Object.fromEntries(['sheet', 'face', 'name', 'tag', 'text', 'opts', 'skip', 'next'].map((k) => [k, el.querySelector(`.dlg-${k}`)]));
     this.q.next.addEventListener('click', (e) => { e.stopPropagation(); this.next(); });
     this.q.skip.addEventListener('click', (e) => { e.stopPropagation(); this.skip(); });
     el.addEventListener('click', (e) => { if (!e.target.closest('button')) this.next(); });
@@ -55,7 +55,10 @@ export class Dialog {
 
   get open() { return Boolean(this.talk); }
 
-  start(lines, book, { tag = '', done = null } = {}) {
+  // sheet: HTML eines Blatts über dem Gespräch (Zeitung, Preistafel)
+  start(lines, book, { tag = '', done = null, sheet = '' } = {}) {
+    this.q.sheet.innerHTML = sheet;
+    this.q.sheet.classList.toggle('hidden', !sheet);
     this.talk = new Talk(lines, book);
     this.done = done;
     this.last = null;
@@ -111,9 +114,9 @@ export class Dialog {
   _speaker(line) {
     const who = line.who;
     if (!who) return { name: '', face: null };
-    if (who === 'ich') { const b = this.boss(); return { name: b.name, face: portraitFor(b.name, b.face) }; }
+    if (who === 'ich') { const b = this.boss(); return { name: b.name, face: portraitFor(b.name, b.face, 48) }; }
     const c = CAST[who];
-    return { name: tx(line.name || c.name), face: portraitFor(`cast:${who}`, c.face) };
+    return { name: tx(line.name || c.name), face: portraitFor(`cast:${who}`, faceOf(c), 48) };
   }
 
   _render() {

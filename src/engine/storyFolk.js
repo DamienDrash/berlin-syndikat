@@ -108,6 +108,7 @@ export class StoryFolk {
     if (arc) { this.cb.start(arc); return true; }
     this.cb.met(n.f, n.s);
     if (n.f.resident && this.cb.resident(n)) return true;
+    if (n.f.trader) { this.cb.trade?.(n.f.trader); return true; }
     const l = this.line(n.f);
     if (l) this.cb.say(n, l);
     return true;

@@ -1,6 +1,6 @@
 import { Dialog } from './dialog.js';
 import { Speech } from './speech.js';
-import { portraitImg, FACES } from './portrait.js';
+import { portraitImg, FACES, faceOf } from './portrait.js';
 import { CONTACTS } from '../data/streetCatalog.js';
 import { StoryFolk } from '../engine/storyFolk.js';
 import { tx, ask, opt, ERZ } from '../data/story/dsl.js';
@@ -16,7 +16,7 @@ import { t, eur } from '../i18n/index.js';
 // Akte-Kapitel, Taxi zu fernen Orten, Warten im Hinterzimmer, Kontakte auf der Straße.
 // ---------------------------------------------------------------------------
 // Lena zeigt sich erst im Lauf ihrer Geschichte
-CONTACTS.forEach((c) => { const who = CONTACT_CAST[c.id]; if (who) FACES.set(c.name.split(' (')[0], CAST[who === 'lena' ? 'lena_stimme' : who].face); });
+CONTACTS.forEach((c) => { const who = CONTACT_CAST[c.id]; if (who) FACES.set(c.name.split(' (')[0], faceOf(CAST[who === 'lena' ? 'lena_stimme' : who])); });
 
 const TAXI = 40;
 const TAXI_FROM = 1300;       // ab dieser Entfernung (Meter) bietet sich ein Taxi an
@@ -77,7 +77,7 @@ export class StoryUi {
     this.ui.renderAll();
   }
 
-  _talkBook() { return { test: (c) => this.book.test(c), apply: (f) => this.book.apply(f), canPay: (n) => this.book.canPay(n) }; }
+  _talkBook() { return { test: (c) => this.book.test(c), apply: (f) => (f && f.call ? f.call() : this.book.apply(f)), canPay: (n) => this.book.canPay(n) }; }
 
   // Freies Gespräch außerhalb eines Auftrags
   talk(lines, opts = {}) { this.dialog.start(lines, this._talkBook(), opts); }
@@ -263,7 +263,7 @@ export class StoryUi {
   hint() {
     const n = this.folk.hint();
     if (!n) return null;
-    return { action: 'interact', text: t('Mit {name} reden', { name: tx(CAST[n.who].name) }), anchor: { x: n.x, y: 4.4, z: n.z } };
+    return { action: 'interact', text: n.who === 'haendler' ? t('Preise ansehen') : t('Mit {name} reden', { name: tx(CAST[n.who].name) }), anchor: { x: n.x, y: 4.4, z: n.z } };
   }
 
   nextPlace(arc) {
@@ -293,7 +293,7 @@ export class StoryUi {
   _face(arc, size) {
     const known = CONTACT_CAST[arc.contact] || arc.who;
     const who = arc.hidden && !this.book.test(arc.hidden.until) ? arc.hidden.who : known;
-    return portraitImg(`cast:${who}`, CAST[who] ? CAST[who].face : {}, size);
+    return portraitImg(`cast:${who}`, faceOf(CAST[who]), size);
   }
 
   tab(card) {

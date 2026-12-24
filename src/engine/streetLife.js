@@ -94,7 +94,7 @@ export class StreetLife {
       if (this.cb.onSellVehicle) this.cb.onSellVehicle(type, chop);
       return true;
     }
-    if (this.world.missions.interact() || (this.folk && this.folk.interact()) || (this.eggs && this.eggs.interact()) || (this.scenes && this.scenes.interact()) || (this.secrets && this.secrets.interact())) return true;
+    if (this.world.missions.interact() || (this.folk && this.folk.interact()) || (this.eggs && this.eggs.interact()) || (this.scenes && this.scenes.interact()) || (this.fairs && this.fairs.interact()) || (this.secrets && this.secrets.interact())) return true;
     const npc = this.nearNpc();
     if (npc && !this.player.inVehicle) {
       this.npcs = this.npcs.filter((n) => n !== npc);
@@ -139,6 +139,8 @@ export class StreetLife {
     if (egg) return egg;
     const scene = this.scenes && this.scenes.hint();
     if (scene) return scene;
+    const fair = this.fairs && this.fairs.hint();
+    if (fair) return fair;
     const n = this.nearNpc();
     if (n && !this.player.inVehicle) return { action: 'interact', text: t('{name} ansprechen', { name: n.def.name }), anchor: { x: n.x, y: 4.4, z: n.z } };
     return (this.secrets && this.secrets.hint()) || this.world.missions.vehicleHint();
@@ -149,6 +151,7 @@ export class StreetLife {
     if (this.world.hideout) this.world.hideout.doors.forEach((d) => out.push({ x: d.x, z: d.z, kind: 'door', label: '' }));
     if (this.eggs) out.push(...this.eggs.markers());
     if (this.scenes) out.push(...this.scenes.markers());
+    if (this.fairs) out.push(...this.fairs.markers());
     CHOPS.forEach((c) => out.push({ x: c.x, z: c.z, kind: 'chop', label: c.name }));
     return out;
   }
@@ -158,6 +161,7 @@ export class StreetLife {
     if (this.places && this.world.mode === 'street') this.places.update(dt);
     if (this.eggs) this.eggs.update(dt, t);
     if (this.scenes) this.scenes.update(dt, t);
+    if (this.fairs) this.fairs.update(dt, t);
     const street = this.world.mode === 'street';
     this.root.visible = street;
     if (!street) return;

@@ -154,7 +154,7 @@ b, strong { font-weight: 600; }
 
 .pxi { display: block; image-rendering: pixelated; }
 i[data-icon] { display: inline-flex; vertical-align: middle; }
-.portrait { image-rendering: pixelated; display: block; border: 2px solid var(--wood-0); border-radius: 4px; background: var(--paper-2); }
+.portrait { box-sizing: content-box; image-rendering: pixelated; display: block; border: 2px solid var(--wood-0); border-radius: 4px; background: var(--paper-2); }
 
 /* ---------------------------------------------------------------------------
    HOLZSCHILD OBEN LINKS
@@ -165,7 +165,7 @@ i[data-icon] { display: inline-flex; vertical-align: middle; }
   padding: 9px 14px 9px 10px;
   zoom: var(--ui-zoom);
 }
-#hud-portrait { width: 56px; height: 56px; }
+#hud-portrait { width: 64px; height: 64px; }
 .sign-main { display: flex; flex-direction: column; gap: 2px; min-width: 210px; }
 .org-name { font-size: var(--t-l); font-weight: 700; text-shadow: 2px 2px 0 var(--wood-0); letter-spacing: 0.5px; }
 .org-tier { font-size: var(--t-s); color: #ffe2a6; text-shadow: 1px 1px 0 var(--wood-0); }
@@ -477,7 +477,7 @@ body.mode-city #hotbar-wrap, body.mode-city #action-hud { display: none; }
 .card-actions .px-btn { flex: 1; }
 .card-actions .task-select { flex: 1 1 100%; }
 .card-offer { display: grid; grid-template-columns: 48px 1fr; gap: 10px; }
-.card-offer .portrait { width: 48px; height: 48px; }
+.card-offer .portrait { width: 64px; height: 64px; }
 
 .pill { background: var(--paper-2); border: 1px solid var(--paper-line); border-radius: 3px; padding: 1px 7px; color: var(--ink); }
 .pill.dirty { color: var(--brick); }
@@ -562,9 +562,41 @@ body.mode-city #hotbar-wrap, body.mode-city #action-hud { display: none; }
 .modal-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
 .intro-lead, .event-desc { margin: 0; line-height: 1.5; font-size: var(--t-m); color: var(--ink); }
 .event-body { display: grid; grid-template-columns: 80px 1fr; gap: 6px 16px; align-items: start; }
-.event-body .event-portrait { grid-row: 1 / 3; width: 80px; height: 80px; }
+.event-body .event-portrait { grid-row: 1 / 3; width: 96px; height: 96px; }
 .event-choices { display: flex; flex-direction: column; gap: 8px; }
 .event-choices .px-btn { text-align: left; }
+
+/* Blatt über dem Gespräch: Morgenzeitung und Preistafel */
+#dialog:has(.dlg-sheet:not(.hidden)) { flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; }
+.dlg-sheet { width: min(780px, 100%); min-height: 0; overflow: auto; cursor: auto; padding: 14px 20px; zoom: var(--ui-zoom); color: var(--ink); flex: 0 1 auto; }
+.dlg-sheet.hidden { display: none; }
+.dlg-sheet:not(.hidden) + .dlg-box { flex: none; }
+.dlg-sheet:not(.hidden) + .dlg-box .dlg-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.dlg-sheet:not(.hidden) + .dlg-box .dlg-main { min-height: 0; }
+.dlg-sheet h2, .dlg-sheet h3, .dlg-sheet h4, .dlg-sheet p { margin: 0; }
+.news-sheet header { text-align: center; border-bottom: 3px double var(--ink); padding-bottom: 6px; }
+.news-sheet h2 { font-size: calc(var(--t-l) * 1.7); letter-spacing: 0.02em; }
+.news-sheet header p, .news-sheet footer { font-size: var(--t-s); color: var(--ink-2); }
+.news-top { padding: 10px 0; border-bottom: 2px solid var(--ink); }
+.news-top h3 { font-size: calc(var(--t-l) * 1.35); line-height: 1.15; }
+.news-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; padding: 10px 0; }
+.news-cols h4 { font-size: var(--t-m); line-height: 1.2; }
+.news-cols p, .news-top p { font-size: var(--t-m); line-height: 1.4; }
+.news-sheet footer { display: flex; flex-wrap: wrap; gap: 4px 18px; border-top: 2px solid var(--ink); padding-top: 6px; }
+.market-sheet h2 { font-size: var(--t-l); color: var(--brick); }
+.market-scroll { overflow-x: auto; }
+.market-sheet table { width: 100%; border-collapse: collapse; font-size: var(--t-m); font-variant-numeric: tabular-nums; }
+.market-sheet th, .market-sheet td { text-align: right; padding: 5px 8px; border-bottom: 2px dotted var(--ink-2); white-space: nowrap; }
+.market-sheet th:first-child { text-align: left; }
+.market-sheet thead th { font-size: var(--t-s); color: var(--ink-2); font-weight: 600; }
+.market-sheet .where { white-space: normal; line-height: 1.15; } .market-sheet .where small { display: block; font-size: var(--t-s); color: var(--ink-2); overflow-wrap: anywhere; }
+.market-sheet th, .market-sheet td { padding: 4px 6px; }
+.market-sheet .up { color: var(--leaf); } .market-sheet .down { color: var(--brick); }
+.market-sheet p, .market-sheet ul { margin: 8px 0 0; font-size: var(--t-m); } .market-sheet ul { padding-left: 20px; }
+/* Durchsage im Autoradio */
+#radio-line { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 13; width: min(520px, calc(100vw - 660px)); min-width: 300px; padding: 8px 14px; pointer-events: none; font-size: var(--t-m); line-height: 1.35; color: var(--ink); zoom: var(--ui-zoom); }
+#radio-line.hidden { display: none; }
+#radio-line b { display: block; font-size: var(--t-s); color: var(--brick); }
 
 /* Gespräch: am unteren Rand, damit die Leute sichtbar bleiben */
 #dialog { position: absolute; inset: 0; z-index: 48; display: flex; align-items: flex-end; justify-content: center; padding: 0 16px 26px; cursor: pointer; }
@@ -624,7 +656,7 @@ body.mode-city #hotbar-wrap, body.mode-city #action-hud { display: none; }
 }
 /* Im Gespräch liegt unten das Dialogfenster */
 .tutorial-card.top { bottom: auto; top: 14px; }
-.tutorial-card .portrait { grid-row: 1 / 3; width: 56px; height: 56px; }
+.tutorial-card .portrait { grid-row: 1 / 3; width: 64px; height: 64px; }
 .tutorial-step { grid-column: 2; font-size: var(--t-s); color: var(--ink-2); font-weight: 600; }
 .tutorial-text { grid-column: 2; font-size: var(--t-m); line-height: 1.4; }
 .tutorial-text strong { color: var(--brick); }

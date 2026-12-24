@@ -50,9 +50,8 @@ export function inkColor(hex) {
 // Porträt-Merkmale für die eigene Figur aus dem Charakter-Editor
 function bossPortraitOpts(look) {
   if (!look) return {};
-  const head = styleFor(look)[0];
-  const hairStyle = { [HEAD.GLATZE]: 'glatze', [HEAD.LANG]: 'lang', [HEAD.DUTT]: 'lang', [HEAD.KAPPE]: 'kappe', [HEAD.MUETZE]: 'kappe' }[head] || 'kurz';
-  return { skin: look.skin, hair: look.hair, shirt: look.top, hairStyle, beard: false };
+  const [head, wear] = styleFor(look);
+  return { skin: look.skin, hair: look.hair, shirt: look.top, accent: look.accent, head, wear, locken: false, beard: false, scar: false, shades: false };
 }
 
 // Auswahl im Charakter-Editor; slot = Stelle in look.style (Kopf, Oberteil, Gepäck)
@@ -611,6 +610,8 @@ export class UIController {
     this._driveSig = null; // beim nächsten Bild neu aufbauen
   }
 
+  weatherName(kind) { return WEATHER_NAMES[kind] || kind; }
+
   showRadio(name) {
     this.radioName = name;
     const a = document.getElementById('drive-radio');
@@ -824,7 +825,7 @@ export class UIController {
     this.elEventTag.textContent = ev.tag || 'BERLIN';
     this.elEventDesc.textContent = ev.desc;
     this.elEventDesc.style.whiteSpace = 'pre-line';
-    if (this.elEventPortrait) this.elEventPortrait.src = portraitFor(ev.who || ev.tag || ev.title || 'Berlin');
+    if (this.elEventPortrait) this.elEventPortrait.src = portraitFor(ev.who || ev.tag || ev.title || 'Berlin', {}, 48);
     this.elEventChoices.innerHTML = '';
     ev.choices.forEach((ch, idx) => {
       const btn = document.createElement('button');
@@ -854,7 +855,7 @@ export class UIController {
     const s = this.engine.state;
     this.elEventTitle.textContent = t('DIE UNTERWELT GEHÖRT DIR');
     this.elEventTag.textContent = t('SIEG');
-    if (this.elEventPortrait) this.elEventPortrait.src = portraitFor(s.bossName, bossPortraitOpts(s.player.look));
+    if (this.elEventPortrait) this.elEventPortrait.src = portraitFor(s.bossName, bossPortraitOpts(s.player.look), 48);
     this.elEventDesc.textContent = t('{org} kontrolliert {n} Kieze, die Senatsverwaltung steht auf der Gehaltsliste. In Berlin passiert nichts mehr ohne die Zustimmung von {boss}. Du kannst weiterspielen und die letzten Rivalen zerschlagen.', { org: s.orgName, n: this.engine.ownedKieze().length, boss: s.bossName });
     this.elEventChoices.innerHTML = '';
     const btn = document.createElement('button');
@@ -1277,7 +1278,7 @@ export class UIController {
     const inner = `${desc ? `<div class="card-desc">${desc}</div>` : ''}${body}`;
     const acts = actions ? `<div class="card-actions">${actions}</div>` : '';
     if (portrait) {
-      return `<div class="card ${cls}">${head}<div class="card-offer">${portraitImg(portrait, portraitOpts, 48)}<div>${inner}</div></div>${acts}</div>`;
+      return `<div class="card ${cls}">${head}<div class="card-offer">${portraitImg(portrait, portraitOpts, 64)}<div>${inner}</div></div>${acts}</div>`;
     }
     return `<div class="card ${cls}">${head}${inner}${acts}</div>`;
   }

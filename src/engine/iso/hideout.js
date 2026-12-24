@@ -38,6 +38,9 @@ export class Hideout {
     this.heading = Math.PI / 2;
   }
 
+  // Räume, deren Modelle erst nach dem Start geladen werden: { id, build, x, z, enter, color }
+  addRooms(list) { list.forEach((r) => this.rooms.push({ ...r, home: { x: r.x, z: r.z }, door: null, scan: -1 })); }
+
   get doors() { return this.rooms.filter((r) => r.door).map((r) => r.door); }
 
   // Eingang in Sichtweite der Figur (die Türen liegen weiter auseinander als dieser Umkreis)
@@ -111,6 +114,12 @@ export class Hideout {
     return d < 2 && d < Math.hypot(this.pos.x + W / 2, this.pos.z - DOOR_Z);
   }
 
+  // Stelle im Raum, an der die Aktionstaste etwas auslöst
+  _spot() {
+    const s = this.onSpot && this.room.plan.spots;
+    return (s && s.find((q) => Math.hypot(this.pos.x - q.x, this.pos.z - q.z) < q.r)) || null;
+  }
+
   _canWait() { return this.room.id === 'hinterzimmer' && Boolean(this.onWait); }
 
   hint() {
@@ -118,6 +127,8 @@ export class Hideout {
       const anchor = { x: this.pos.x, y: 4.1, z: this.pos.z };
       if (this._atMirror()) return { action: 'interact', text: t('In den Spiegel schauen'), anchor };
       if (this._atRoomDoor()) return { action: 'interact', text: t('Zurück auf die Straße'), anchor };
+      const spot = this._spot();
+      if (spot) return { action: 'interact', text: t(spot.text), anchor };
       return this._canWait() ? { action: 'interact', text: t('Hinsetzen und warten'), anchor } : null;
     }
     const r = this._streetRoom();
@@ -126,7 +137,7 @@ export class Hideout {
 
   // Aktionstaste: hinein oder hinaus. true = Eingabe verbraucht
   interact() {
-    if (this.active) { if (this._atMirror()) this.onMirror(); else if (this._atRoomDoor()) this.leave(); else if (this._canWait()) this.onWait(); return true; }
+    if (this.active) { if (this._atMirror()) this.onMirror(); else if (this._atRoomDoor()) this.leave(); else if (this._spot()) this.onSpot(this._spot().act); else if (this._canWait()) this.onWait(); return true; }
     const r = this._streetRoom();
     if (!r) return false;
     const w = this.world;

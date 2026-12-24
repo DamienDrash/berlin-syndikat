@@ -330,6 +330,7 @@ export function startGame() {
     sfx.setWeather(running ? engine.weather : null, !street || world.cockpitActive);
   }
 
+  let street = null;              // Radio, Zeitung, Markt (kommt nach)
   function gameFrame(dt) {
     const startOpen = !document.getElementById('start-modal').classList.contains('hidden');
     if (!startOpen) engine.tick(dt);
@@ -363,6 +364,7 @@ export function startGame() {
     ui.drawCreator(dt);
     world.render(engine.getWantedStars());
     story.update(dt, performance.now() / 1000);
+    if (street && !shell.blocksGame) street.update(dt);
     ui.updateCockpit(dt);
     ui.updateFloatingLabels();
     ui.updateFrameHud(dt);
@@ -392,9 +394,12 @@ export function startGame() {
   import('./engine/secretPlaces.js').then(({ SecretPlaces }) => { world.streetLife.places = new SecretPlaces(world); }).catch((err) => reporter.capture(err, { source: 'orte' }));
   import('./engine/eggs/index.js').then(({ Eggs }) => { world.streetLife.eggs = new Eggs({ world, engine, ui, story }); }).catch((err) => reporter.capture(err, { source: 'geheimnisse' }));
   // Ereignisse, Begegnungen, Nachrichten und Markt der lebendigen Straße
-  Promise.all([import('./data/street/index.js'), import('./engine/street/scenes.js')]).then(([data, { StreetScenes }]) => {
+  Promise.all([import('./data/street/index.js'), import('./engine/street/scenes.js'), import('./engine/street/fairs.js'), import('./ui/streetUi.js'), import('./engine/iso/rooms/kiez.js'), story.ready]).then(([data, { StreetScenes }, { Fairs }, { StreetUi }, { KIEZ_ROOMS }]) => {
     engine.street.attach(data);
     world.streetLife.scenes = new StreetScenes({ world, engine, ui, story });
+    world.streetLife.fairs = new Fairs({ world, engine, ui, story });
+    street = new StreetUi({ world, engine, ui, story });
+    world.hideout.addRooms(KIEZ_ROOMS.map((r) => { const q = engine.story.place(r.place); return { ...r, x: q.x, z: q.z }; }));
   }).catch((err) => reporter.capture(err, { source: 'strasse' }));
   if (shotPreset) { shell.inGame = true; shell._syncPause(); } else shell.boot();
   requestAnimationFrame(animate);

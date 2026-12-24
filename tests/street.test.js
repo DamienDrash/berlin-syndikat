@@ -12,6 +12,9 @@ import { RESIDENTS, RESIDENT_CAST } from '../src/data/street/residents.js';
 import { PLACES } from '../src/data/story/places.js';
 import { KITS } from '../src/engine/street/kits.js';
 import { WEATHER_JOBS, openNow, whenText } from '../src/data/weatherJobs.js';
+import { MARKETS, FEASTS, SETS, TRADERS, YEAR, feastOn, marketsOn } from '../src/data/street/calendar.js';
+import { KIEZ_ROOMS } from '../src/engine/iso/rooms/kiez.js';
+import { W, D, DOOR_Z } from '../src/engine/iso/rooms/shell.js';
 import { makeEngine } from './helpers.js';
 
 const { STREET_EVENTS, NEWS, FILLER, GOODS, SHOCKS, ADS } = DATA;
@@ -249,5 +252,35 @@ describe('Wetter- und Zeitaufträge', () => {
       e._windowOffers();
       expect(o.status).toBe('abgelaufen');
     }
+  });
+});
+
+describe('Kalender, Räume und Markt', () => {
+  it('Märkte, Feste, Ausstattung und Händler stehen an bekannten Orten', () => {
+    [...MARKETS.map((m) => m.at), ...FEASTS.flatMap((f) => f.spots), ...SETS.flatMap((s) => s.at), ...Object.values(TRADERS)].forEach((id) => expect(PLACES[id], id).toBeTruthy());
+    expect(Object.keys(TRADERS).sort()).toEqual(DISTRICTS.map((d) => d.id).sort());
+    SETS.forEach((s) => s.kits.forEach((k) => expect(KITS[k], k).toBeTruthy()));
+    [...MARKETS, ...FEASTS].forEach((m) => pair(m.name, m.name[0]));
+    FEASTS.forEach((f) => { expect(f.to).toBeLessThanOrEqual(YEAR); expect(feastOn(f.from + YEAR * 3)).toBe(f); });
+    expect(marketsOn(7, 12).some((m) => m.flea)).toBe(true);
+    expect(marketsOn(7, 3)).toHaveLength(0);
+  });
+
+  it('jeder Raum lässt sich bauen, und jede Stelle ist von der Tür aus erreichbar', () => {
+    KIEZ_ROOMS.forEach((r) => {
+      expect(PLACES[r.place], r.id).toBeTruthy();
+      const b = r.build(), free = (x, z) => x > -W / 2 + 0.45 && x < W / 2 - 0.45 && z > -D / 2 + 0.45 && z < D / 2 - 0.45 && !b.solids.some((s) => x > s[0] - 0.45 && x < s[2] + 0.45 && z > s[1] - 0.45 && z < s[3] + 0.45);
+      const seen = new Set(), todo = [[-W / 2 + 1.4, DOOR_Z]];
+      expect(free(...todo[0]), `${r.id}: Tür`).toBe(true);
+      while (todo.length) {
+        const [x, z] = todo.pop(), key = `${Math.round(x * 4)}|${Math.round(z * 4)}`;
+        if (seen.has(key) || !free(x, z)) continue;
+        seen.add(key);
+        todo.push([x + 0.25, z], [x - 0.25, z], [x, z + 0.25], [x, z - 0.25]);
+      }
+      const reach = [...seen].map((k) => k.split('|').map((v) => v / 4));
+      b.spots.forEach((s) => expect(reach.filter(([x, z]) => Math.hypot(x - s.x, z - s.z) < s.r).length, `${r.id}: ${s.act}`).toBeGreaterThan(4));
+      expect(b.k.geometry().attributes.position.count, r.id).toBeGreaterThan(2000);
+    });
   });
 });

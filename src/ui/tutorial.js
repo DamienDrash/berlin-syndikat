@@ -4,7 +4,7 @@ import { settings } from '../engine/settings.js';
 import { glyph as k, input } from '../engine/inputGlyphs.js';
 import { sfx } from '../engine/sound.js';
 import { CAST } from '../data/story/cast.js';
-import { portraitFor } from './portrait.js';
+import { portraitFor, faceOf } from './portrait.js';
 import { t } from '../i18n/index.js';
 
 const touch = () => input.mode === 'touch';
@@ -116,7 +116,7 @@ export class Tutorial {
     this.elText = document.getElementById('tutorial-text');
     document.getElementById('tutorial-skip').addEventListener('click', () => this.skip());
     const face = document.getElementById('tutorial-portrait');
-    if (face) face.src = portraitFor('Hassan', CAST.hassan.face);
+    if (face) face.src = portraitFor('Hassan', faceOf(CAST.hassan));
     input.listeners.add(() => { this.rendered = null; });
     this.reset();
   }
