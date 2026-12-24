@@ -113,7 +113,7 @@ export default {
   "Verfolger (hinter dem Fahrzeug)": "Chase (behind the vehicle)",
   "Cockpit mit Spiegeln und Navi": "Cockpit with mirrors and satnav",
   "Draufsicht (genordet)": "Top-down (north up)",
-  "Klicke auf eine Taste und drücke die neue Belegung (ESC bricht ab). Zusätzlich: Linksklick = Angriff auf Mausziel, 1–9 = Waffe, Mausrad = Zoom.": "Click a key, then press the new binding (ESC cancels). Also: left click = attack mouse target, 1–9 = weapon, mouse wheel = zoom.",
+  "Klicke auf eine Taste und drücke die neue Belegung (ESC bricht ab). Zusätzlich: Linksklick = Angriff auf Mausziel, Rechtsklick = dorthin gehen oder fahren, 1–9 = Waffe, Mausrad = Zoom.": "Click a key, then press the new binding (ESC cancels). Also: left click = attack mouse target, right click = walk or drive there, 1–9 = weapon, mouse wheel = zoom.",
   "Vorwärts / Gas": "Forward / accelerate",
   "Rückwärts / Bremse": "Back / brake",
   "Links": "Left",

@@ -24,6 +24,7 @@ import { StreetPlayer } from './streetPlayer.js';
 import { settings } from './settings.js';
 import { DriveCams, DRIVE_VIEWS, VIEW_NAMES } from './driveViews.js';
 import { GamepadInput } from './gamepad.js';
+import { MouseGo } from './mouseGo.js';
 import { TouchControls, isTouchDevice } from '../ui/touchControls.js';
 import { t } from '../i18n/index.js';
 import { ISO_PITCH, ISO_ZOOM, yawForStreet, dominantStreet, snapToTexel } from './iso/isoCamera.js';
@@ -154,6 +155,7 @@ export class BerlinWorld {
     this.keys = new Set();
     this.analog = { x: 0, y: 0, gas: 0, brake: 0 };
     this.keys.analog = this.analog;
+    this.go = new MouseGo(this);
     this._padKeys = new Set();
     this.pad = new GamepadInput();
     this.pad.onConnect = (id, on) => { if (this.cb.onPlayerToast) this.cb.onPlayerToast(t(on ? 'Gamepad verbunden' : 'Gamepad getrennt')); };
@@ -826,6 +828,11 @@ export class BerlinWorld {
 
     window.addEventListener('mouseup', (e) => {
       this.fireHeld = false;
+      // Rechtsklick ohne Ziehen: dorthin gehen oder fahren
+      if (e.button === 2 && this.isDragging && !this.dragMoved && e.target === dom && this.mode === 'street' && !this.paused) {
+        const p = this._floorAt(e);
+        if (p) this.go.click(p);
+      }
       if (this.isDragging && !this.dragMoved && e.target === dom && (this.mode !== 'street' || this.placementBizDef)) {
         const hit = this._raycastHit(e);
         if (hit && hit.object.userData.districtId) {
@@ -946,6 +953,7 @@ export class BerlinWorld {
     const pressed = pad.poll();
     if (pressed.length || Math.abs(pad.axes.lx) + Math.abs(pad.axes.ly) + pad.axes.rt + pad.axes.lt > 0.5) input.use('pad', pad.id);
     if (this.touch) this.touch.update();
+    if (this.nav && this.nav.pad(pressed, pad, dt)) { Object.assign(this.analog, { x: 0, y: 0, gas: 0, brake: 0 }); return; }
     if (this.paused) {
       // Offenes Gespräch: Knöpfe gehen an das Gesprächsfenster
       if (pressed.length && this.cb.onPadPaused && this.cb.onPadPaused(pressed)) return;
@@ -966,11 +974,12 @@ export class BerlinWorld {
       a.gas = Math.max(pad.axes.rt, ty < -0.2 ? -ty : 0, tc && tc.held.gas ? 1 : 0);
       a.brake = Math.max(pad.axes.lt, ty > 0.2 ? ty : 0, tc && tc.held.brake ? 1 : 0);
     } else { a.gas = 0; a.brake = 0; }
+    this.go.steer(dt, a, this.keys);
 
     // Gehaltene Funktionen: nur die selbst gesetzten Tasten wieder lösen
     const H = (i) => pad.connected && pad.isHeld(i);
     const want = new Set();
-    if (!inCar && (H(1) || H(10) || pad.axes.lt > 0.4 || (tc && tc.held.sprint))) want.add('sprint');
+    if (!inCar && (H(1) || H(10) || pad.axes.lt > 0.4 || (tc && tc.held.sprint) || this.go.running)) want.add('sprint');
     if (inCar && (H(1) || (tc && tc.held.sprint))) want.add('handbrake');
     this._padKeys.forEach((k) => { if (!want.has(k)) { this.keys.delete(k); this._padKeys.delete(k); } });
     want.forEach((k) => { if (!this.keys.has(k)) { this.keys.add(k); this._padKeys.add(k); } });
@@ -1007,6 +1016,17 @@ export class BerlinWorld {
       if (act !== 'pause' && act !== 'journal' && this.inputBlocked && this.inputBlocked({ key: '' })) return;
       this.doActions(act);
     });
+  }
+
+  // Punkt auf dem Boden unter der Maus, draußen wie im Raum
+  _floorAt(e) {
+    const room = this.hideout.active;
+    if (!room) { this._updateAim(e); return this.aimPoint; }
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.mouseNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.mouseNdc, this.hideout.cam);
+    const hit = this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    return hit ? { x: hit.x, z: hit.z } : null;
   }
 
   _updateAim(e) {

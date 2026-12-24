@@ -17,7 +17,7 @@ export const TIPS = [
     when: (c) => !c.inVehicle,
     text: () => (touch() ? t('Der Kreis links bewegt dich.')
       : pad() ? t('Der linke Stick bewegt dich.')
-        : t('<strong>{up} {left} {down} {right}</strong> bewegt dich.', { up: k('up'), left: k('left'), down: k('down'), right: k('right') })),
+        : t('<strong>{up} {left} {down} {right}</strong> bewegt dich. Mit der Maus: <strong>Rechtsklick</strong> auf den Boden.', { up: k('up'), left: k('left'), down: k('down'), right: k('right') })),
     done: (c) => c.walked > 9
   },
   {

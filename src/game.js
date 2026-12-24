@@ -10,6 +10,7 @@ import { sfx, RADIO, TAPE_STATION } from './engine/sound.js';
 import { settings } from './engine/settings.js';
 import { WEATHER } from './engine/weather.js';
 import { ErrorReporter } from './engine/errorReport.js';
+import { MenuNav } from './ui/menuNav.js';
 import { Shell } from './ui/shell.js';
 import { Tutorial } from './ui/tutorial.js';
 import { StoryUi } from './ui/storyUi.js';
@@ -227,6 +228,20 @@ export function startGame() {
     sfx.setStation(next);
     ui.showRadio(next === TAPE_STATION ? `${RADIO[next].name}: ${TAPES[sfx.tapes[sfx.tapeAt]].name}` : RADIO[next].name);
   };
+  // Menüs ohne Maus: das oberste offene Fenster bekommt Pfeiltasten und Gamepad
+  const el = (id) => document.getElementById(id), shown = (id) => !el(id).classList.contains('hidden');
+  world.nav = new MenuNav({
+    box: () => (shell.capture || story.open ? null : shell.creatorOpen() ? el('start-modal') : shell.view ? shell.elBox : shown('jail-screen') ? el('jail-screen') : shown('event-modal') ? el('event-modal') : ui.journalOpen ? ui.elJournal : null),
+    back: () => {
+      if (shell.creatorOpen()) el('btn-creator-back').click();
+      else if (shell.view) { if (shell.view !== 'title' && shell.view !== 'age') shell.back(); } else if (ui.journalOpen && !shown('event-modal') && !shown('jail-screen')) ui.closeJournal();
+    },
+    tab: (d) => {
+      const list = [...(shell.creatorOpen() ? document.querySelectorAll('#start-modal .ctab') : shell.view ? shell.elBox.querySelectorAll('.stab, [data-shell="stab"], [data-shell="ltab"]') : ui.journalOpen ? ui.elJournal.querySelectorAll('.tab-btn') : [])];
+      const i = list.findIndex((b) => b.classList.contains('active') || b.classList.contains('sel') || b.getAttribute('aria-selected') === 'true');
+      if (list.length) list[(Math.max(0, i) + d + list.length) % list.length].click();
+    }
+  });
   world.inputBlocked = () => shell.blocksGame || story.open || ui.journalOpen || engine.isJailed();
   world.renderer.domElement.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();

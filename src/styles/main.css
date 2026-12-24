@@ -561,7 +561,7 @@ body.mode-city #hotbar-wrap, body.mode-city #action-hud { display: none; }
 .badge-red { background: var(--brick-2); color: #fff; }
 .modal-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
 .intro-lead, .event-desc { margin: 0; line-height: 1.5; font-size: var(--t-m); color: var(--ink); }
-.event-body { display: grid; grid-template-columns: 80px 1fr; gap: 6px 16px; align-items: start; }
+.event-body { display: grid; grid-template-columns: 96px 1fr; gap: 6px 16px; align-items: start; }
 .event-body .event-portrait { grid-row: 1 / 3; width: 96px; height: 96px; }
 .event-choices { display: flex; flex-direction: column; gap: 8px; }
 .event-choices .px-btn { text-align: left; }
@@ -1105,3 +1105,6 @@ body.touch #hotbar-wrap { bottom: calc(10px + env(safe-area-inset-bottom)); left
 .mp-away { border: 2px solid var(--wood-0); border-radius: 4px; background: #fff3c4; padding: 8px 12px; }
 .mp-away ul, .mp-log { margin: 4px 0 0; padding-left: 18px; }
 @media (max-width: 620px) { .mp-town, .mp-row { grid-template-columns: 1fr; } }
+
+/* Bedienung ohne Maus: der gewählte Knopf ist immer zu sehen */
+body.nav .modal-backdrop :focus, body.nav #journal :focus, body.nav .jail-screen :focus { outline: 3px solid var(--sky); outline-offset: 2px; }

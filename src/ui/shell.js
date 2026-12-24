@@ -287,7 +287,7 @@ export class Shell {
         <select data-set="driveView">
           ${[['verfolger', 'Verfolger (hinter dem Fahrzeug)'], ['cockpit', 'Cockpit mit Spiegeln und Navi'], ['oben', 'Draufsicht (genordet)']].map(([id, l]) => `<option value="${id}" ${v.driveView === id ? 'selected' : ''}>${t(l)}</option>`).join('')}
         </select></label>
-        <p class="dim">${t('Klicke auf eine Taste und drücke die neue Belegung (ESC bricht ab). Zusätzlich: Linksklick = Angriff auf Mausziel, 1–9 = Waffe, Mausrad = Zoom.')}</p>
+        <p class="dim">${t('Klicke auf eine Taste und drücke die neue Belegung (ESC bricht ab). Zusätzlich: Linksklick = Angriff auf Mausziel, Rechtsklick = dorthin gehen oder fahren, 1–9 = Waffe, Mausrad = Zoom.')}</p>
         <div class="keymap">${ACTIONS.map((a) => {
           const ks = v.keys[a.id] || [];
           const btn = (slot) => {

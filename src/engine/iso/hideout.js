@@ -231,6 +231,8 @@ export class Hideout {
     this.cam.updateProjectionMatrix();
   }
 
+  get yaw() { return YAW; }
+
   _free(x, z) {
     const r = 0.45;
     if (x < -W / 2 + r || x > W / 2 - r || z < -D / 2 + r || z > D / 2 - r) return false;
