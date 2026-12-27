@@ -199,6 +199,10 @@ export class Shell {
           <button class="px-btn lg" data-shell="settings">${t('EINSTELLUNGEN')}</button>
           <button class="px-btn lg" data-shell="legal">${t('IMPRESSUM · DATENSCHUTZ · LIZENZEN')}</button>
         </div>
+        <p class="title-join">${t('Gefällt dir das Spiel? Gib dem Projekt einen Stern oder bau mit.')}<br>
+          <a href="https://github.com/${GITHUB_REPO}" target="_blank" rel="noopener noreferrer">★ ${t('Stern auf GitHub')}</a> ·
+          <a href="https://github.com/${GITHUB_REPO}/blob/main/CONTRIBUTING.md${LANG === 'en' ? '' : '#mitmachen-deutsch'}" target="_blank" rel="noopener noreferrer">${t('Mitmachen')}</a> ·
+          <a href="${LANG === 'en' ? './en/' : './info/'}" target="_blank" rel="noopener">${t('Über das Spiel')}</a></p>
         <div class="title-foot">v${esc(APP_VERSION)} · ${t('Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Fiktion, empfohlen ab {age}', { age: AGE_MIN })}</div>
       </div>`;
   }
