@@ -11,7 +11,11 @@ import '@fontsource/jersey-10/latin-400.css';
 
 document.documentElement.lang = LANG;
 translateDom(document.body);
-document.title = `BERLIN SYNDIKAT – ${t('Vom Einzelgänger zur Großfamilie')}`;
+// Titel und Beschreibung stehen deutsch in index.html; Suchmaschinen rendern die Seite oft auf Englisch
+document.title = t('Berlin Syndikat – kostenloses Browsergame auf der Karte Berlins');
+document.querySelector('meta[name="description"]').content = t('Kostenloses Pixel-Art-Browsergame auf der echten Karte Berlins: Aufträge, Coups und Crew, vom Einzelgänger zur Großfamilie. Ohne Download, ab 18.');
+const infoUrl = LANG === 'en' ? './en/' : './info/';
+document.getElementById('boot-info')?.setAttribute('href', infoUrl);
 
 const loader = document.getElementById('boot-loader');
 const bar = document.getElementById('boot-bar');
@@ -29,7 +33,7 @@ function fail(err) {
   const webgl = /webgl/i.test(String(err && err.message));
   box.innerHTML = `<h2>${t('Berlin Syndikat kann nicht starten')}</h2><p>${webgl
     ? t('Dein Browser oder deine Grafikkarte unterstützt kein WebGL 2. Bitte aktiviere die Hardwarebeschleunigung oder nutze einen aktuellen Browser.')
-    : t('Die Spieldaten konnten nicht geladen werden. Prüfe deine Verbindung und lade die Seite neu.')}</p><pre></pre><button type="button">${t('NEU LADEN')}</button>`;
+    : t('Die Spieldaten konnten nicht geladen werden. Prüfe deine Verbindung und lade die Seite neu.')}</p><p><a href="${infoUrl}">${t('Über das Spiel')}</a></p><pre></pre><button type="button">${t('NEU LADEN')}</button>`;
   box.querySelector('pre').textContent = String((err && (err.stack || err.message)) || err).slice(0, 800);
   box.querySelector('button').addEventListener('click', () => window.location.reload());
   document.body.appendChild(box);
